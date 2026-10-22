@@ -1,5 +1,26 @@
 # Augusta / NGASW Excel pilot
 
+## Current workflow: NGASW first, all four companies
+
+The completed review package is **`output/NGASW_Complete_Review.xlsx`**. Start at Summary, then NGASW Review. It contains all NGASW rows, both candidate stages, source links, account-reference checks, historical ledger/categorization evidence from all four companies, and coverage exceptions. Confirmation decisions remain Pending for the user's review. Statement balances are not declared reconciled.
+
+Reproduce the complete package after building the staged workbook:
+
+```cmd
+.venv\Scripts\python.exe excel_pilot\complete_ngasw_review.py
+.venv\Scripts\python.exe excel_pilot\check_complete_review.py
+```
+
+The independent check reconstructs all eligible pairs using SQLite and compares the exact transaction-ID sets. Read-only Excel tests additionally exercise stage ordering, rejection, elimination and reused-counterpart conflicts. Grouped columns and hidden tabs retain the detailed evidence without filling the main review view.
+
+Open `output/NGASW_First_Interbank_Then_Intercompany.xlsx` for the current workflow. Start at **NGASW Review**, then **Step 1 Interbank**, then **Step 2 Intercompany**. Match exact opposite signed amounts within **±2 calendar days**. Every qualifying alternative remains a suggestion, including ties on the same date. No automatic approvals or deletions occur. Confirmed interbank pairs eliminate both NGASW legs from the unresolved queue; intercompany suggestions for those legs are marked eliminated. Reject all incorrect interbank options before confirming an intercompany match. Status formulas flag premature confirmation and reused transactions.
+
+The other-company search covers Augusta, Anderson and JSB. Card and unverified account types stay in the review population but are excluded from bank-to-bank pairing. Four-company raw exports have uneven period/account coverage; see the Guide. This version reads the supplied raw CSVs directly and does not repeat PDF extraction. Earlier evidence workbooks remain available.
+
+Rebuild with `.venv\Scripts\python.exe excel_pilot\ngasw_four_company.py`. Save reviewer edits in a separate working copy first. Validation counts are in `output/ngasw_first_validation.json`.
+
+## Earlier two-company workflow
+
 Build from the original local files, using Windows Command Prompt from the project root:
 
 ```cmd
