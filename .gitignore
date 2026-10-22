@@ -1,2 +1,6 @@
 Accu_VBO/
 Accu_VBO/*
+Rules/
+excel_pilot/output/
+.venv/
+__pycache__/
