@@ -4,4 +4,8 @@ Rules/
 excel_pilot/output/
 .venv/
 __pycache__/
+.pytest_cache/
+.npm-cache/
 /NGASW_Review_Open_This.xlsx
+/NGASW_Transactions_Corrected.xlsx
+/NGASW_Review.xlsx

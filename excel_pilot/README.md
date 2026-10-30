@@ -1,5 +1,17 @@
 # Augusta / NGASW Excel pilot
 
+## Agreed Excel format — two sheets, six columns
+
+The current review file is `output/NGASW_Interbank_Intercompany.xlsx`, built by `two_sheet_review.py`. All future Excel review exports use exactly **Interbank** and **Intercompany**, both with **Date | Transaction | Account Number | Description | Amount | Mapped To**. No dashboards or hidden tabs. The notebook exporter also follows this layout.
+
+Identify the counter-account/company from explicit description references first. Prefer mutually supported references over generic transfer text; a service charge is not a counterpart simply because its amount/date match. Show the identified account even when the counterpart row is missing or ambiguous. Real ties list the actual candidate dates and amounts. Transactions with insufficient ownership/classification evidence are recorded in the validation manifest and are not forced into either class. A reference-supported data match is not accountant approval.
+
+## Corrected plain review — 29 October 2026
+
+Use **`../NGASW_Transactions_Corrected.xlsx`** for the current transaction-format review. It preserves the original categorized-export fields and joins every NGASW raw row to its categorized evidence using company/account/date/signed amount/normalized description. Bank numbers in transfer descriptions are mandatory counterpart conditions on both sides; contradicting suggestions are removed, not presented as alternatives. Explicit historical transfer-account/countercompany contradictions are also rejected. Amount/date-only coincidences without transfer evidence are not displayed as mappings.
+
+The workbook uses ordinary white headers, gridlines, filters and plain values: no dashboard, hidden tabs or formulas. Original files remain unchanged. **Removed Wrong Suggestions** audits the earlier description-account contradictions. All five examples from the user's screenshot are regression-tested. Build with `.venv\Scripts\python.exe excel_pilot\plain_corrected_review.py`; source hashes must still match the supplied raw and categorized files. The earlier workbooks below are retained for history and should not be used as validated mapping suggestions.
+
 ## Current workflow: NGASW first, all four companies
 
 The completed review package is **`output/NGASW_Complete_Review.xlsx`**. Start at Summary, then NGASW Review. It contains all NGASW rows, both candidate stages, source links, account-reference checks, historical ledger/categorization evidence from all four companies, and coverage exceptions. Confirmation decisions remain Pending for the user's review. Statement balances are not declared reconciled.

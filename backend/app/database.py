@@ -1,0 +1,99 @@
+"""Versioned relational schema. MySQL is the application database; SQLite is a test adapter."""
+from sqlalchemy import (MetaData, Table, Column, String, Text, Integer, BigInteger,
+                        Boolean, ForeignKey, UniqueConstraint, Index, LargeBinary)
+from sqlalchemy.dialects.mysql import LONGTEXT, LONGBLOB
+
+metadata=MetaData()
+longtext=Text().with_variant(LONGTEXT(),'mysql')
+blob=LargeBinary().with_variant(LONGBLOB(),'mysql')
+stamp=lambda name:Column(name,String(40),nullable=False)
+application_state=Table('application_state',metadata,Column('id',Integer,primary_key=True),Column('version',Integer,nullable=False))
+customers=Table('customers',metadata,
+    Column('id',String(32),primary_key=True),Column('name',String(160),nullable=False),
+    Column('pseudoname',String(80),nullable=False,server_default=''),Column('contact_name',String(160)),
+    Column('email',String(254)),Column('status',String(16),nullable=False),Column('pause_reason',String(500)),Column('version',Integer,nullable=False),stamp('created'),stamp('updated'))
+
+companies=Table('companies',metadata,
+    Column('id',String(32),primary_key=True),Column('code',String(40),nullable=False,unique=True),
+    Column('name',String(160),nullable=False),Column('legal_name',String(200)),
+    Column('customer_id',String(32),ForeignKey('customers.id')),Column('pseudoname',String(80),nullable=False,server_default=''),
+    Column('details',longtext),
+    Column('aliases',Text,nullable=False),Column('status',String(16),nullable=False),
+    Column('pause_reason',String(500)),Column('version',Integer,nullable=False),stamp('created'),stamp('updated'))
+accounts=Table('bank_accounts',metadata,
+    Column('id',String(32),primary_key=True),Column('company_id',String(32),ForeignKey('companies.id'),nullable=False),
+    Column('name',String(160),nullable=False),Column('bank_name',String(160),nullable=False),
+    Column('pseudoname',String(80),nullable=False,server_default=''),Column('details',longtext),Column('account_number_encrypted',longtext),
+    Column('last_four',String(4),nullable=False),Column('account_type',String(16),nullable=False),
+    Column('currency',String(3)),Column('ownership_verified',Boolean,nullable=False),
+    Column('status',String(16),nullable=False),Column('pause_reason',String(500)),
+    Column('version',Integer,nullable=False),stamp('created'),stamp('updated'),
+    UniqueConstraint('company_id','last_four',name='uq_company_bank_suffix'))
+users=Table('users',metadata,
+    Column('id',String(32),primary_key=True),Column('username',String(80),unique=True,nullable=False),
+    Column('display_name',String(160),nullable=False),Column('password_hash',String(300),nullable=False),
+    Column('role',String(16),nullable=False),Column('status',String(16),nullable=False),
+    Column('version',Integer,nullable=False),stamp('created'),stamp('updated'))
+sessions=Table('sessions',metadata,
+    Column('token_hash',String(64),primary_key=True),Column('user_id',String(32),ForeignKey('users.id'),nullable=False),
+    stamp('created'),stamp('expires'),Column('revoked',Boolean,nullable=False))
+imports=Table('imports',metadata,Column('id',String(32),primary_key=True),stamp('created'),Column('data',longtext,nullable=False))
+uploaded_files=Table('uploaded_files',metadata,
+    Column('id',String(32),primary_key=True),Column('import_id',String(32),ForeignKey('imports.id'),nullable=False),
+    Column('company_id',String(32),ForeignKey('companies.id')),Column('bank_account_id',String(32),ForeignKey('bank_accounts.id')),
+    Column('filename',String(255),nullable=False),Column('role',String(20),nullable=False),Column('sha256',String(64),nullable=False),
+    Column('byte_count',BigInteger,nullable=False),Column('content',blob,nullable=False),Column('details',longtext,nullable=False))
+runs=Table('runs',metadata,
+    Column('id',String(32),primary_key=True),Column('import_id',String(32),ForeignKey('imports.id'),nullable=False),
+    Column('status',String(20),nullable=False),stamp('created'),stamp('updated'),Column('config',longtext,nullable=False),
+    Column('error',Text),Column('result_path',Text),Column('attempts',Integer,nullable=False,server_default='0'),
+    Column('result_data',longtext))
+Index('ix_runs_status',runs.c.status,runs.c.created)
+observations=Table('transaction_observations',metadata,
+    Column('run_id',String(32),ForeignKey('runs.id'),primary_key=True),Column('id',String(32),primary_key=True),
+    Column('company_code',String(80),nullable=False),Column('account',String(100),nullable=False),
+    Column('date',String(10),nullable=False),Column('cents',BigInteger,nullable=False),
+    Column('origin',String(60),nullable=False),Column('data',longtext,nullable=False))
+candidates=Table('match_candidates',metadata,
+    Column('run_id',String(32),ForeignKey('runs.id'),primary_key=True),Column('id',String(32),primary_key=True),
+    Column('source_id',String(32),nullable=False),Column('counterpart_id',String(32)),
+    Column('kind',String(20),nullable=False),Column('status',String(60),nullable=False),Column('score',Integer,nullable=False),
+    Column('data',longtext,nullable=False))
+Index('ix_candidate_source',candidates.c.run_id,candidates.c.source_id)
+reviews=Table('reviews',metadata,
+    Column('run_id',String(32),ForeignKey('runs.id'),primary_key=True),Column('source_id',String(32),primary_key=True),
+    Column('candidate_id',String(32),nullable=False),Column('counterpart_id',String(32)),
+    Column('decision',String(40),nullable=False),Column('note',Text,nullable=False),stamp('time'),Column('version',Integer,nullable=False))
+review_history=Table('review_history',metadata,Column('id',Integer,primary_key=True,autoincrement=True),
+    Column('run_id',String(32),ForeignKey('runs.id'),nullable=False),Column('source_id',String(32),nullable=False),
+    Column('data',longtext,nullable=False),stamp('time'))
+audit_events=Table('audit_events',metadata,
+    Column('id',String(32),primary_key=True),stamp('time'),Column('request_id',String(32)),
+    Column('actor_id',String(32)),Column('actor_name',String(160),nullable=False),
+    Column('action',String(80),nullable=False),Column('entity_type',String(40),nullable=False),Column('entity_id',String(100)),
+    Column('outcome',String(16),nullable=False),Column('before_data',longtext),Column('after_data',longtext),
+    Column('details',longtext),Column('ip_address',String(64)))
+Index('ix_audit_time',audit_events.c.time)
+request_logs=Table('request_logs',metadata,
+    Column('id',String(32),primary_key=True),stamp('time'),Column('method',String(12),nullable=False),
+    Column('route',String(200),nullable=False),Column('status',Integer,nullable=False),Column('duration_ms',Integer,nullable=False),
+    Column('actor_id',String(32)),Column('ip_address',String(64)))
+user_preferences=Table('user_preferences',metadata,
+    Column('user_id',String(32),ForeignKey('users.id'),primary_key=True),Column('data',longtext,nullable=False),
+    Column('version',Integer,nullable=False),stamp('updated'))
+workspace_preferences=Table('workspace_preferences',metadata,
+    Column('key',String(60),primary_key=True),Column('data',longtext,nullable=False),
+    Column('version',Integer,nullable=False),stamp('updated'))
+notification_rules=Table('notification_rules',metadata,
+    Column('id',String(32),primary_key=True),Column('name',String(160),nullable=False),Column('active',Boolean,nullable=False),
+    Column('customer_id',String(32),ForeignKey('customers.id')),Column('company_id',String(32),ForeignKey('companies.id')),
+    Column('event_type',String(80),nullable=False),Column('condition',longtext,nullable=False),Column('recipients',Text,nullable=False),
+    Column('subject',String(200),nullable=False),Column('version',Integer,nullable=False),stamp('created'),stamp('updated'))
+notification_outbox=Table('notification_outbox',metadata,
+    Column('id',String(32),primary_key=True),Column('rule_id',String(32),ForeignKey('notification_rules.id'),nullable=False),
+    Column('event_id',String(32),ForeignKey('audit_events.id'),nullable=False),Column('recipients',Text,nullable=False),
+    Column('recipient_key',String(254),nullable=False),
+    Column('subject',String(200),nullable=False),Column('html_body',longtext,nullable=False),Column('text_body',longtext,nullable=False),
+    Column('status',String(20),nullable=False),Column('attempts',Integer,nullable=False),Column('last_error',Text),
+    Column('next_attempt',String(40)),stamp('created'),Column('sent_at',String(40)),
+    UniqueConstraint('rule_id','event_id','recipient_key',name='uq_notification_rule_event_recipient'))

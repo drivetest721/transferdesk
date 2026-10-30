@@ -1,0 +1,200 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated, Literal
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import uuid
+import zipfile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
+from .storage import Storage, now
+from .settings import database_url as configured_database_url
+from .logging_config import configure_logging
+from .registry import prepare_manifest,validate_batch_active,validate_loaded_accounts
+from .admin_routes import router as admin_router
+from .auth_routes import router as auth_router
+from .preferences import router as preferences_router
+from .activity import router as activity_router
+from .http_logging import install_http_logging
+from .schemas import ImportManifest, RunRequest, ReviewRequest
+from .engine.models import InputValidationError
+from .engine.downloads import result_workbook
+from .services.imports import MAX_FILE_BYTES, MAX_BATCH_BYTES, validate_batch, public_batch, readable_errors
+from .services.jobs import enqueue, public_run
+from .services.reviews import save_review, ReviewConflict
+from .services.results import transaction_groups
+
+PROJECT_ROOT=Path(__file__).resolve().parents[2]
+
+
+def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=True,enforce_registry=True):
+    production=data_dir is None
+    selected_url=database_url or (configured_database_url() if production else None)
+    storage=Storage(data_dir or os.environ.get('QBO_DATA_DIR',PROJECT_ROOT/'backend/data/service'),selected_url)
+    storage.registry_required=enforce_registry
+
+    @asynccontextmanager
+    async def lifespan(app):
+        if production and not selected_url:
+            raise RuntimeError('Configure QBO_DATABASE_URL in backend/.env, then run python -m backend.manage migrate')
+        storage.initialize()
+        logger=configure_logging(storage.root)
+        worker=None;log=None
+        if start_worker:
+            log=(storage.root/'worker.log').open('ab')
+            flags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
+            worker=subprocess.Popen([sys.executable,'-m','backend.app.worker',str(storage.root),'--parent-pipe'],cwd=PROJECT_ROOT,
+                                    stdin=subprocess.PIPE,stdout=log,stderr=log,creationflags=flags,env={**os.environ,'QBO_WORKER_DATABASE_URL':storage.database_url})
+        app.state.storage=storage
+        try:yield
+        finally:
+            if worker and worker.poll() is None:
+                worker.terminate()
+                try:worker.wait(timeout=10)
+                except subprocess.TimeoutExpired:worker.kill();worker.wait()
+            if worker and worker.stdin:worker.stdin.close()
+            if log:log.close()
+
+    app=FastAPI(title='Transfer Desk',version='0.1.0',lifespan=lifespan)
+    app.add_middleware(CORSMiddleware,allow_origins=os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),
+                       allow_methods=['GET','POST'],allow_headers=['Content-Type'],allow_credentials=True,expose_headers=['Content-Disposition','X-Request-ID'])
+    app.include_router(admin_router)
+    app.include_router(auth_router)
+    app.include_router(preferences_router)
+    app.include_router(activity_router)
+    storage.root.mkdir(parents=True,exist_ok=True)
+    install_http_logging(app,storage,auth_required,os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),configure_logging(storage.root))
+
+    def batch_or_404(identifier):
+        batch=storage.get_import(identifier)
+        if not batch:raise HTTPException(404,'Import not found')
+        return batch
+
+    def run_or_404(identifier,completed=False):
+        run=storage.get_run(identifier)
+        if not run:raise HTTPException(404,'Run not found')
+        if completed and run['status']!='completed':raise HTTPException(409,'Matching has not completed')
+        return run
+
+    @app.get('/api/health')
+    def health():
+        with storage.connection() as db:db.execute('SELECT 1')
+        return {'status':'ok','qbo_connected':False,'database':'mysql' if storage.mysql else 'sqlite-test'}
+
+    @app.post('/api/imports')
+    async def upload(manifest:Annotated[str,Form()],files:Annotated[list[UploadFile],File()]):
+        try:metadata=ImportManifest.model_validate_json(manifest)
+        except ValidationError as exc:raise HTTPException(422,{'message':'Check file/company metadata','errors':json.loads(exc.json())})
+        registry=prepare_manifest(storage,metadata) if enforce_registry else None
+        if len(files)!=len(metadata.files):raise HTTPException(422,'Each file must have one metadata entry, in the same order')
+        identifier=uuid.uuid4().hex;folder=storage.root/'imports'/identifier;folder.mkdir(parents=True)
+        batch={'id':identifier,'created':now(),'focus_company':metadata.focus_company,'status':'validating','files':[],'errors':[],'registry_enforced':enforce_registry}
+        if registry:batch['registry_snapshot']=registry
+        total=0
+        try:
+            for uploaded,meta in zip(files,metadata.files):
+                filename=uploaded.filename or ''
+                if not filename or len(filename)>255 or '/' in filename or '\\' in filename or filename.startswith('.'):
+                    raise HTTPException(422,'Use ordinary filenames without directory paths')
+                suffix=Path(filename).suffix.lower()
+                if suffix not in ('.csv','.xlsx','.xls'):raise HTTPException(415,f'Unsupported file type: {filename}; use CSV, XLSX or XLS')
+                target=folder/(uuid.uuid4().hex+suffix);size=0;digest=hashlib.sha256()
+                with target.open('wb') as handle:
+                    while chunk:=await uploaded.read(1024*1024):
+                        size+=len(chunk);total+=len(chunk)
+                        if size>MAX_FILE_BYTES or total>MAX_BATCH_BYTES:raise HTTPException(413,'Maximum 30 MB per file and 150 MB per batch')
+                        handle.write(chunk);digest.update(chunk)
+                if not size:raise HTTPException(422,f'{filename} is empty')
+                if suffix=='.xlsx':
+                    try:
+                        with zipfile.ZipFile(target) as archive:
+                            if sum(z.file_size for z in archive.infolist())>200*1024*1024:raise HTTPException(413,'Expanded workbook is too large')
+                    except zipfile.BadZipFile:raise HTTPException(422,f'{filename} is not a valid XLSX workbook')
+                item={**meta.model_dump(),'filename':filename,'path':str(target),'sha256':digest.hexdigest(),'bytes':size}
+                if registry:
+                    company=next(c for c in registry['companies'] if c['code']==meta.company)
+                    item['company_id']=company['id']
+                    item['company_version']=company['version']
+                    if meta.bank_account_id:
+                        account=next(a for a in registry['accounts'] if a['id']==meta.bank_account_id)
+                        item['account_version']=account['version']
+                if any(f['company']==item['company'] and f['role']==item['role'] and f['account']==item['account'] and f['sha256']==item['sha256'] for f in batch['files']):
+                    raise HTTPException(422,f'{filename}: this exact file is already included for this account/company')
+                batch['files'].append(item)
+            try:
+                batch['summary']=await run_in_threadpool(validate_batch,batch,folder/'validation',storage if enforce_registry else None)
+                batch['status']='validated'
+            except InputValidationError as exc:
+                batch['status']='invalid';batch['errors']=readable_errors(exc.errors,batch)
+            except Exception as exc:
+                batch['status']='invalid';batch['errors']=[{'filename':'','row':0,'field':'file','error':str(exc)}]
+            await run_in_threadpool(storage.save_import,batch)
+            return public_batch(batch)
+        finally:
+            for uploaded in files:await uploaded.close()
+
+    @app.get('/api/imports/{identifier}')
+    def get_import(identifier:str):return public_batch(batch_or_404(identifier))
+
+    @app.post('/api/runs',status_code=202)
+    def create_run(request:RunRequest):
+        batch=batch_or_404(request.import_id)
+        if batch['status']!='validated':raise HTTPException(409,'Correct the import errors before matching')
+        try:return public_run(storage,enqueue(storage,request))
+        except ValueError as exc:raise HTTPException(409,str(exc))
+
+    @app.get('/api/runs/{identifier}')
+    def get_run(identifier:str):return public_run(storage,run_or_404(identifier))
+
+    @app.get('/api/runs/{identifier}/transactions')
+    def transactions(identifier:str,kind:Literal['Interbank','Intercompany']|None=None,status:Literal['all','matched','suggested','missing']|None=None,
+                     query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=250)):
+        result=storage.result(run_or_404(identifier,True))
+        groups=transaction_groups(result,kind,status,query,account,month)
+        return {'items':groups[(page-1)*page_size:page*page_size],'total':len(groups),'page':page,'page_size':page_size,
+                'focus_company':result['focus_company'],'companies':result['companies'],'source':result['source']}
+
+    @app.get('/api/runs/{identifier}/transactions/{transaction_id}')
+    def transaction(identifier:str,transaction_id:str):
+        result=storage.result(run_or_404(identifier,True))
+        match=next((g for g in transaction_groups(result) if g['id']==transaction_id),None)
+        if not match:raise HTTPException(404,'Transaction not found')
+        return match
+
+    @app.get('/api/runs/{identifier}/unclassified')
+    def unclassified(identifier:str):return {'items':storage.result(run_or_404(identifier,True))['unclassified']}
+
+    @app.get('/api/runs/{identifier}/reviews')
+    def reviews(identifier:str):
+        run_or_404(identifier,True)
+        with storage.connection() as db:
+            history=[json.loads(r['data']) for r in db.execute('SELECT data FROM review_history WHERE run_id=? ORDER BY id',(identifier,))]
+        return {'items':storage.reviews(identifier),'history':history}
+
+    @app.post('/api/runs/{identifier}/reviews')
+    def review(identifier:str,request:ReviewRequest):
+        try:return save_review(storage,run_or_404(identifier,True),request)
+        except ReviewConflict as exc:raise HTTPException(409,str(exc))
+        except ValueError as exc:raise HTTPException(422,str(exc))
+
+    @app.get('/api/runs/{identifier}/export.xlsx')
+    def export(identifier:str,kind:Literal['Interbank','Intercompany']|None=None,status:Literal['all','matched','suggested','missing']|None=None,
+               query:str='',account:str|None=None,month:str|None=None,decisions_only:bool=False):
+        result=storage.result(run_or_404(identifier,True))
+        rows=[r for g in transaction_groups(result,kind,status,query,account,month) for r in g['options']]
+        body=result_workbook(rows,storage.reviews(identifier),decisions_only)
+        from .audit import event
+        with storage.connection() as db:event(db,'excel.exported','run',identifier,details={'rows':len(rows),'decisions_only':decisions_only})
+        name='Transfer_Review_Decisions.xlsx' if decisions_only else 'Transfer_Review.xlsx'
+        return Response(body,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':f'attachment; filename="{name}"'})
+
+    return app
+
+
+app=create_app()

@@ -1,18 +1,19 @@
-# Interbank and intercompany notebook
+﻿# Shared-engine notebook
 
-Open **Interbank_Intercompany_Workflow.ipynb** in a Jupyter-compatible editor using the project `.venv` kernel. The notebook contains the full loader, validation, matching, decision application and Excel exporter; it does not call the older scripts.
+`Interbank_Intercompany_Workflow.ipynb` is an explanatory walkthrough of the same Python engine used by FastAPI. The canonical matching implementation is now `backend/app/engine/`, rather than duplicated notebook functions. `workflow_cells.py` configures inputs and calls that engine.
 
-From Windows CMD in the project root:
+From the repository root:
 
-```cmd
-.venv\Scripts\python.exe -m pip install -r notebooks\requirements.txt
-.venv\Scripts\python.exe -m ipykernel install --user --name qbo-intercompany --display-name "QBO Intercompany"
+```powershell
+./.venv/Scripts/python.exe -m pip install -r backend/requirements.txt -r notebooks/requirements.txt
+./.venv/Scripts/python.exe notebooks/build_notebook.py
+./.venv/Scripts/python.exe notebooks/finish_suggestions.py
 ```
 
-Edit **Parameters**, then Restart Kernel → Run All. Defaults process NGASW first against the supplied four-company raw exports. Directories or individual CSV/XLSX/XLS files can be configured. Explicit account/type/currency overrides are supported. Only raw inputs belong in these paths.
+Edit company/folder/date settings in `workflow_cells.py`, then rebuild before execution. `execute_notebook.py` checks both driver and shared-engine hashes before running all cells. `audit_pipeline.py` verifies the saved notebook, current input hashes, every candidate, accepted counterpart reuse, and the original real-data baseline when that local artifact is present.
 
-Output is placed in a fresh `excel_pilot/output/notebook_runs/run_...` directory. Review Decision dropdowns in Excel, save a separate copy, set `REVIEWED_DECISIONS_FILE`, and rerun. Excel is a snapshot and does not recalculate the notebook workflow while being edited. No decisions are approved automatically, and no QBO actions occur.
+The notebook retains explanations, coverage tables, a result preview, shared-engine regression checks and two plain Excel sheets. It writes a fresh run folder under `excel_pilot/output/notebook_runs/`; an executed notebook and HTML preview are under `excel_pilot/output/notebook/`. `finish_suggestions.py` refreshes `NGASW_Review_With_Suggestions.xlsx` after auditing.
 
-The clean notebook has no real-data outputs. An executed copy and HTML preview are delivered under `excel_pilot/output/notebook/`, which is excluded from source control. These files contain actual run results and should stay local.
+Description bank references constrain both sides. Exact opposite cents and inclusive +/-2 days are mandatory. Historical miscoding is flagged separately; score is not an acceptance gate. Uncertain valid counterparts are suggestions. Known-account/missing-entry rows keep unknown date/description/amount blank. Unclassifiable transfers remain in `result.unclassified` and the run artifact. No posting approvals occur.
 
-`workflow_cells.py` and `build_notebook.py` are authoring sources. They are not runtime dependencies of the delivered notebook. To regenerate its clean source, run `.venv\Scripts\python.exe notebooks\build_notebook.py`.
+Earlier `*_source.py` files remain historical authoring artifacts and are not imported by the notebook or API. Do not copy their definitions back into the active engine. API runs consume uploaded batches exclusively and do not read these local default folders.

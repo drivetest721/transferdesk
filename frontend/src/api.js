@@ -1,0 +1,15 @@
+const BASE=(import.meta.env.VITE_API_BASE_URL||'http://127.0.0.1:8000').replace(/\/$/,'');
+export async function request(path,options={}){
+ let response;try{response=await fetch(BASE+path,{credentials:'include',...options});}catch{throw new Error('The matching service is unavailable. Please try again.');}
+ if(!response.ok){if(response.status===401&&!path.endsWith('/auth/login'))window.dispatchEvent(new Event('transferdesk-session-expired'));let message=`Request failed (${response.status})`;try{const error=await response.json();message=typeof error.detail==='string'?error.detail:JSON.stringify(error.detail||error);}catch{}const failure=new Error(message);failure.status=response.status;throw failure;}
+ return response.json();
+}
+export const post=(path,payload)=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+export async function downloadFile(path,name){const response=await fetch(BASE+path,{credentials:'include'});if(!response.ok)throw new Error('The Excel file could not be downloaded.');const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+export async function downloadRun(runId,filters,decisionsOnly){
+ const params=new URLSearchParams(decisionsOnly?{decisions_only:'true'}:Object.fromEntries(Object.entries(filters).filter(([,v])=>v)));
+ const response=await fetch(`${BASE}/api/runs/${runId}/export.xlsx?${params}`,{credentials:'include'});
+ if(!response.ok){if(response.status===401)window.dispatchEvent(new Event('transferdesk-session-expired'));throw new Error('The Excel workbook could not be downloaded. Please try again.');}
+ const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;
+ a.download=decisionsOnly?'Transfer_Review_Decisions.xlsx':'Transfer_Review.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}

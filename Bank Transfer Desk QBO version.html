@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Transfer Desk Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap">
+<style>
+/* Layout: dark left menu + white header + light grey canvas, like the accounting software the team already uses. Single light theme on purpose. */
+:root{
+  color-scheme:light;
+  --bg:#f4f5f8; --surface:#ffffff; --surface-2:#f4f5f8; --hover:#eef0f3; --line:#dcdfe4; --line-strong:#babec5;
+  --fg:#393a3d; --muted:#6b6c72; --faint:#8d9096;
+  --accent:#2ca01c; --accent-dk:#108000; --accent-ink:#ffffff; --accent-soft:#e7f4e4;
+  --link:#0077c5; --info-bg:#eaf3fb; --info-line:#b9d7f0; --toast:#393a3d; --toast-fg:#ffffff;
+  --side:#2a2b2e; --side-2:#38393d; --side-fg:#d4d7dc; --side-mute:#9a9da3;
+  --hi:#108000; --hi-soft:#e7f4e4; --hi-line:#9fd297;
+  --lo:#b25a00; --lo-soft:#fff2e0; --lo-line:#f3c98c;
+  --un:#d52b1e; --un-soft:#fdebe9; --un-line:#f2aaa4;
+  --po:#5b5d63; --po-soft:#eceef1;
+  --shadow:0 4px 18px rgba(0,0,0,.14);
+  --f-display:"Nunito Sans","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --f-body:"Nunito Sans","Avenir Next","Segoe UI",system-ui,sans-serif;
+}
+
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1a1b1e; --surface:#24262a; --surface-2:#2b2d32; --hover:#30333a; --line:#393c43; --line-strong:#52565e;
+  --fg:#e7e8eb; --muted:#a7aab1; --faint:#80838a;
+  --accent:#36a825; --accent-dk:#6fd65d; --accent-soft:#1d3719;
+  --link:#62b3f2; --info-bg:#1b2c3b; --info-line:#2c4b66; --toast:#e7e8eb; --toast-fg:#1a1b1e;
+  --side:#121315; --side-2:#26282c; --side-fg:#d4d7dc; --side-mute:#8d9096;
+  --hi:#6fd65d; --hi-soft:#1d3719; --hi-line:#2f6a27;
+  --lo:#f2a84d; --lo-soft:#3a2a12; --lo-line:#7a5418;
+  --un:#ff7d72; --un-soft:#3d1c1a; --un-line:#7d2f2a;
+  --po:#b5bac3; --po-soft:#2f333a;
+  --shadow:0 6px 22px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--side)}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+
+/* shell */
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:var(--side-fg);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding-block:14px;padding-left:env(safe-area-inset-left,0px)}
+.side-brand{display:flex;align-items:center;gap:10px;padding:4px 18px 16px;font-weight:800;font-size:16px;color:#fff;white-space:nowrap}
+.mark{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none}
+.newbtn{margin:0 14px 14px;border:1.5px solid var(--side-fg);background:transparent;color:#fff;border-radius:20px;padding:7px 14px;font-weight:700;text-align:left;display:flex;align-items:center;gap:8px}
+.newbtn:hover{background:var(--side-2)}
+.tabsnav{display:flex;flex-direction:column}
+.tabsnav a{display:flex;align-items:center;gap:12px;padding:10px 18px;color:var(--side-fg);text-decoration:none;font-weight:600;border-left:4px solid transparent;white-space:nowrap}
+.tabsnav a svg{flex:none;opacity:.85}
+.tabsnav a:hover{background:var(--side-2);color:#fff}
+.tabsnav a.active{background:var(--side-2);color:#fff;border-left-color:var(--accent);font-weight:700}
+.count{margin-left:auto;background:var(--un);color:#fff;font-size:11.5px;min-width:22px;height:20px;padding:0 6px;border-radius:10px;font-weight:800;display:inline-grid;place-items:center}
+.side-foot{margin-top:auto;padding:14px 18px;font-size:12px;color:var(--side-mute);border-top:1px solid var(--side-2)}
+.side-foot b{color:var(--side-fg)}
+.ok-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;margin-right:6px}
+.main-col{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:25;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;min-height:56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.co-name{font-weight:800;font-size:15px;white-space:nowrap}
+.co-sub{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:6px}
+.iconbtn{border:0;background:transparent;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;color:var(--muted);flex:none}
+.iconbtn:hover{background:var(--hover);color:var(--fg)}
+.avatar{width:32px;height:32px;border-radius:50%;background:#0077c5;color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.me{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap;margin-left:6px}
+
+main{padding-block:22px 70px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.page-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.page-head h1{font-size:26px;font-weight:700}
+.page-head p{margin:2px 0 0;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* buttons: pill-ish, green primary */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1.5px solid var(--line-strong);background:var(--surface);padding:7px 16px;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;color:var(--fg)}
+.btn:hover{background:var(--hover)}
+.btn.primary,.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover,.btn.go:hover{background:var(--accent-dk);border-color:var(--accent-dk)}
+.btn.link{border-color:transparent;background:transparent;color:var(--link);padding-inline:6px}
+.btn.link:hover{text-decoration:underline;background:transparent}
+.btn.danger{color:var(--un);border-color:var(--un-line)}
+.btn.sm{padding:5px 12px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* status tiles, like bank account tiles */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{--c:var(--line-strong);--cs:var(--surface);position:relative;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:14px 16px 16px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:0;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card:hover{box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.card::after{content:"";position:absolute;left:-1px;right:-1px;bottom:-1px;height:4px;border-radius:0 0 4px 4px;background:transparent}
+.card.on{border-color:var(--c)}
+.card.on::after{background:var(--c)}
+.card .ic{grid-row:span 2;width:32px;height:32px;border-radius:50%;background:var(--cs);color:var(--c);display:grid;place-items:center}
+.card .lbl{font-weight:800;font-size:14px}
+.card .cap{font-size:12px;color:var(--muted)}
+.card .big{grid-column:1/-1;margin-top:12px;display:flex;flex-direction:column;gap:2px}
+.card .big b{font-size:28px;font-weight:800;line-height:1.1}
+.card .big span{color:var(--muted);font-size:13px}
+.k-ready{--c:var(--hi);--cs:var(--hi-soft)}.k-review{--c:var(--lo);--cs:var(--lo-soft)}.k-nomatch{--c:var(--un);--cs:var(--un-soft)}.k-posted{--c:var(--po);--cs:var(--po-soft)}
+
+.guide{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px 10px 44px;border-radius:4px;background:var(--info-bg);border:1px solid var(--info-line);position:relative}
+.guide::before{content:"i";position:absolute;left:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;background:var(--link);color:#fff;font-weight:800;font-size:12px;display:grid;place-items:center;font-style:italic}
+.guide p{margin:0;flex:1 1 320px}
+
+/* table panel */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:4px;min-width:0;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.field{border:1px solid var(--line-strong);background:var(--surface);border-radius:4px;padding:7px 10px;font-size:14px;min-width:0}
+.field:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
+.search{flex:1 1 220px;max-width:320px;padding-left:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Ccircle cx='7' cy='7' r='4.5' stroke='%236b6c72' stroke-width='1.6'/%3E%3Cpath d='M10.5 10.5L14 14' stroke='%236b6c72' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:10px center}
+.spacer{flex:1}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 16px;background:var(--accent-soft);border-bottom:1px solid var(--line);font-size:14px}
+
+.table-wrap{overflow-x:auto}
+table.tx{width:100%;border-collapse:collapse}
+table.tx th{text-align:left;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:10px 16px;border-bottom:1px solid var(--line-strong);background:var(--surface);white-space:nowrap}
+table.tx th.r,table.tx td.r{text-align:right}
+table.tx td{padding:11px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.tx tbody tr:last-child td{border-bottom:0}
+table.tx tr.row{cursor:pointer}
+table.tx tr.row:hover td{background:var(--hover)}
+table.tx tr.row td:first-child{box-shadow:inset 3px 0 0 var(--c)}
+tr.s-ready{--c:var(--hi)}tr.s-review{--c:var(--lo)}tr.s-nomatch{--c:var(--un)}tr.s-posted{--c:var(--po)}
+.who-co{font-weight:700;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.who-ac{font-size:12.5px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.missing{color:var(--un);font-size:13px;font-weight:700}
+.amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.type{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;padding:2px 9px;border-radius:3px;background:var(--cs);color:var(--c);white-space:nowrap}
+.p-ready{--c:var(--hi);--cs:var(--hi-soft)}.p-review{--c:var(--lo);--cs:var(--lo-soft)}.p-nomatch{--c:var(--un);--cs:var(--un-soft)}.p-posted{--c:var(--po);--cs:var(--po-soft)}.p-excluded{--c:var(--muted);--cs:var(--surface-2)}
+.why{font-size:12.5px;color:var(--muted);margin-top:4px;max-width:300px}
+/* row actions read as green text links, the way bank-feed screens do it */
+table.tx td.c-act .btn{background:transparent;border:0;color:var(--accent-dk);font-weight:800;padding:4px 6px}
+table.tx td.c-act .btn:hover{text-decoration:underline;background:transparent}
+table.tx td.c-act .btn:not(.go):not(.primary){color:var(--link)}
+.cb{width:17px;height:17px;accent-color:var(--accent)}
+.empty{padding:50px 20px;text-align:center;color:var(--muted)}
+.empty b{display:block;font-size:18px;color:var(--fg);margin-bottom:4px}
+
+/* side panel */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(540px,100%);background:var(--surface);z-index:41;box-shadow:var(--shadow);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-right,0px)}
+.dr-head{padding:16px 22px;border-bottom:1px solid var(--line);display:flex;gap:12px;justify-content:space-between;align-items:flex-start;background:var(--surface-2)}
+.dr-head h2{font-size:20px;font-weight:800}
+.dr-head .sub{color:var(--muted);margin-top:2px}
+.dr-body{padding:18px 22px;overflow:auto;display:flex;flex-direction:column;gap:18px;flex:1}
+.dr-foot{padding:12px 22px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface-2)}
+.sec-t{font-weight:800;font-size:13px;margin-bottom:8px}
+.legs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch}
+.leg{border:1px solid var(--line);border-radius:4px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.leg .k{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.leg.out .k{color:var(--un)}.leg.in .k{color:var(--hi)}
+.leg .memo{font-size:12px;color:var(--muted);word-break:break-word}
+.leg.none{border-style:dashed;border-color:var(--un-line);color:var(--un);justify-content:center;font-weight:700;font-size:13px}
+.arrow{display:grid;place-items:center;color:var(--faint)}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.checks li{display:flex;gap:10px;align-items:center;padding:7px 12px;border-radius:4px;background:var(--surface-2);font-size:14px}
+.checks .y{color:var(--hi);font-weight:800}.checks .n{color:var(--un);font-weight:800}
+.note-box{border-radius:4px;padding:10px 14px;font-size:13.5px;background:var(--lo-soft);border:1px solid var(--lo-line)}
+.note-box.info{background:var(--info-bg);border-color:var(--info-line)}
+details{border:1px solid var(--line);border-radius:4px}
+details summary{cursor:pointer;padding:10px 14px;font-weight:700;font-size:13.5px;color:var(--link)}
+details[open] summary{border-bottom:1px solid var(--line)}
+details .in{padding:10px 14px}
+.je{width:100%;border-collapse:collapse;font-size:13px}
+.je th{text-align:left;font-weight:800;color:var(--muted);font-size:11.5px;text-transform:uppercase;padding:6px 4px;border-bottom:1px solid var(--line-strong)}
+.je td{padding:7px 4px;border-bottom:1px solid var(--line)}
+.je .r{text-align:right;font-variant-numeric:tabular-nums}
+.cand{display:flex;flex-direction:column;gap:6px}
+.cand label{display:grid;grid-template-columns:18px 1fr auto;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;cursor:pointer}
+.cand label:hover{border-color:var(--accent)}
+.cand label.no{cursor:default;border-style:dashed;color:var(--muted)}
+.cand label.no:hover{border-color:var(--line)}
+.cand small{display:block;color:var(--muted)}
+.cand .bad{color:var(--un);font-weight:700}
+textarea.field{width:100%;min-height:60px;resize:vertical}
+.timeline{display:flex;flex-direction:column;font-size:13px}
+.timeline div{padding:6px 0;border-bottom:1px dashed var(--line)}
+.timeline div:last-child{border-bottom:0}
+.timeline .t{color:var(--muted);margin-right:8px;font-variant-numeric:tabular-nums}
+
+.mscrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(500px,calc(100% - 32px));max-height:calc(100% - 48px);overflow:auto;background:var(--surface);border-radius:6px;box-shadow:var(--shadow);z-index:51;padding:22px;display:flex;flex-direction:column;gap:14px}
+.modal h2{font-size:20px;font-weight:800}
+.modal p{margin:0;color:var(--muted)}
+.sum{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:4px}
+.sum li{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.sum li:last-child{border-bottom:0;font-weight:800;background:var(--surface-2)}
+.toast{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--toast);color:var(--toast-fg);padding:11px 18px;border-radius:4px;font-size:14px;z-index:60;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+
+/* date picker */
+.dp-wrap{position:relative}
+.dp{position:absolute;right:0;top:calc(100% + 6px);z-index:45;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);display:grid;grid-template-columns:140px max-content;width:max-content;max-width:calc(100vw - 32px)}
+.dp-presets{border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:1px}
+.dp-presets button{text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:4px;font-size:13.5px;color:var(--fg)}
+.dp-presets button:hover{background:var(--hover);color:var(--accent-dk)}
+.dp-main{padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.dp-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dp-nav select{padding:5px 8px}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:5px 11px;font-size:13px;color:var(--muted);font-weight:700}
+.seg button.on{background:var(--accent);color:#fff}
+.dp-cals{display:grid;grid-template-columns:repeat(2,238px);gap:22px;width:498px}
+.cal-t{font-weight:800;text-align:center;margin-bottom:6px}
+.cal-g{display:grid;grid-template-columns:repeat(7,34px);row-gap:2px}
+.cal-g .dow{font-size:11px;color:var(--faint);text-align:center;padding:4px 0;font-weight:700}
+.day{height:32px;border:0;background:transparent;font-size:13px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.day:hover{background:var(--hover)}
+.day.in{background:var(--accent-soft)}
+.day.edge{background:var(--accent);color:#fff;font-weight:800}
+.day.s{border-radius:16px 0 0 16px}.day.e{border-radius:0 16px 16px 0}.day.s.e{border-radius:16px}
+.day.today:not(.edge){box-shadow:inset 0 0 0 1.5px var(--accent);border-radius:16px}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:498px;max-width:100%}
+.mcell{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.mcell span{font-size:11px;color:var(--faint)}
+.mcell:hover{border-color:var(--accent)}
+.mcell.in{background:var(--accent-soft);border-color:var(--accent-soft)}
+.mcell.edge{background:var(--accent);color:#fff;border-color:var(--accent)}
+.mcell.edge span{color:#fff}
+.mcell.today:not(.edge){box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dp-hint{font-size:12.5px;color:var(--muted)}
+.dp-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.dp-sel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13.5px}
+.dp-sel small{display:block;font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase}
+.dp-sel .dur{font-size:12px;background:var(--surface-2);padding:2px 8px;border-radius:10px;color:var(--muted)}
+
+/* activity log */
+table.log{width:100%;border-collapse:collapse;min-width:980px}
+table.log th{text-align:left;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:10px 16px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+table.log td{padding:10px 16px;vertical-align:top}
+table.log th.r,table.log td.r{text-align:right}
+table.log tbody{border-bottom:1px solid var(--line)}
+table.log tbody:hover td{background:var(--hover)}
+table.log tbody.pair td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+table.log tr.main{cursor:pointer}
+table.log tr.rx td{padding-top:0;font-size:13px;color:var(--muted)}
+.rx-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:var(--surface-2);border-left:3px solid var(--accent);border-radius:0 4px 4px 0;color:var(--fg)}
+.rx-line .arrowr{color:var(--accent-dk);font-weight:800}
+.ok-chip{font-size:12px;font-weight:800;color:var(--hi);background:var(--hi-soft);padding:1px 8px;border-radius:3px;white-space:nowrap}
+.what{font-weight:800}
+.change{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.tx-id{font-size:12.5px;color:var(--muted);font-weight:400}
+table.log tr.hist td{padding-top:0}
+.hist-box{background:var(--surface-2);border-radius:4px;padding:10px 14px}
+.log-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+
+/* settings */
+.set-grid{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;align-items:start}
+.subnav{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:4px;position:sticky;top:76px;overflow:hidden}
+.subnav button{text-align:left;border:0;border-left:4px solid transparent;background:transparent;padding:11px 14px;color:var(--fg);font-weight:600;border-bottom:1px solid var(--line)}
+.subnav button:last-child{border-bottom:0}
+.subnav button:hover{background:var(--hover)}
+.subnav button.active{border-left-color:var(--accent);font-weight:800;background:var(--surface-2)}
+.secs{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:22px}
+.sec h2{font-size:18px;font-weight:800}
+.sec .desc{color:var(--muted);margin:4px 0 0;max-width:64ch}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:var(--fg)}
+.form .field{width:100%;font-weight:400}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.toggle-row:last-child{border-bottom:0}
+.toggle-row b{display:block}
+.toggle-row small{color:var(--muted);font-size:13px}
+.switch{position:relative;width:42px;height:24px;flex:none}
+.switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;border-radius:12px;background:var(--line-strong);transition:.15s;pointer-events:none}
+.switch span::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span::after{left:21px}
+.switch input:focus-visible+span{outline:2px solid var(--link);outline-offset:2px}
+.rulebox{margin-top:16px;border-radius:4px;padding:14px 16px;background:var(--surface-2);border:1px solid var(--line)}
+.rulebox ul{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rulebox li::before{content:"✓";color:var(--accent-dk);font-weight:800;margin-right:10px}
+.rulebox p{margin:0;font-size:13px;color:var(--muted)}
+.conn{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.conn-item{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:4px}
+.erp{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:11px;background:var(--accent-soft);color:var(--accent-dk)}
+.erp.soon{background:var(--surface-2);color:var(--faint)}
+.tag{font-size:12px;padding:2px 9px;border-radius:3px;font-weight:800;white-space:nowrap}
+.tag.ok{background:var(--hi-soft);color:var(--hi)}.tag.warn{background:var(--lo-soft);color:var(--lo)}.tag.off{background:var(--surface-2);color:var(--muted)}
+table.simple{width:100%;border-collapse:collapse;font-size:13.5px}
+table.simple th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:800;text-transform:uppercase;padding:9px 8px;border-bottom:1px solid var(--line-strong)}
+table.simple td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.simple select{width:100%;font-size:13px;padding:6px 8px}
+.save-bar{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:var(--shadow)}
+
+@media (max-width:1100px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .co-sub,.me-n{display:none}
+  .dp{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));top:calc(70px + env(safe-area-inset-top,0px));width:auto;max-width:none;grid-template-columns:1fr;max-height:calc(100% - 90px);overflow:auto}
+  .dp-presets{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .dp-presets button{white-space:nowrap}
+  .dp-cals{width:auto}
+  .set-grid{grid-template-columns:1fr}
+  .subnav{flex-direction:row;overflow-x:auto;position:static}
+  .subnav button{white-space:nowrap;border-bottom:0;border-left:0;border-bottom:3px solid transparent}
+  .subnav button.active{border-bottom-color:var(--accent)}
+}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  .side{position:sticky;top:env(safe-area-inset-top,0px);z-index:26;height:auto;flex-direction:row;align-items:center;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));gap:8px;overflow-x:auto}
+  .side-brand{padding:0 8px 0 0}
+  .side-brand span:last-child,.newbtn,.side-foot{display:none}
+  .tabsnav{flex-direction:row}
+  .tabsnav a{padding:8px 12px;border-left:0;border-bottom:3px solid transparent;border-radius:4px 4px 0 0}
+  .tabsnav a.active{border-bottom-color:var(--accent)}
+  .topbar{position:static}
+}
+@media (max-width:760px){
+  .dp-cals{grid-template-columns:1fr}
+  .dp-cals .cal:nth-child(2){display:none}
+  .cal-g{grid-template-columns:repeat(7,1fr)}
+  .mgrid{width:auto;grid-template-columns:repeat(3,1fr)}
+  table.tx thead{display:none}
+  table.tx tr.row{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;padding:14px;border-bottom:1px solid var(--line);box-shadow:inset 3px 0 0 var(--c)}
+  table.tx tr.row td{display:block;padding:0;border:0;box-shadow:none!important}
+  table.tx td.c-cb{grid-row:span 3}
+  table.tx td.c-date{grid-column:2}
+  table.tx td.c-amt{grid-column:3;text-align:right}
+  table.tx td.c-from,table.tx td.c-to{grid-column:2/4}
+  table.tx td.c-from::before{content:"From";font-size:11px;color:var(--faint);font-weight:800;display:block;text-transform:uppercase}
+  table.tx td.c-to::before{content:"To";font-size:11px;color:var(--faint);font-weight:800;display:block;text-transform:uppercase}
+  table.tx td.c-type{display:none}
+  table.tx td.c-st{grid-column:2/3}
+  table.tx td.c-act{grid-column:3;text-align:right;align-self:end}
+  .form{grid-template-columns:1fr}
+  .legs{grid-template-columns:1fr}
+  .arrow{transform:rotate(90deg)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+</style>
+
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="side-brand"><span class="mark"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 5h10l-3-3M14 11H4l3 3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Transfer Desk</span></div>
+  <button class="newbtn" id="newBtn" type="button"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>New</button>
+  <nav class="tabsnav" aria-label="Pages">
+    <a href="#transfers" data-page="transfers"><svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M2 5h10l-3-3M14 11H4l3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Transfers <span class="count" id="navCount" title="Transfers waiting for you">0</span></a>
+    <a href="#activity" data-page="activity"><svg width="18" height="18" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.6"/><path d="M8 5v3l2 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Activity log</a>
+    <a href="#setup" data-page="setup"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a>
+  </nav>
+  <div class="side-foot"><span class="ok-dot"></span><b>QuickBooks Online</b><br>4 companies · synced 9:42 AM</div>
+</aside>
+<div class="main-col">
+<header class="topbar">
+  <span class="co-name">Account Prism</span><span class="co-sub">NGASW · Anderson · JSB · Augusta</span>
+  <div class="top-r">
+    <button class="iconbtn" type="button" id="helpBtn" aria-label="Help"><svg width="18" height="18" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.4" r=".8" fill="currentColor"/></svg></button>
+    <button class="iconbtn" type="button" id="bellBtn" aria-label="Notifications"><svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 14a1.5 1.5 0 0 0 3 0" stroke="currentColor" stroke-width="1.5"/></svg></button>
+    <button class="iconbtn" type="button" id="themeBtn" aria-label="Switch to dark mode" title="Switch to dark mode"></button>
+    <button class="iconbtn" type="button" id="gearBtn" aria-label="Settings" title="Settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <div class="me"><span class="avatar">PS</span><span class="me-n">Priya Shah</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="wrap" id="page-transfers">
+    <div class="page-head">
+      <div>
+        <h1>Bank transfers</h1>
+        <p id="pageSub">Money moved between your own bank accounts and between your companies.</p>
+      </div>
+      <div class="actions">
+        <div class="dp-wrap">
+          <button class="btn" id="dateBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="dateLbl">Oct 1 – Oct 29, 2026</span><span aria-hidden="true">▾</span></button>
+          <div class="dp" id="dp" role="dialog" aria-label="Choose dates" hidden></div>
+        </div>
+        <button class="btn" id="refresh" type="button"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M13.5 8A5.5 5.5 0 1 1 11.8 4M13.5 2v3h-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Check for new transfers</button>
+      </div>
+    </div>
+
+    <div class="cards" id="cards"></div>
+    <div class="guide" id="guide"></div>
+
+    <div class="panel">
+      <div class="filters">
+        <select class="field" id="fCompany" aria-label="Company"><option value="">All companies</option></select>
+        <select class="field" id="fKind" aria-label="Kind of transfer"><option value="">All transfers</option><option value="intra">Between own bank accounts</option><option value="inter">Between companies</option></select>
+        <input class="field search" id="fSearch" type="search" placeholder="Search amount, bank or memo" aria-label="Search">
+      </div>
+      <div class="bulk" id="bulk" hidden>
+        <span><b id="selN">0</b> selected · <b id="selAmt" class="num">$0.00</b></span>
+        <span class="spacer"></span>
+        <button class="btn sm link" id="clearSel" type="button">Clear</button>
+        <button class="btn sm go" id="postSel" type="button">Post selected</button>
+      </div>
+      <div class="table-wrap"><table class="tx" id="txTable"></table></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="page-activity" hidden>
+    <div class="page-head">
+      <div>
+        <h1>Activity log</h1>
+        <p>Everything done to every transfer: who, when and what changed. Entries cannot be edited or deleted.</p>
+      </div>
+      <div class="actions"><button class="btn" id="copyLog" type="button">Copy as CSV</button></div>
+    </div>
+    <div class="guide"><p>A transfer between two companies has a bank line in each company. When someone acts on one line, the same change is made to the other company's line automatically. The two are shown together, the second marked <b>↳ Also applied</b>.</p></div>
+    <div class="panel">
+      <div class="filters">
+        <input class="field search" id="lSearch" type="search" placeholder="Search transfer, bank or note" aria-label="Search log">
+        <select class="field" id="lUser" aria-label="Person"><option value="">Everyone</option></select>
+        <select class="field" id="lAction" aria-label="What happened"><option value="">All actions</option></select>
+        <select class="field" id="lCompany" aria-label="Company"><option value="">All companies</option></select>
+        <select class="field" id="lRange" aria-label="When"><option value="all">Last 60 days</option><option value="7">Last 7 days</option><option value="1">Today</option></select>
+      </div>
+      <div class="table-wrap"><table class="log" id="logTable"></table></div>
+      <div class="log-foot"><span id="logCount"></span><span>Click an entry to see the full history of that transfer.</span></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="page-setup" hidden>
+    <div class="page-head">
+      <div>
+        <h1>Settings</h1>
+        <p>Your profile, your team, connected companies and how transfers are matched and posted.</p>
+      </div>
+    </div>
+    <div class="set-grid">
+      <div class="subnav" id="subnav">
+        <button data-sec="profile" class="active" type="button">My profile</button>
+        <button data-sec="team" type="button">Team</button>
+        <button data-sec="companies" type="button">Companies</button>
+        <button data-sec="rules" type="button">Matching &amp; posting</button>
+        <button data-sec="notify" type="button">Email alerts</button>
+      </div>
+      <div class="secs" id="secs">
+        <div class="sec" data-sec="profile">
+          <h2>My profile</h2>
+          <p class="desc">Your name appears in the activity log next to everything you do.</p>
+          <form class="form" onsubmit="return false">
+            <label>Full name<input class="field" id="pName" value="Priya Shah"></label>
+            <label>Email<input class="field" id="pEmail" value="priya@accountprism.com"></label>
+            <label>Role<select class="field" id="pRole"><option selected>Manager</option><option>Reviewer</option><option>Viewer</option></select></label>
+            <label>Time zone<select class="field" id="pTz"><option>Eastern (ET)</option><option selected>Central (CT)</option><option>Pacific (PT)</option><option>India (IST)</option></select></label>
+            <label>Date format<select class="field" id="pDate"><option selected>MM/DD/YYYY</option><option>DD/MM/YYYY</option><option>YYYY-MM-DD</option></select></label>
+            <label>Open the Transfers page on<select class="field" id="pLand"><option>Ready to post</option><option selected>Needs review</option><option>No match found</option><option>Everything</option></select></label>
+          </form>
+        </div>
+
+        <div class="sec" data-sec="team" hidden>
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h2>Team</h2><p class="desc">Reviewers can approve and post. Managers can also change settings and undo posted entries.</p></div><button class="btn sm" id="invite" type="button">Invite someone</button></div>
+          <div class="table-wrap" style="margin-top:14px"><table class="simple" style="min-width:560px"><thead><tr><th>Person</th><th>Role</th><th>Companies</th><th>Can post up to</th></tr></thead><tbody id="teamBody"></tbody></table></div>
+        </div>
+
+        <div class="sec" data-sec="companies" hidden>
+          <h2>Companies</h2>
+          <p class="desc">Each company is a separate QuickBooks Online file.</p>
+          <div class="conn" id="connList"></div>
+          <h2 style="margin-top:26px;font-size:16px">Intercompany accounts</h2>
+          <p class="desc">When money moves between two companies, the sender books a "Due from" and the receiver books a "Due to". Choose the account each company uses.</p>
+          <div class="table-wrap" style="margin-top:12px"><table class="simple" style="min-width:640px" id="icTable"></table></div>
+        </div>
+
+        <div class="sec" data-sec="rules" hidden>
+          <h2>Matching &amp; posting</h2>
+          <div class="rulebox">
+            <b>Two bank lines are only paired when all three are true</b>
+            <ul><li>The amount is exactly the same</li><li>The date is exactly the same</li><li>One line is money out and the other is money in</li></ul>
+            <p>This rule is always on. Lines that fail it show under No match found, with the closest line and the reason.</p>
+          </div>
+          <form class="form" onsubmit="return false">
+            <label>Mark as Ready to post when the score is at least<select class="field" id="tHigh"><option>80%</option><option>85%</option><option selected>90%</option><option>95%</option></select></label>
+            <label>Every other exact pair goes to<select class="field" id="tLow" disabled><option>Needs review</option></select></label>
+          </form>
+          <p class="muted small" id="tPreview" style="margin:10px 0 0"></p>
+          <div style="margin-top:12px">
+            <div class="toggle-row"><div><b>Within one company, post as a QuickBooks Transfer</b><small>Turn off to post a journal entry instead.</small></div><label class="switch"><input type="checkbox" id="poIntra" checked aria-label="Post as Transfer"><span></span></label></div>
+            <div class="toggle-row"><div><b>Between companies, post a journal entry in both companies</b><small>Uses the intercompany accounts set under Companies.</small></div><label class="switch"><input type="checkbox" id="poInter" checked aria-label="Journal entry in both"><span></span></label></div>
+            <div class="toggle-row"><div><b>Ask a manager to approve transfers over $50,000</b><small>A second person must approve before posting.</small></div><label class="switch"><input type="checkbox" id="poLimit" checked aria-label="Second approval"><span></span></label></div>
+            <div class="toggle-row"><div><b>Post Ready to post transfers automatically</b><small>After each QuickBooks sync, without anyone clicking Post.</small></div><label class="switch"><input type="checkbox" id="poAuto" aria-label="Auto-post"><span></span></label></div>
+            <div class="toggle-row"><div><b>Never post into a closed period</b><small>Follows each company's QuickBooks closing date.</small></div><label class="switch"><input type="checkbox" id="poClosed" checked aria-label="Block closed periods"><span></span></label></div>
+          </div>
+        </div>
+
+        <div class="sec" data-sec="notify" hidden>
+          <h2>Email alerts</h2>
+          <p class="desc">Sent to priya@accountprism.com.</p>
+          <div style="margin-top:8px">
+            <div class="toggle-row"><div><b>Morning summary</b><small>How many transfers are in each group, at 8:00 AM.</small></div><label class="switch"><input type="checkbox" id="nDigest" checked aria-label="Morning summary"><span></span></label></div>
+            <div class="toggle-row"><div><b>No match found for 5 days</b><small>So nothing sits unresolved at month end.</small></div><label class="switch"><input type="checkbox" id="nStale" checked aria-label="Stale"><span></span></label></div>
+            <div class="toggle-row"><div><b>QuickBooks rejected a post</b><small>For example, a closed period.</small></div><label class="switch"><input type="checkbox" id="nFail" checked aria-label="Failures"><span></span></label></div>
+            <div class="toggle-row"><div><b>Something needs my approval</b><small>Transfers over your approval limit.</small></div><label class="switch"><input type="checkbox" id="nAppr" checked aria-label="Approvals"><span></span></label></div>
+          </div>
+        </div>
+
+        <div class="save-bar"><span class="muted small" id="dirty">All changes saved</span><div class="actions"><button class="btn link" id="discard" type="button">Discard</button><button class="btn primary" id="saveSet" type="button">Save changes</button></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+</div>
+
+<div id="overlay"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const money=n=>'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const TODAY=new Date(2026,9,29), MIN=new Date(2020,0,1), MAX=new Date(2050,11,31);
+const dt=s=>{const [m,d]=s.split('/').map(Number);return new Date(2026,m-1,d)};
+const fd=d=>`${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+const sd=s=>{const d=dt(s);return `${MON[d.getMonth()]} ${d.getDate()}`};
+const same=(a,b)=>a&&b&&a.getTime()===b.getTime();
+
+const COMPANIES={
+  A:{name:'NGASW',tag:'Company A',color:'#0d6e6e'},
+  B:{name:'Anderson',tag:'Company B',color:'#7c3aed'},
+  C:{name:'JSB',tag:'Company C',color:'#db2777'},
+  D:{name:'Augusta',tag:'Company D',color:'#2563eb'}
+};
+const CN=k=>COMPANIES[k].name, CL=k=>`${COMPANIES[k].name} (${COMPANIES[k].tag})`;
+const ACCTS={
+  A:['Chase Operating ••4471','Chase Savings ••8820','SVB Payroll ••1093'],
+  B:['BofA Operating ••3307','BofA Fuel Card ••5512'],
+  C:['Wells Fargo Checking ••6618','Wells Fargo Merchant ••2045'],
+  D:['First Ag Credit ••7730','Chase Operating ••9164']
+};
+const USERS={PS:'Priya Shah',MR:'Marcus Reed',AL:'Ana López',SYS:'Automatic matching'};
+const coDot=c=>`<i class="dot" style="background:${COMPANIES[c].color}"></i>`;
+
+const ST={
+  ready:{label:'Ready to post',cap:'High confidence'},
+  review:{label:'Needs review',cap:'Low confidence'},
+  nomatch:{label:'No match found',cap:'Unable to map'},
+  posted:{label:'Posted',cap:'In QuickBooks'},
+  excluded:{label:'Not a transfer',cap:'Excluded'}
+};
+const ICON={
+  ready:'<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  review:'<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  nomatch:'<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  posted:'<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.7"/></svg>'
+};
+
+/* Transfers. One or two bank lines (a, b). A pair exists only when amount and date are identical and one is money out, the other money in. */
+let TX=[
+ {id:'TR-10482',st:'ready',sc:98,a:{co:'A',ac:0,d:'10/27',amt:-25000,memo:'ONLINE TRANSFER TO SAV ••8820'},b:{co:'A',ac:1,d:'10/27',amt:25000,memo:'ONLINE TRANSFER FROM CHK ••4471'}},
+ {id:'TR-10479',st:'ready',sc:97,a:{co:'A',ac:0,d:'10/24',amt:-80000,memo:'WIRE OUT ANDERSON'},b:{co:'B',ac:0,d:'10/24',amt:80000,memo:'WIRE IN NGASW'}},
+ {id:'TR-10477',st:'ready',sc:95,a:{co:'A',ac:0,d:'10/23',amt:-142310.55,memo:'BOOK TRANSFER PAYROLL FUNDING'},b:{co:'A',ac:2,d:'10/23',amt:142310.55,memo:'BOOK TRANSFER CR CHASE'}},
+ {id:'TR-10471',st:'ready',sc:94,a:{co:'C',ac:0,d:'10/21',amt:-15000,memo:'ACH DEBIT AUGUSTA'},b:{co:'D',ac:1,d:'10/21',amt:15000,memo:'ACH CREDIT JSB'}},
+ {id:'TR-10468',st:'ready',sc:93,a:{co:'C',ac:1,d:'10/20',amt:-38440.12,memo:'SWEEP TO OPERATING'},b:{co:'C',ac:0,d:'10/20',amt:38440.12,memo:'SWEEP FROM MERCHANT ••2045'}},
+ {id:'TR-10465',st:'ready',sc:92,a:{co:'B',ac:0,d:'10/19',amt:-12000,memo:'TRANSFER TO FUEL FUNDING'},b:{co:'B',ac:1,d:'10/19',amt:12000,memo:'TRANSFER FROM ••3307'}},
+ {id:'TR-10462',st:'ready',sc:91,a:{co:'B',ac:0,d:'10/17',amt:-50000,memo:'WIRE OUT NGASW REPAY'},b:{co:'A',ac:0,d:'10/17',amt:50000,memo:'WIRE IN ANDERSON'}},
+ {id:'TR-10412',st:'review',sc:88,a:{co:'A',ac:0,d:'10/20',amt:-30000,memo:'WIRE OUT ANDERSON'},b:{co:'B',ac:0,d:'10/20',amt:30000,memo:'WIRE IN NGASW'},why:'The post was undone because the intercompany account was wrong. Check it under Settings, then post again.'},
+ {id:'TR-10458',st:'nomatch',sc:0,kind:'inter',a:{co:'A',ac:0,d:'10/16',amt:-20000,memo:'WIRE OUT 2610160032'},b:null,why:'Closest is $19,985.00 into JSB on Oct 16. The amounts are not the same.'},
+ {id:'TR-10459',st:'nomatch',sc:0,kind:'inter',a:{co:'C',ac:0,d:'10/16',amt:19985,memo:'INCOMING WIRE NGASW'},b:null,why:'Closest is $20,000.00 out of NGASW on Oct 16. The amounts are not the same.'},
+ {id:'TR-10455',st:'nomatch',sc:0,kind:'intra',a:{co:'D',ac:0,d:'10/14',amt:-9500,memo:'LOAN ADV TO CHECKING'},b:null,why:'A $9,500.00 deposit came in on Oct 17. The dates are not the same.'},
+ {id:'TR-10452',st:'review',sc:68,a:{co:'C',ac:0,d:'10/13',amt:-5000,memo:'ONLINE TRANSFER'},b:{co:'B',ac:0,d:'10/13',amt:5000,memo:'MOBILE DEPOSIT'},why:'Anderson had two other $5,000.00 deposits that day. Make sure this is the right one.'},
+ {id:'TR-10449',st:'review',sc:64,a:{co:'A',ac:1,d:'10/10',amt:-3000,memo:'TRANSFER'},b:{co:'A',ac:0,d:'10/10',amt:3000,memo:'ZELLE FROM P SHAH'},why:'The deposit memo looks like a personal Zelle payment.'},
+ {id:'TR-10446',st:'review',sc:61,a:{co:'D',ac:1,d:'10/09',amt:-22750,memo:'ACH CCD NGASW MGMT FEE'},b:{co:'A',ac:0,d:'10/09',amt:22750,memo:'ACH CREDIT AUGUSTA'},why:'The memo says "MGMT FEE". This may be a fee (income), not a transfer.'},
+ {id:'TR-10441',st:'nomatch',sc:0,kind:'inter',a:{co:'B',ac:0,d:'10/08',amt:-7200,memo:'WIRE OUT JSB'},b:null,why:'No $7,200.00 deposit on Oct 8 in any company.'},
+ {id:'TR-10437',st:'nomatch',sc:0,kind:'intra',a:{co:'C',ac:0,d:'10/06',amt:4100,memo:'TRANSFER FROM ••2045'},b:null,why:'No $4,100.00 withdrawal on Oct 6 in the merchant account.'},
+ {id:'TR-10433',st:'nomatch',sc:0,kind:'inter',a:{co:'D',ac:0,d:'10/05',amt:-60000,memo:'WIRE OUT ACCT ENDING 0912'},b:null,why:'Sent to account ••0912, which is not connected.'},
+ {id:'TR-10430',st:'nomatch',sc:0,kind:'intra',a:{co:'A',ac:2,d:'10/03',amt:-1250,memo:'XFER'},b:null,why:'Three $1,250.00 deposits on Oct 3 all fit. Pick the right one.'},
+ {id:'TR-10409',st:'nomatch',sc:0,kind:'intra',a:{co:'C',ac:0,d:'10/15',amt:2500,memo:'DEPOSIT'},b:null,why:'Marked "not a match" by Marcus Reed: it was a customer refund.'},
+ {id:'TR-10421',st:'posted',sc:99,a:{co:'A',ac:0,d:'10/02',amt:-10000,memo:'ONLINE TRANSFER TO SAV'},b:{co:'A',ac:1,d:'10/02',amt:10000,memo:'ONLINE TRANSFER FROM CHK'}},
+ {id:'TR-10418',st:'posted',sc:96,a:{co:'A',ac:0,d:'10/01',amt:-45000,memo:'WIRE OUT JSB'},b:{co:'C',ac:0,d:'10/01',amt:45000,memo:'WIRE IN NGASW'}},
+ {id:'TR-10415',st:'posted',sc:93,a:{co:'B',ac:0,d:'10/01',amt:-8000,memo:'TRANSFER TO FUEL'},b:{co:'B',ac:1,d:'10/01',amt:8000,memo:'TRANSFER FROM ••3307'}},
+ {id:'TR-10406',st:'excluded',sc:0,kind:'intra',a:{co:'D',ac:0,d:'10/12',amt:-4875.4,memo:'LOAN PMT 2231'},b:null},
+ {id:'TR-10398',st:'posted',sc:97,a:{co:'B',ac:0,d:'09/22',amt:-18000,memo:'WIRE OUT AUGUSTA'},b:{co:'D',ac:1,d:'09/22',amt:18000,memo:'WIRE IN ANDERSON'}},
+ {id:'TR-10390',st:'posted',sc:95,a:{co:'C',ac:1,d:'09/15',amt:-27500,memo:'SWEEP TO OPERATING'},b:{co:'C',ac:0,d:'09/15',amt:27500,memo:'SWEEP FROM MERCHANT'}}
+];
+let nextId=10500;
+const byId=id=>TX.find(x=>x.id===id);
+const legsOf=t=>[t.a,t.b].filter(Boolean);
+const outLeg=t=>legsOf(t).find(l=>l.amt<0)||null;
+const inLeg=t=>legsOf(t).find(l=>l.amt>0)||null;
+const kindOf=t=>t.b?(t.a.co===t.b.co?'intra':'inter'):(t.kind||'intra');
+const lineIds=t=>kindOf(t)==='inter'&&t.b?[t.id+'-1',t.id+'-2']:[t.id];
+function lineLeg(lineId){const m=lineId.match(/^(TR-\d+)(?:-(\d))?$/);if(!m)return null;const t=byId(m[1]);if(!t)return null;return m[2]==='2'?t.b:t.a}
+
+/* Activity log. role: action = what someone did; reaction = the same change made automatically to the other company's line. */
+let LOG=[
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'Matched',id:'TR-10482',from:null,to:'ready',note:'Same amount and date · score 98%'},
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'Matched',id:'TR-10479-1',link:'TR-10479-2',from:null,to:'ready',note:'Same amount and date · score 97%'},
+ {t:'10/29 09:42',u:'SYS',role:'reaction',a:'Matched',id:'TR-10479-2',link:'TR-10479-1',from:null,to:'ready'},
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'No match found',id:'TR-10458',from:null,to:'nomatch',note:'JSB received $19,985.00, not $20,000.00'},
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'No match found',id:'TR-10459',from:null,to:'nomatch',note:'NGASW sent $20,000.00, not $19,985.00'},
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'No match found',id:'TR-10441',from:null,to:'nomatch',note:'No equal deposit on the same date'},
+ {t:'10/28 16:10',u:'MR',role:'action',a:'Commented',id:'TR-10446-1',from:'review',to:'review',note:'Asked Augusta controller whether this is a fee or a cash sweep'},
+ {t:'10/28 15:02',u:'AL',role:'action',a:'Check again later',id:'TR-10437',from:'nomatch',to:'nomatch',note:'Merchant feed runs 2 days behind. Recheck Friday.'},
+ {t:'10/28 11:30',u:'PS',role:'action',a:'Undid post',id:'TR-10412-1',link:'TR-10412-2',from:'posted',to:'review',note:'Voided JE 4821 in NGASW: wrong intercompany account'},
+ {t:'10/28 11:30',u:'PS',role:'reaction',a:'Undid post',id:'TR-10412-2',link:'TR-10412-1',from:'posted',to:'review',note:'Voided JE 1190 in Anderson'},
+ {t:'10/27 17:45',u:'MR',role:'action',a:'Not a match',id:'TR-10409',from:'review',to:'nomatch',note:'The deposit was a customer refund'},
+ {t:'10/27 14:20',u:'AL',role:'action',a:'Not a transfer',id:'TR-10406',from:'nomatch',to:'excluded',note:'Loan payment. Sent back to normal categorization.'},
+ {t:'10/02 10:06',u:'PS',role:'action',a:'Posted',id:'TR-10418-1',link:'TR-10418-2',from:'ready',to:'posted',note:'JE 4810 in NGASW'},
+ {t:'10/02 10:06',u:'PS',role:'reaction',a:'Posted',id:'TR-10418-2',link:'TR-10418-1',from:'ready',to:'posted',note:'JE 1177 in JSB'},
+ {t:'10/02 10:05',u:'PS',role:'action',a:'Posted',id:'TR-10421',from:'ready',to:'posted',note:'QuickBooks Transfer #T-2291 in NGASW'},
+ {t:'10/01 16:45',u:'AL',role:'action',a:'Posted',id:'TR-10415',from:'ready',to:'posted',note:'QuickBooks Transfer #T-1188 in Anderson'},
+ {t:'10/01 16:44',u:'AL',role:'action',a:'Approved',id:'TR-10415',from:'review',to:'ready',note:'Confirmed with fleet manager'},
+ {t:'10/01 09:00',u:'SYS',role:'action',a:'Matched',id:'TR-10418-1',link:'TR-10418-2',from:null,to:'ready',note:'Same amount and date · score 96%'},
+ {t:'10/01 09:00',u:'SYS',role:'reaction',a:'Matched',id:'TR-10418-2',link:'TR-10418-1',from:null,to:'ready'}
+];
+LOG.forEach(e=>{const l=lineLeg(e.id);if(l)e.leg={...l};e.tx=e.id.replace(/-\d$/,'')});
+
+let state={tab:'review',company:'',kind:'',q:'',sel:new Set(),from:new Date(2026,9,1),to:new Date(2026,9,29)};
+
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3400)}
+function nowStamp(){const d=new Date();return '10/29 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+
+/* Change a transfer and log it. Between companies, the first company's line gets the action and the other company's line gets the reaction. */
+function record(t,label,mutate,note){
+  const before=lineIds(t), lgB=[t.a?{...t.a}:null,t.b?{...t.b}:null], from=t.st, stamp=nowStamp();
+  mutate(t);
+  const after=lineIds(t), grew=after.length>before.length;
+  const ids=grew?after:before, lg=grew?[{...t.a},{...t.b}]:lgB;
+  const e=[{t:stamp,u:'PS',role:'action',a:label,id:ids[0],link:ids[1],tx:t.id,leg:lg[0],from,to:t.st,note}];
+  if(ids[1])e.push({t:stamp,u:'PS',role:'reaction',a:label,id:ids[1],link:ids[0],tx:t.id,leg:lg[1],from,to:t.st,note:''});
+  LOG.unshift(...e);
+}
+
+/* ---------- pages ---------- */
+const PAGES=['transfers','activity','setup'];
+function hashPage(){let h='';try{h=(location.hash||'').slice(1)}catch(e){}return PAGES.includes(h)?h:'transfers'}
+function showPage(p){
+  if(!PAGES.includes(p))p='transfers';
+  PAGES.forEach(x=>$('#page-'+x).hidden=x!==p);
+  $$('.tabsnav a').forEach(a=>{const on=a.dataset.page===p;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  closeOverlay();closeDP();if(p==='activity')renderLog();if(p==='transfers')renderTransfers();try{window.scrollTo(0,0)}catch(e){}
+}
+function goTo(p){showPage(p);try{if(location.hash!=='#'+p)history.replaceState(null,'','#'+p)}catch(e){}}
+function route(){showPage(hashPage())}
+/* Tabs switch pages directly, so they work even where the address bar can't change (a downloaded file, a preview window). */
+$$('.tabsnav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();goTo(a.dataset.page)}));
+window.addEventListener('hashchange',route);
+
+/* ---------- transfers page ---------- */
+function base(){
+  const q=state.q.toLowerCase();
+  return TX.filter(t=>{if(t.st==='excluded')return false;const d=dt(t.a.d);
+    return d>=state.from&&d<=state.to&&(!state.company||legsOf(t).some(l=>l.co===state.company))&&(!state.kind||kindOf(t)===state.kind)&&
+      (!q||[t.id,...legsOf(t).flatMap(l=>[l.memo,CN(l.co),ACCTS[l.co][l.ac],Math.abs(l.amt).toFixed(2),money(l.amt)])].join(' ').toLowerCase().includes(q))});
+}
+const visible=()=>{const b=base();return state.tab==='all'?b:b.filter(t=>t.st===state.tab)};
+const amtOf=t=>Math.abs(t.a.amt);
+
+function renderCards(){
+  const b=base(); const c={},s={};
+  ['ready','review','nomatch','posted'].forEach(k=>{const l=b.filter(t=>t.st===k);c[k]=l.length;s[k]=l.reduce((x,t)=>x+amtOf(t),0)});
+  $('#cards').innerHTML=['ready','review','nomatch','posted'].map(k=>`
+    <button class="card k-${k} ${state.tab===k?'on':''}" data-tab="${k}" type="button" aria-pressed="${state.tab===k}">
+      <span class="ic">${ICON[k]}</span><span class="lbl">${ST[k].label}</span><span class="cap">${ST[k].cap}</span>
+      <span class="big"><b>${c[k]}</b><span class="num">${money(s[k])}</span></span>
+    </button>`).join('');
+  $('#navCount').textContent=TX.filter(t=>t.st==='review'||t.st==='nomatch').length;
+  const G={
+    ready:[`<b>These match exactly and look right.</b> Post them one at a time, or tick several and post them together.`,c.ready?`<button class="btn go" id="postAll" type="button">Post all ${c.ready}</button>`:''],
+    review:[`<b>The amount and date match, but something needs a second look.</b> Open each one, read the reason, then approve or reject it.`,''],
+    nomatch:[`<b>We couldn't find the other side of these.</b> Open one to pick the matching bank line, or mark it as not a transfer.`,''],
+    posted:[`<b>These are in QuickBooks.</b> A manager can undo a post for 7 days.`,''],
+    all:[`<b>Showing every transfer in this period.</b> Click a box above to see one group.`,'']
+  }[state.tab];
+  $('#guide').innerHTML=`<p>${G[0]}</p>${G[1]}${state.tab!=='all'?'<button class="btn link" data-tab="all" type="button">Show everything</button>':''}`;
+  $('#postAll')?.addEventListener('click',e=>{e.stopPropagation();confirmPost(base().filter(t=>t.st==='ready').map(t=>t.id))});
+  $('#dateLbl').textContent=rangeLabel(state.from,state.to);
+  $('#pageSub').textContent=`${rangeLabel(state.from,state.to)} · ${state.company?CL(state.company):'all 4 companies'}`;
+}
+function sideCell(l,cls){
+  if(!l)return `<td class="${cls}"><span class="missing">Not found</span></td>`;
+  return `<td class="${cls}"><div class="who-co">${coDot(l.co)}${CN(l.co)}</div><div class="who-ac">${ACCTS[l.co][l.ac]}</div></td>`;
+}
+const ACT={ready:['Post','go'],review:['Review','primary'],nomatch:['Find match','primary'],posted:['View','']};
+function renderTable(){
+  const v=visible(), sel=state.tab==='ready';
+  const head=`<thead><tr>${sel?'<th style="width:36px"><input type="checkbox" class="cb" id="selAll" aria-label="Select all"></th>':''}<th>Date</th><th>From</th><th>To</th><th class="r">Amount</th><th>Type</th><th>Status</th><th></th></tr></thead>`;
+  if(!v.length){$('#txTable').innerHTML=head+`<tbody><tr><td colspan="8"><div class="empty"><b>${state.tab==='review'?'Nothing to review':state.tab==='nomatch'?'Everything has a match':'Nothing here'}</b>No transfers in ${rangeLabel(state.from,state.to)} for this view.</div></td></tr></tbody>`;updateBulk();return}
+  $('#txTable').innerHTML=head+'<tbody>'+v.map(t=>{const o=outLeg(t),i=inLeg(t),k=kindOf(t);
+    return `<tr class="row s-${t.st}" data-id="${t.id}" tabindex="0">
+      ${sel?`<td class="c-cb"><input type="checkbox" class="cb rowcb" data-id="${t.id}" ${state.sel.has(t.id)?'checked':''} aria-label="Select ${t.id}"></td>`:''}
+      <td class="c-date num" style="white-space:nowrap">${sd(t.a.d)}</td>
+      ${sideCell(o,'c-from')}${sideCell(i,'c-to')}
+      <td class="c-amt r amt">${money(t.a.amt)}</td>
+      <td class="c-type"><span class="type">${k==='inter'?'Between companies':'Own accounts'}</span></td>
+      <td class="c-st"><span class="pill p-${t.st}">${ST[t.st].label}</span>${t.why&&(t.st==='review'||t.st==='nomatch')?`<div class="why">${esc(t.why)}</div>`:''}</td>
+      <td class="c-act r"><button class="btn sm ${ACT[t.st][1]}" data-open="${t.id}" type="button">${ACT[t.st][0]}</button></td>
+    </tr>`}).join('')+'</tbody>';
+  $('#selAll')?.addEventListener('change',e=>{v.forEach(t=>e.target.checked?state.sel.add(t.id):state.sel.delete(t.id));renderTable()});
+  updateBulk();
+}
+function updateBulk(){
+  const sel=[...state.sel].map(byId).filter(t=>t&&t.st==='ready');
+  $('#bulk').hidden=state.tab!=='ready'||!sel.length;
+  $('#selN').textContent=sel.length;$('#selAmt').textContent=money(sel.reduce((s,t)=>s+amtOf(t),0));
+  const sa=$('#selAll');if(sa){const v=visible();sa.checked=v.length>0&&v.every(t=>state.sel.has(t.id))}
+}
+function renderTransfers(){renderCards();renderTable()}
+
+document.addEventListener('click',e=>{
+  if(e.target.closest('#dp'))return;
+  const tb=e.target.closest('[data-tab]');if(tb){const k=tb.dataset.tab;state.tab=(state.tab===k&&k!=='all')?'all':k;state.sel.clear();renderTransfers();return}
+  const ob=e.target.closest('[data-open]');if(ob){const t=byId(ob.dataset.open);if(t.st==='ready')confirmPost([t.id]);else openPanel(t.id);return}
+  if(e.target.closest('.c-cb'))return;
+  const r=e.target.closest('tr.row');if(r)openPanel(r.dataset.id);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('tr.row'))openPanel(e.target.dataset.id);if(e.key==='Escape'){closeOverlay();closeDP()}});
+document.addEventListener('change',e=>{if(e.target.classList.contains('rowcb')){const id=e.target.dataset.id;e.target.checked?state.sel.add(id):state.sel.delete(id);updateBulk()}});
+$('#clearSel').onclick=()=>{state.sel.clear();renderTable()};
+$('#postSel').onclick=()=>confirmPost([...state.sel]);
+$('#fCompany').innerHTML+=Object.keys(COMPANIES).map(k=>`<option value="${k}">${CL(k)}</option>`).join('');
+$('#fCompany').onchange=e=>{state.company=e.target.value;renderTransfers()};
+$('#fKind').onchange=e=>{state.kind=e.target.value;renderTransfers()};
+$('#fSearch').oninput=e=>{state.q=e.target.value;renderTransfers()};
+$('#refresh').onclick=()=>toast('Checked QuickBooks · no new transfers since 9:42 AM');
+
+/* ---------- posting ---------- */
+function confirmPost(ids){
+  const L=ids.map(byId).filter(t=>t&&t.st==='ready'); if(!L.length)return;
+  const intra=L.filter(t=>kindOf(t)==='intra').length, inter=L.length-intra, total=L.reduce((s,t)=>s+amtOf(t),0);
+  const one=L.length===1?L[0]:null;
+  $('#overlay').innerHTML=`<div class="mscrim" data-close></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh">
+    <h2 id="mh">${one?`Post this ${money(one.a.amt)} transfer?`:`Post ${L.length} transfers to QuickBooks?`}</h2>
+    <p>${one?`${CN(outLeg(one).co)} to ${CN(inLeg(one).co)} on ${sd(one.a.d)}. `:''}You can undo a post for 7 days.</p>
+    <ul class="sum">
+      ${intra?`<li><span>${intra} within one company</span><span>QuickBooks Transfer</span></li>`:''}
+      ${inter?`<li><span>${inter} between companies</span><span>Journal entry in each company</span></li>`:''}
+      <li><span>Total</span><span class="num">${money(total)}</span></li>
+    </ul>
+    <div class="actions" style="justify-content:flex-end"><button class="btn link" data-close type="button">Cancel</button><button class="btn go" id="doPost" type="button">${one?'Post':'Post '+L.length}</button></div></div>`;
+  $('#doPost').onclick=()=>{L.forEach(t=>record(t,'Posted',x=>{x.st='posted'},kindOf(t)==='intra'?`QuickBooks Transfer in ${CN(t.a.co)}`:`Journal entry in ${CN(t.a.co)} and ${CN(t.b.co)}`));state.sel.clear();closeOverlay();renderTransfers();toast(`Posted ${L.length} transfer${L.length>1?'s':''} · ${money(total)}`)};
+  $('#doPost').focus();
+}
+$('#overlay').addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeOverlay()});
+function closeOverlay(){$('#overlay').innerHTML=''}
+
+/* ---------- detail panel ---------- */
+function legCard(l,dir){
+  if(!l)return `<div class="leg none">${dir==='out'?'Money out':'Money in'}: not found</div>`;
+  return `<div class="leg ${dir}"><span class="k">${dir==='out'?'Money out':'Money in'}</span><b style="display:flex;gap:7px;align-items:center">${coDot(l.co)}${CN(l.co)}</b><span class="small muted">${ACCTS[l.co][l.ac]}</span><span class="small">${fd(dt(l.d))}</span><span class="amt" style="font-size:17px">${money(l.amt)}</span><span class="memo">${esc(l.memo)}</span></div>`;
+}
+function entryRows(t){
+  const o=outLeg(t),i=inLeg(t),m=money(t.a.amt);
+  if(kindOf(t)==='intra')return `<tr><td>${CN(o.co)}</td><td>${ACCTS[i.co][i.ac]}</td><td class="r">${m}</td><td></td></tr><tr><td></td><td>${ACCTS[o.co][o.ac]}</td><td></td><td class="r">${m}</td></tr>`;
+  return `<tr><td>${CN(o.co)}</td><td>Due from ${CN(i.co)}</td><td class="r">${m}</td><td></td></tr><tr><td></td><td>${ACCTS[o.co][o.ac]}</td><td></td><td class="r">${m}</td></tr>
+    <tr><td>${CN(i.co)}</td><td>${ACCTS[i.co][i.ac]}</td><td class="r">${m}</td><td></td></tr><tr><td></td><td>Due to ${CN(o.co)}</td><td></td><td class="r">${m}</td></tr>`;
+}
+function candidatesFor(t){
+  const other=Object.keys(COMPANIES).find(k=>k!==t.a.co), need=-t.a.amt, D=dt(t.a.d);
+  const shift=n=>{const x=new Date(D);x.setDate(x.getDate()+n);return String(x.getMonth()+1).padStart(2,'0')+'/'+String(x.getDate()).padStart(2,'0')};
+  const NEAR={
+    'TR-10458':[{co:'C',ac:0,d:'10/16',amt:19985,m:'INCOMING WIRE NGASW',r:'Amount is $15.00 less'}],
+    'TR-10459':[{co:'A',ac:0,d:'10/16',amt:-20000,m:'WIRE OUT 2610160032',r:'Amount is $15.00 more'}],
+    'TR-10455':[{co:'D',ac:1,d:'10/17',amt:9500,m:'DEPOSIT',r:'Date is 3 days later'}],
+    'TR-10430':[{co:'A',ac:0,d:'10/03',amt:1250,m:'XFER CR',ok:true},{co:'A',ac:1,d:'10/03',amt:1250,m:'TRANSFER IN',ok:true},{co:'B',ac:0,d:'10/03',amt:1250,m:'DEPOSIT',ok:true}]
+  };
+  return NEAR[t.id]||[{co:other,ac:0,d:shift(2),amt:need,m:need>0?'DEPOSIT':'WITHDRAWAL',r:'Date is 2 days later'},{co:other,ac:0,d:t.a.d,amt:need>0?need-25:need+25,m:'ONLINE TRANSFER',r:'Amount is $25.00 different'}];
+}
+function openPanel(id){
+  const t=byId(id);if(!t)return; const o=outLeg(t),i=inLeg(t),k=kindOf(t);
+  const cands=t.st==='nomatch'?candidatesFor(t):[]; const good=cands.filter(c=>c.ok), near=cands.filter(c=>!c.ok);
+  const checks=t.b?[[Math.abs(t.a.amt)===Math.abs(t.b.amt),'Same amount on both lines'],[t.a.d===t.b.d,'Same date on both lines'],[Math.sign(t.a.amt)!==Math.sign(t.b.amt),'One is money out, the other money in']]:null;
+  const hist=LOG.filter(e=>e.tx===t.id);
+  $('#overlay').innerHTML=`<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dh">
+    <div class="dr-head"><div><span class="pill p-${t.st}">${ST[t.st].label}</span><h2 id="dh" style="margin-top:8px">${money(t.a.amt)} ${k==='inter'?'between companies':'between own accounts'}</h2><div class="sub">${t.id} · ${fd(dt(t.a.d))}</div></div><button class="iconbtn" data-close type="button" aria-label="Close">✕</button></div>
+    <div class="dr-body">
+      <div class="legs">${legCard(o,'out')}<div class="arrow"><svg width="22" height="22" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>${legCard(i,'in')}</div>
+      ${t.why&&(t.st==='review'||t.st==='nomatch')?`<div class="note-box"><b>${t.st==='nomatch'?'Why no match':'Why it needs review'}:</b> ${esc(t.why)}</div>`:''}
+      ${checks?`<div><div class="sec-t">Match check</div><ul class="checks">${checks.map(([ok,txt])=>`<li><span class="${ok?'y':'n'}">${ok?'✓':'✕'}</span>${txt}</li>`).join('')}</ul></div>`:''}
+      ${k==='inter'&&t.b?`<div class="note-box info">This transfer is in both ${CN(o.co)}'s and ${CN(i.co)}'s books. Whatever you do here is applied to both, and both show in the activity log.</div>`:''}
+      ${t.st==='nomatch'?`<div><div class="sec-t">${good.length?'Pick the matching bank line':'Closest bank lines'}</div>
+        ${good.length?`<div class="cand">${good.map((c,n)=>`<label><input type="radio" name="cand" value="${cands.indexOf(c)}" ${n===0?'checked':''}><span><b>${CN(c.co)}</b> · ${ACCTS[c.co][c.ac]}<small>${sd(c.d)} · ${esc(c.m)}</small></span><span class="amt">${money(c.amt)}</span></label>`).join('')}</div>`:''}
+        ${near.length?`<div class="cand" style="margin-top:${good.length?8:0}px">${near.map(c=>`<label class="no"><input type="radio" disabled><span><b>${CN(c.co)}</b> · ${ACCTS[c.co][c.ac]}<small>${sd(c.d)} · ${esc(c.m)} · <span class="bad">${c.r}</span></small></span><span class="amt">${money(c.amt)}</span></label>`).join('')}</div>
+        <p class="small muted" style="margin:8px 0 0">These are close but can't be paired. The amount and date must be exactly the same.</p>`:''}</div>`:''}
+      ${t.b?`<details ${t.st==='posted'?'':'open'}><summary>${t.st==='posted'?'Entry posted to QuickBooks':'Entry that will be posted to QuickBooks'}</summary><div class="in"><table class="je"><thead><tr><th>Company</th><th>Account</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>${entryRows(t)}</tbody></table></div></details>`:''}
+      ${t.st!=='posted'?`<div><div class="sec-t">Note <span class="muted" style="font-weight:400">(optional, saved in the activity log)</span></div><textarea class="field" id="dNote" placeholder="e.g. Confirmed with the client's controller"></textarea></div>`:''}
+      ${hist.length?`<details><summary>History (${hist.length})</summary><div class="in timeline">${hist.map(h=>`<div><span class="t">${h.t}</span><b>${h.a}</b>${h.role==='reaction'&&h.leg?' (also applied to '+CN(h.leg.co)+')':''} · ${USERS[h.u]}${h.note?` · ${esc(h.note)}`:''}</div>`).join('')}</div></details>`:''}
+    </div>
+    <div class="dr-foot">${footFor(t,good.length)}</div></aside>`;
+  $$('.dr-foot [data-act]').forEach(b=>b.onclick=()=>act(t,b.dataset.act,cands));
+}
+function footFor(t,canMatch){
+  if(t.st==='ready')return `<button class="btn link" data-act="reject" type="button">Not a match</button><button class="btn link" data-act="hold" type="button">Hold for review</button><span class="spacer"></span><button class="btn go" data-act="post" type="button">Post to QuickBooks</button>`;
+  if(t.st==='review')return `<button class="btn link" data-act="reject" type="button">Not a match</button><span class="spacer"></span><button class="btn" data-act="approve" type="button">Approve only</button><button class="btn go" data-act="approvepost" type="button">Approve and post</button>`;
+  if(t.st==='nomatch')return `<button class="btn link" data-act="exclude" type="button">Not a transfer</button><button class="btn link" data-act="snooze" type="button">Check again later</button><span class="spacer"></span><button class="btn primary" data-act="match" type="button" ${canMatch?'':'disabled'}>Match selected line</button>`;
+  return `<span class="small muted">Posted entries can be undone for 7 days.</span><span class="spacer"></span><button class="btn danger" data-act="undo" type="button">Undo post</button>`;
+}
+function act(t,a,cands){
+  const note=$('#dNote')?.value.trim()||'';
+  const run={
+    post:()=>{record(t,'Posted',x=>{x.st='posted'},note);return `Posted ${money(t.a.amt)} to QuickBooks`},
+    hold:()=>{record(t,'Held for review',x=>{x.st='review';x.why='Held for review by Priya Shah.'},note);return 'Moved to Needs review'},
+    approve:()=>{record(t,'Approved',x=>{x.st='ready';x.why=null},note);return 'Approved · now in Ready to post'},
+    approvepost:()=>{record(t,'Approved',x=>{x.st='ready';x.why=null},note);record(t,'Posted',x=>{x.st='posted'},'');return `Approved and posted ${money(t.a.amt)}`},
+    reject:()=>{const b=t.b,k=kindOf(t);record(t,'Not a match',x=>{x.st='nomatch';x.sc=0;x.kind=k;x.b=null;x.why='Marked "not a match" by Priya Shah.'},note);
+      if(b)TX.splice(TX.indexOf(t)+1,0,{id:'TR-'+(nextId++),st:'nomatch',sc:0,kind:k,a:b,b:null,why:`Split from ${t.id} after "Not a match".`});
+      return 'Both bank lines moved to No match found'},
+    exclude:()=>{record(t,'Not a transfer',x=>{x.st='excluded'},note);return 'Removed from transfers and sent back to normal categorization'},
+    snooze:()=>{LOG.unshift({t:nowStamp(),u:'PS',role:'action',a:'Check again later',id:lineIds(t)[0],tx:t.id,leg:{...t.a},from:t.st,to:t.st,note:note||'Recheck in 2 days'});return 'We will check this again in 2 days'},
+    match:()=>{const c=cands[+($('input[name=cand]:checked')?.value??-1)];if(!c||!c.ok){toast('Pick a bank line first');return null}
+      record(t,'Matched by hand',x=>{x.b={co:c.co,ac:c.ac,d:c.d,amt:c.amt,memo:c.m};x.st='ready';x.sc=90;x.why=null},note);
+      return 'Matched · now in Ready to post'},
+    undo:()=>{record(t,'Undid post',x=>{x.st='review';x.why='The post was undone by Priya Shah.'},note||'Voided in QuickBooks');return 'Post undone · moved to Needs review'}
+  };
+  const msg=run[a]();if(msg===null)return;state.sel.delete(t.id);closeOverlay();renderTransfers();toast(msg);
+}
+
+/* ---------- date picker (Jan 2020 – Dec 2050) ---------- */
+function rangeLabel(a,b){if(same(a,MIN)&&same(b,MAX))return 'All dates';
+  const lastDay=d=>new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+  if(a.getFullYear()===b.getFullYear()){if(a.getDate()===1&&b.getDate()===lastDay(b))return a.getMonth()===b.getMonth()?`${MONL[a.getMonth()]} ${a.getFullYear()}`:`${MON[a.getMonth()]} – ${MON[b.getMonth()]} ${a.getFullYear()}`;
+    return `${MON[a.getMonth()]} ${a.getDate()} – ${MON[b.getMonth()]} ${b.getDate()}, ${a.getFullYear()}`}
+  return `${fd(a)} – ${fd(b)}`}
+const dp={open:false,view:'days',y:2026,m:9,a:null,b:null,hover:null};
+const clampD=d=>d<MIN?new Date(MIN):d>MAX?new Date(MAX):d;
+const PRESETS=[['Today',()=>[TODAY,TODAY]],['This month',()=>[new Date(2026,9,1),new Date(2026,9,31)]],['Last month',()=>[new Date(2026,8,1),new Date(2026,8,30)]],['This quarter',()=>[new Date(2026,9,1),new Date(2026,11,31)]],['Last quarter',()=>[new Date(2026,6,1),new Date(2026,8,30)]],['Year to date',()=>[new Date(2026,0,1),TODAY]],['Last year',()=>[new Date(2025,0,1),new Date(2025,11,31)]],['All dates',()=>[MIN,MAX]]];
+function openDP(){dp.open=true;dp.a=new Date(state.from);dp.b=new Date(state.to);dp.y=state.from.getFullYear();dp.m=state.from.getMonth();if(dp.y===2050&&dp.m===11)dp.m=10;renderDP();$('#dp').hidden=false;$('#dateBtn').setAttribute('aria-expanded','true')}
+function closeDP(){dp.open=false;$('#dp').hidden=true;$('#dateBtn').setAttribute('aria-expanded','false')}
+function monthGrid(y,m){
+  const days=new Date(y,m+1,0).getDate(), lead=new Date(y,m,1).getDay();
+  const end=dp.b||dp.hover, lo=dp.a&&end?(dp.a<end?dp.a:end):dp.a, hi=dp.a&&end?(dp.a<end?end:dp.a):dp.a;
+  let h=`<div class="cal"><div class="cal-t">${MONL[m]} ${y}</div><div class="cal-g">${['S','M','T','W','T','F','S'].map(x=>`<span class="dow">${x}</span>`).join('')}`;
+  for(let i=0;i<lead;i++)h+='<span></span>';
+  for(let d=1;d<=days;d++){const D=new Date(y,m,d),cls=[];
+    if(lo&&hi&&D>=lo&&D<=hi)cls.push('in');if(same(D,lo))cls.push('edge','s');if(same(D,hi))cls.push('edge','e');if(same(D,TODAY))cls.push('today');
+    h+=`<button type="button" class="day ${cls.join(' ')}" data-day="${y}-${m}-${d}" aria-label="${fd(D)}">${d}</button>`}
+  return h+'</div></div>';
+}
+function renderDP(){
+  const yrs=[];for(let y=2020;y<=2050;y++)yrs.push(y);
+  const sec=dp.m===11?{y:dp.y+1,m:0}:{y:dp.y,m:dp.m+1};
+  const atMin=dp.view==='days'?(dp.y===2020&&dp.m===0):dp.y===2020, atMax=dp.view==='days'?(dp.y===2050&&dp.m>=10):dp.y===2050;
+  let body;
+  if(dp.view==='days')body=`<div class="dp-cals">${monthGrid(dp.y,dp.m)}${sec.y<=2050?monthGrid(sec.y,sec.m):''}</div>`;
+  else{const end=dp.b||dp.a, lo=dp.a&&end?(dp.a<end?dp.a:end):null, hi=dp.a&&end?(dp.a<end?end:dp.a):null;
+    body=`<div class="mgrid">${MONL.map((n,i)=>{const s=new Date(dp.y,i,1),e=new Date(dp.y,i+1,0);const inR=lo&&hi&&e>=lo&&s<=hi;const edge=lo&&hi&&((s<=lo&&lo<=e)||(s<=hi&&hi<=e));
+      return `<button type="button" class="mcell ${inR?'in':''} ${edge?'edge':''} ${dp.y===2026&&i===9?'today':''}" data-month="${dp.y}-${i}"><b>${MON[i]}</b><span>${dp.y}</span></button>`}).join('')}</div><div class="dp-hint">Click a start month, then an end month.</div>`}
+  $('#dp').innerHTML=`<div class="dp-presets">${PRESETS.map(([l],i)=>`<button type="button" data-preset="${i}">${l}</button>`).join('')}</div>
+   <div class="dp-main">
+    <div class="dp-nav">
+      <button type="button" class="btn sm" data-nav="-1" ${atMin?'disabled':''} aria-label="Previous">‹</button>
+      ${dp.view==='days'?`<select class="field" id="dpM" aria-label="Month">${MONL.map((n,i)=>`<option value="${i}" ${i===dp.m?'selected':''} ${dp.y===2050&&i===11?'disabled':''}>${n}</option>`).join('')}</select>`:''}
+      <select class="field" id="dpY" aria-label="Year">${yrs.map(y=>`<option ${y===dp.y?'selected':''}>${y}</option>`).join('')}</select>
+      <button type="button" class="btn sm" data-nav="1" ${atMax?'disabled':''} aria-label="Next">›</button>
+      <span class="spacer"></span>
+      <div class="seg"><button type="button" data-view="days" class="${dp.view==='days'?'on':''}">Days</button><button type="button" data-view="months" class="${dp.view==='months'?'on':''}">Months</button></div>
+    </div>
+    ${body}
+    <div class="dp-foot">
+      <div class="dp-sel"><span><small>From</small><b>${dp.a?fd(dp.a):'—'}</b></span><span class="muted">→</span><span><small>To</small><b>${dp.b?fd(dp.b):dp.a?'pick an end date':'—'}</b></span>${dp.a&&dp.b?`<span class="dur">${Math.round((dp.b-dp.a)/864e5)+1} days</span>`:''}</div>
+      <div class="actions"><button type="button" class="btn link" id="dpCancel">Cancel</button><button type="button" class="btn primary" id="dpApply" ${dp.a?'':'disabled'}>Apply</button></div>
+    </div>
+   </div>`;
+  $('#dpM')?.addEventListener('change',e=>{dp.m=+e.target.value;renderDP()});
+  $('#dpY').addEventListener('change',e=>{dp.y=+e.target.value;if(dp.y===2050&&dp.m===11)dp.m=10;renderDP()});
+  $('#dpCancel').onclick=closeDP;
+  $('#dpApply').onclick=()=>{let a=dp.a,b=dp.b||dp.a;if(b<a)[a,b]=[b,a];state.from=a;state.to=b;state.sel.clear();closeDP();renderTransfers()};
+}
+$('#dp').addEventListener('click',e=>{
+  const day=e.target.closest('[data-day]'),mon=e.target.closest('[data-month]'),nav=e.target.closest('[data-nav]'),pre=e.target.closest('[data-preset]'),view=e.target.closest('[data-view]');
+  if(day){const [y,m,d]=day.dataset.day.split('-').map(Number);const D=new Date(y,m,d);if(!dp.a||dp.b){dp.a=D;dp.b=null}else if(D<dp.a){dp.b=dp.a;dp.a=D}else dp.b=D;dp.hover=null;renderDP();return}
+  if(mon){const [y,m]=mon.dataset.month.split('-').map(Number);const s=new Date(y,m,1),en=new Date(y,m+1,0);
+    if(!dp.a||dp.b){dp.a=s;dp.b=null}else if(s<dp.a){const oe=new Date(dp.a.getFullYear(),dp.a.getMonth()+1,0);dp.a=s;dp.b=oe}else dp.b=en;renderDP();return}
+  if(nav){const n=+nav.dataset.nav;if(dp.view==='days'){let m=dp.m+n,y=dp.y;if(m<0){m=11;y--}if(m>11){m=0;y++}if(y>=2020&&!(y>2050||(y===2050&&m>10))){dp.y=y;dp.m=m}}else dp.y=Math.min(2050,Math.max(2020,dp.y+n));renderDP();return}
+  if(pre){const [a,b]=PRESETS[+pre.dataset.preset][1]();dp.a=clampD(new Date(a));dp.b=clampD(new Date(b));dp.y=dp.a.getFullYear();dp.m=Math.min(dp.a.getMonth(),dp.y===2050?10:11);renderDP();return}
+  if(view){dp.view=view.dataset.view;renderDP()}
+});
+$('#dp').addEventListener('mouseover',e=>{const day=e.target.closest('[data-day]');if(day&&dp.a&&!dp.b){const [y,m,d]=day.dataset.day.split('-').map(Number);const D=new Date(y,m,d);if(!same(D,dp.hover)){dp.hover=D;$$('#dp .day').forEach(b=>{const [yy,mm,dd]=b.dataset.day.split('-').map(Number);const X=new Date(yy,mm,dd);const lo=dp.a<D?dp.a:D,hi=dp.a<D?D:dp.a;b.classList.toggle('in',X>=lo&&X<=hi)})}}});
+$('#dateBtn').addEventListener('click',e=>{e.stopPropagation();dp.open?closeDP():openDP()});
+document.addEventListener('click',e=>{if(dp.open&&!e.target.closest('#dp')&&!e.target.closest('#dateBtn'))closeDP()});
+
+/* ---------- activity log ---------- */
+const stName=s=>s?ST[s].label:'New';
+function groups(list){
+  const used=new Set(),out=[];
+  list.forEach((e,i)=>{if(used.has(i))return;used.add(i);
+    if(e.role==='action'&&e.link){const j=list.findIndex((r,k)=>!used.has(k)&&r.role==='reaction'&&r.id===e.link&&r.t===e.t&&r.a===e.a);if(j>=0){used.add(j);out.push([e,list[j]]);return}}
+    out.push([e]);});
+  return out;
+}
+function passes(g){
+  const q=$('#lSearch').value.toLowerCase(),u=$('#lUser').value,a=$('#lAction').value,c=$('#lCompany').value,r=$('#lRange').value;
+  const e=g[0];const [mm,dd]=e.t.split(' ')[0].split('/').map(Number);const age=Math.round((TODAY-new Date(2026,mm-1,dd))/864e5);
+  return(!u||e.u===u)&&(!a||e.a===a)&&(!c||g.some(x=>x.leg&&x.leg.co===c))&&(r==='all'||age<+r)&&
+    (!q||g.map(x=>[x.id,x.tx,x.note,x.leg?CN(x.leg.co):'',x.leg?ACCTS[x.leg.co][x.leg.ac]:'',x.leg?money(x.leg.amt):''].join(' ')).join(' ').toLowerCase().includes(q));
+}
+let openGroup=null;
+function renderLog(){
+  const G=groups(LOG).filter(passes);
+  const head=`<thead><tr><th>When</th><th>Who</th><th>What happened</th><th>Bank line</th><th class="r">Amount</th><th>Status</th><th>Note</th></tr></thead>`;
+  const lineCell=x=>x.leg?`<div class="who-co">${coDot(x.leg.co)}${CN(x.leg.co)} <span class="tx-id">${x.id}</span></div><div class="who-ac">${ACCTS[x.leg.co][x.leg.ac]} · ${sd(x.leg.d)} · ${x.leg.amt<0?'money out':'money in'}</div>`:`<span class="tx-id">${x.id}</span>`;
+  const when=s=>s.replace(/^(\d+)\/(\d+)/,(m,a,b)=>MON[+a-1]+' '+(+b));
+  const body=G.map(g=>{const e=g[0],r=g[1],key=e.tx+'|'+e.t+'|'+e.a;
+    let h=`<tr class="main" data-key="${esc(key)}" tabindex="0">
+      <td class="num" style="white-space:nowrap">${when(e.t)}</td>
+      <td style="white-space:nowrap">${USERS[e.u]}</td>
+      <td><span class="what">${e.a}</span></td>
+      <td>${lineCell(e)}</td>
+      <td class="r amt">${e.leg?money(e.leg.amt):''}</td>
+      <td><span class="change">${e.from===e.to?stName(e.to):stName(e.from)+' → '+stName(e.to)}</span></td>
+      <td class="muted" style="max-width:280px">${esc(e.note||'')}</td></tr>`;
+    if(r){const ok=e.leg&&r.leg&&Math.abs(e.leg.amt)===Math.abs(r.leg.amt)&&e.leg.d===r.leg.d&&Math.sign(e.leg.amt)!==Math.sign(r.leg.amt);
+      h+=`<tr class="rx"><td></td><td colspan="6"><div class="rx-line"><span class="arrowr">↳ Also applied</span> to ${r.leg?coDot(r.leg.co)+' <b>'+CN(r.leg.co)+'</b>':''} line <span class="tx-id">${r.id}</span> · ${r.leg?ACCTS[r.leg.co][r.leg.ac]+' · '+money(r.leg.amt)+' '+(r.leg.amt<0?'out':'in'):''} · ${r.from===r.to?stName(r.to):stName(r.from)+' → '+stName(r.to)}${r.note?' · '+esc(r.note):''}${ok?' <span class="ok-chip">✓ Same amount and date</span>':''}</div></td></tr>`}
+    if(openGroup===key){const hs=LOG.filter(x=>x.tx===e.tx).slice().reverse();const live=byId(e.tx);
+      h+=`<tr class="hist"><td></td><td colspan="6"><div class="hist-box"><div class="sec-t">Full history of ${e.tx}</div><div class="timeline">${hs.map(x=>`<div><span class="t">${when(x.t)}</span><b>${x.a}</b>${x.role==='reaction'&&x.leg?' · also applied to '+CN(x.leg.co):''} · ${USERS[x.u]}${x.note?' · '+esc(x.note):''}</div>`).join('')}</div>${live&&live.st!=='excluded'?`<button class="btn sm" style="margin-top:8px" type="button" data-goto="${e.tx}">Open this transfer</button>`:''}</div></td></tr>`}
+    return `<tbody class="${r?'pair':''}">${h}</tbody>`}).join('');
+  $('#logTable').innerHTML=head+(body||`<tbody><tr><td colspan="7"><div class="empty"><b>No entries</b>Try clearing a filter.</div></td></tr></tbody>`);
+  const n=G.filter(g=>g.length===2).length;
+  $('#logCount').textContent=`${G.length} entr${G.length===1?'y':'ies'} · ${n} of them between companies (action + also applied)`;
+}
+$('#logTable').addEventListener('click',e=>{
+  const go=e.target.closest('[data-goto]');if(go){const id=go.dataset.goto;goTo('transfers');openPanel(id);return}
+  const r=e.target.closest('tr.main');if(!r)return;openGroup=openGroup===r.dataset.key?null:r.dataset.key;renderLog()});
+$('#logTable').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('tr.main');if(r){openGroup=openGroup===r.dataset.key?null:r.dataset.key;renderLog()}}});
+['lSearch','lUser','lAction','lCompany','lRange'].forEach(id=>$('#'+id).addEventListener('input',renderLog));
+$('#lUser').innerHTML+=Object.entries(USERS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('#lAction').innerHTML+=['Matched','Matched by hand','No match found','Approved','Posted','Held for review','Not a match','Not a transfer','Check again later','Undid post','Commented'].map(a=>`<option>${a}</option>`).join('');
+$('#lCompany').innerHTML+=Object.keys(COMPANIES).map(k=>`<option value="${k}">${CL(k)}</option>`).join('');
+$('#copyLog').onclick=()=>{const rows=groups(LOG).filter(passes).flatMap((g,gi)=>g.map(x=>[gi+1,x.t,USERS[x.u],x.role==='reaction'?'Also applied':'Action',x.a,x.id,x.link||'',x.leg?CN(x.leg.co):'',x.leg?ACCTS[x.leg.co][x.leg.ac]:'',x.leg?x.leg.d+'/2026':'',x.leg&&x.leg.amt<0?Math.abs(x.leg.amt):'',x.leg&&x.leg.amt>0?x.leg.amt:'',stName(x.from),stName(x.to),'"'+(x.note||'').replace(/"/g,'""')+'"'].join(',')));
+  const csv=['Entry,When,Who,Type,What happened,Bank line,Linked line,Company,Bank account,Date,Money out,Money in,From status,To status,Note',...rows].join('\n');
+  navigator.clipboard?.writeText(csv).then(()=>toast('Activity log copied as CSV')).catch(()=>toast('Copying is blocked here'))};
+
+/* ---------- settings ---------- */
+$('#subnav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#subnav button').forEach(x=>x.classList.toggle('active',x===b));$$('#secs > .sec').forEach(p=>p.hidden=p.dataset.sec!==b.dataset.sec)});
+$('#teamBody').innerHTML=[['PS','Priya Shah','priya@accountprism.com','Manager','All 4','No limit'],['MR','Marcus Reed','marcus@accountprism.com','Reviewer','NGASW, Anderson','$50,000'],['AL','Ana López','ana@accountprism.com','Reviewer','JSB, Augusta','$50,000'],['JK','Jordan Kim','jordan@augusta.example','Viewer','Augusta','Cannot post']]
+ .map(([i,n,e,r,c,l])=>`<tr><td><div style="display:flex;gap:10px;align-items:center"><span class="avatar">${i}</span><div><b>${n}</b><div class="small muted">${e}</div></div></div></td><td><select class="field" aria-label="Role for ${n}">${['Manager','Reviewer','Viewer'].map(x=>`<option ${x===r?'selected':''}>${x}</option>`).join('')}</select></td><td>${c}</td><td class="num">${l}</td></tr>`).join('');
+$('#invite').onclick=()=>toast('The invite form would open here');
+$('#connList').innerHTML=[...Object.keys(COMPANIES).map((k,i)=>`<div class="conn-item"><span class="erp">QBO</span><div style="min-width:0"><b style="display:flex;gap:7px;align-items:center">${coDot(k)}${CL(k)}</b><div class="small muted">${ACCTS[k].length} bank accounts · ${i===3?'last synced 2 days ago':'synced 9:42 AM'}</div></div><span class="tag ${i===3?'warn':'ok'}">${i===3?'Needs sign-in':'Connected'}</span><button class="btn sm" type="button" data-sync="${k}">${i===3?'Sign in again':'Sync now'}</button></div>`),
+ `<div class="conn-item"><span class="erp soon">XERO</span><div><b>Xero</b><div class="small muted">Coming soon</div></div><span class="tag off">Not yet</span><span></span></div>`,
+ `<div class="conn-item"><span class="erp soon">NS</span><div><b>NetSuite</b><div class="small muted">Coming soon</div></div><span class="tag off">Not yet</span><span></span></div>`,
+ `<button class="btn" style="align-self:flex-start" type="button" data-sync="new">+ Connect another company</button>`].join('');
+$('#connList').addEventListener('click',e=>{const b=e.target.closest('[data-sync]');if(!b)return;const k=b.dataset.sync;toast(k==='new'||k==='D'?'QuickBooks sign-in would open here':`Syncing ${CN(k)}…`)});
+(()=>{const ks=Object.keys(COMPANIES),pairs=[];ks.forEach((a,i)=>ks.slice(i+1).forEach(b=>pairs.push([a,b])));
+  $('#icTable').innerHTML=`<thead><tr><th>Companies</th><th>Account used by the first</th><th>Account used by the second</th></tr></thead><tbody>${pairs.map(([a,b])=>`<tr><td style="white-space:nowrap">${coDot(a)} <b>${CN(a)}</b> ↔ ${coDot(b)} <b>${CN(b)}</b></td><td><select class="field" aria-label="${CN(a)} account for ${CN(b)}"><option>1450 Due from/to ${CN(b)}</option><option>1460 Intercompany</option></select></td><td><select class="field" aria-label="${CN(b)} account for ${CN(a)}"><option>1450 Due from/to ${CN(a)}</option><option>1460 Intercompany</option></select></td></tr>`).join('')}</tbody>`})();
+function preview(){const hi=parseInt($('#tHigh').value);const s=TX.filter(t=>t.st==='ready'||t.st==='review').map(t=>t.sc);
+  $('#tPreview').textContent=`At ${hi}%, this month's exact pairs would split into ${s.filter(x=>x>=hi).length} Ready to post and ${s.filter(x=>x<hi).length} Needs review.`}
+$('#tHigh').addEventListener('change',preview);
+const dirty=()=>{$('#dirty').textContent='Unsaved changes';$('#dirty').style.color='var(--lo)'};
+$('#page-setup').addEventListener('input',dirty);$('#page-setup').addEventListener('change',dirty);
+$('#saveSet').onclick=()=>{$('#dirty').textContent='All changes saved';$('#dirty').style.color='';toast('Settings saved')};
+$('#discard').onclick=()=>{$('#tHigh').value='90%';preview();$('#dirty').textContent='All changes saved';$('#dirty').style.color='';toast('Changes discarded')};
+
+/* ---------- theme ---------- */
+$('#gearBtn').onclick=()=>goTo('setup');
+/* Light / dark switch (remembered in this browser) */
+const MOON='<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a5.8 5.8 0 1 0 7.3 7.3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const SUN='<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9L13 13M3 13l1.1-1.1M11.9 4.1L13 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+function applyTheme(t){const r=document.documentElement;r.setAttribute('data-theme',t);const b=$('#themeBtn');const dark=t==='dark';b.innerHTML=dark?SUN:MOON;const l=dark?'Switch to light mode':'Switch to dark mode';b.setAttribute('aria-label',l);b.title=l}
+(()=>{let t='light';try{t=localStorage.getItem('td-theme')||'light'}catch(e){}applyTheme(t==='dark'?'dark':'light')})();
+$('#themeBtn').onclick=()=>{const t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';applyTheme(t);try{localStorage.setItem('td-theme',t)}catch(e){}toast(t==='dark'?'Dark mode on':'Light mode on')};
+
+$('#helpBtn').onclick=()=>toast('Help: open a transfer to see why it matched, then use the green button to act on it.');
+$('#bellBtn').onclick=()=>{const n=TX.filter(t=>t.st==='review'||t.st==='nomatch').length;toast(`${n} transfers are waiting for you`)};
+$('#newBtn').onclick=()=>toast('A form to record a transfer by hand would open here');
+
+renderTransfers();preview();route();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,10 @@
+﻿import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {groupRows,filterRows,reference,category,tone} from './review.js';
+const base={kind:'Intercompany',company:'NGASW',account:'5354',date:'2026-06-02',amount:200,description:'Transfer from CHECKING xxx0143',otherCompany:'JSB',otherAccount:'0143',otherAmount:null,status:'Account identified - counterpart transaction missing',score:0};
+const rows=[{...base,id:'missing',sourceId:'source-a'},{...base,id:'candidate-a',sourceId:'source-b',status:'Suggested - multiple options; not confirmed',otherAmount:-200,score:.6},{...base,id:'candidate-b',sourceId:'source-b',status:'Suggested - multiple options; not confirmed',otherAmount:-200,score:.6},{...base,id:'repeated-observation',sourceId:'source-c'}];
+const groups=groupRows(rows);
+test('stable source IDs preserve repeated observations and all candidates',()=>{assert.equal(groups.length,3);assert.equal(groups.reduce((n,g)=>n+g.options.length,0),4);assert.equal(groups.find(g=>g.id==='source-b').options.length,2);});
+test('description account and missing entry remain separate facts',()=>{const r=groups[0].source;assert.equal(reference(r),'0143');assert.equal(category(r),'missing');assert.equal(r.otherAmount,null);});
+test('filters keep all options for matching source transactions',()=>{const selected=filterRows(groups,{kind:'Intercompany',status:'suggested',query:'0143',account:'5354',month:'2026-06'});assert.equal(selected.length,1);assert.equal(selected[0].options.length,2);assert.equal(filterRows(groups,{kind:'Interbank'}).length,0);});
+test('score boundaries follow requested bands',()=>{assert.equal(tone({score:.85}),'yellow');assert.equal(tone({score:.5}),'yellow');assert.equal(tone({score:.86}),'green');assert.equal(tone({score:.49}),'red');});

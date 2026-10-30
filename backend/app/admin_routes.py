@@ -1,0 +1,222 @@
+from fastapi import APIRouter,Request,HTTPException
+from pydantic import BaseModel,ConfigDict,Field,model_validator
+from typing import Literal
+from sqlalchemy import select,func
+import json
+from . import registry
+from .database import audit_events,request_logs,users,sessions
+from .auth import create_user,public_user
+from .audit import event
+from .storage import now
+
+router=APIRouter(prefix='/api')
+
+
+class ToolConnection(BaseModel):
+    name:str=Field(min_length=1,max_length=80)
+    status:Literal['not_connected','planned','manual_import','connected']='not_connected'
+
+
+class CompanyDetails(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    company_type:str=Field(default='',max_length=80)
+    summary:str=Field(default='',max_length=300)
+    manager:str=Field(default='',max_length=160)
+    handled_by:str=Field(default='',max_length=160)
+    contact_email:str=Field(default='',max_length=254)
+    country:str=Field(default='',max_length=80)
+    reporting_currency:str=Field(default='',pattern=r'^(?:[A-Z]{3})?$')
+    qbo_realm_id:str=Field(default='',max_length=60)
+    tools:list[ToolConnection]=Field(default_factory=list,max_length=30)
+
+
+class BankDetails(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    feed_type:Literal['manual','bank_feed','api']='manual'
+    connection_status:Literal['not_connected','pending','active','error']='not_connected'
+    account_holder:str=Field(default='',max_length=160)
+    manager:str=Field(default='',max_length=160)
+    purpose:str=Field(default='',max_length=300)
+    branch:str=Field(default='',max_length=160)
+    swift_code:str=Field(default='',max_length=20)
+    qbo_account_id:str=Field(default='',max_length=80)
+    opened_date:str=Field(default='',max_length=10)
+    closed_date:str=Field(default='',max_length=10)
+    notes:str=Field(default='',max_length=1000)
+
+
+def admin(request):
+    user=getattr(request.state,'user',None)
+    if not user or user['role']!='admin':raise HTTPException(403,'Administrator access is required')
+    return request.app.state.storage
+
+
+class CompanyCreate(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    code:str=Field(min_length=1,max_length=40,pattern=r'^[A-Za-z0-9][A-Za-z0-9_-]*$')
+    name:str=Field(min_length=1,max_length=160)
+    legal_name:str|None=Field(default=None,max_length=200)
+    aliases:list[str]=Field(default_factory=list,max_length=30)
+    customer_id:str|None=Field(default=None,min_length=32,max_length=32)
+    pseudoname:str=Field(default='',max_length=80)
+    details:CompanyDetails=Field(default_factory=CompanyDetails)
+
+
+class CompanyUpdate(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    name:str=Field(min_length=1,max_length=160)
+    legal_name:str|None=Field(default=None,max_length=200)
+    aliases:list[str]=Field(default_factory=list,max_length=30)
+    pseudoname:str=Field(default='',max_length=80)
+    details:CompanyDetails=Field(default_factory=CompanyDetails)
+    expected_version:int=Field(ge=1)
+
+
+class AccountCreate(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    name:str=Field(min_length=1,max_length=160)
+    bank_name:str=Field(min_length=1,max_length=160)
+    last_four:str=Field(pattern=r'^\d{4}$')
+    account_type:Literal['Bank','Card']='Bank'
+    currency:str|None=Field(default=None,pattern=r'^[A-Z]{3}$')
+    ownership_verified:bool=False
+    pseudoname:str=Field(default='',max_length=80)
+    details:BankDetails=Field(default_factory=BankDetails)
+    account_number:str|None=Field(default=None,min_length=4,max_length=64,pattern=r'^[A-Za-z0-9 -]+$')
+    initial_status:Literal['active','inactive','closed']='active'
+
+
+class AccountUpdate(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    name:str=Field(min_length=1,max_length=160)
+    bank_name:str=Field(min_length=1,max_length=160)
+    currency:str|None=Field(default=None,pattern=r'^[A-Z]{3}$')
+    ownership_verified:bool=False
+    pseudoname:str=Field(default='',max_length=80)
+    details:BankDetails=Field(default_factory=BankDetails)
+    account_number:str|None=Field(default=None,min_length=4,max_length=64,pattern=r'^[A-Za-z0-9 -]+$')
+    expected_version:int=Field(ge=1)
+
+
+class StatusChange(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    status:Literal['active','paused','inactive','closed']
+    reason:str=Field(min_length=3,max_length=500)
+    expected_version:int=Field(ge=1)
+
+
+class UserCreate(BaseModel):
+    username:str=Field(min_length=3,max_length=80,pattern=r'^[a-zA-Z0-9_.@-]+$')
+    display_name:str=Field(min_length=1,max_length=160)
+    password:str=Field(min_length=12,max_length=200)
+    role:Literal['admin','accountant']='accountant'
+
+
+class CustomerBody(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    name:str=Field(min_length=1,max_length=160)
+    pseudoname:str=Field(default='',max_length=80)
+    contact_name:str=Field(default='',max_length=160)
+    email:str=Field(default='',max_length=254)
+    expected_version:int|None=None
+
+
+@router.post('/admin/customers',status_code=201)
+def customer_create(request:Request,body:CustomerBody):return registry.save_customer(admin(request),body)
+
+
+@router.post('/admin/customers/{identifier}')
+def customer_update(identifier:str,request:Request,body:CustomerBody):return registry.save_customer(admin(request),body,identifier)
+
+
+@router.post('/admin/customers/{identifier}/status')
+def customer_status(identifier:str,request:Request,body:StatusChange):return registry.change_status(admin(request),'customer',identifier,body)
+
+
+@router.get('/admin/accounts/{identifier}/number')
+def account_number(identifier:str,request:Request):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(registry.reveal_account_number(admin(request),identifier),headers={'Cache-Control':'no-store'})
+
+
+@router.get('/registry')
+def get_registry(request:Request):return registry.list_registry(request.app.state.storage)
+
+
+@router.post('/admin/companies',status_code=201)
+def company_create(request:Request,body:CompanyCreate):return registry.create_company(admin(request),body)
+
+
+@router.post('/admin/companies/{identifier}')
+def company_update(identifier:str,request:Request,body:CompanyUpdate):return registry.update_company(admin(request),identifier,body)
+
+
+@router.post('/admin/companies/{identifier}/status')
+def company_status(identifier:str,request:Request,body:StatusChange):return registry.change_status(admin(request),'company',identifier,body)
+
+
+@router.post('/admin/companies/{identifier}/accounts',status_code=201)
+def account_create(identifier:str,request:Request,body:AccountCreate):return registry.create_account(admin(request),identifier,body)
+
+
+@router.post('/admin/accounts/{identifier}')
+def account_update(identifier:str,request:Request,body:AccountUpdate):return registry.update_account(admin(request),identifier,body)
+
+
+@router.post('/admin/accounts/{identifier}/status')
+def account_status(identifier:str,request:Request,body:StatusChange):return registry.change_status(admin(request),'bank_account',identifier,body)
+
+
+@router.get('/admin/audit')
+def audit(request:Request,page:int=1,action:str='',entity_id:str='',outcome:str=''):
+    storage=admin(request);page=max(1,page)
+    conditions=[]
+    if action:conditions.append(audit_events.c.action==action)
+    if entity_id:conditions.append(audit_events.c.entity_id==entity_id)
+    if outcome:conditions.append(audit_events.c.outcome==outcome)
+    with storage.connection() as db:
+        total=db.sa.execute(select(func.count()).select_from(audit_events).where(*conditions)).scalar_one()
+        items=[dict(r) for r in db.sa.execute(select(audit_events).where(*conditions).order_by(audit_events.c.time.desc()).offset((page-1)*50).limit(50)).mappings()]
+    for item in items:
+        for k in ('before_data','after_data','details'):item[k]=json.loads(item[k]) if item[k] else None
+    return {'items':items,'total':total,'page':page}
+
+
+@router.get('/admin/request-logs')
+def logs(request:Request,page:int=1):
+    storage=admin(request)
+    with storage.connection() as db:
+        items=[dict(r) for r in db.sa.execute(select(request_logs).order_by(request_logs.c.time.desc()).offset((max(1,page)-1)*50).limit(50)).mappings()]
+    return {'items':items}
+
+
+@router.get('/admin/users')
+def user_list(request:Request):
+    storage=admin(request)
+    with storage.connection() as db:return {'items':[public_user(r) for r in db.sa.execute(select(users)).mappings()]}
+
+
+@router.post('/admin/users',status_code=201)
+def user_create(request:Request,body:UserCreate):
+    from sqlalchemy.exc import IntegrityError
+    try:return create_user(admin(request),body.username,body.display_name,body.password,body.role,request.state.user['username'])
+    except IntegrityError:raise HTTPException(409,'Username already exists')
+
+
+@router.post('/admin/users/{identifier}/status')
+def user_status(identifier:str,request:Request,body:StatusChange):
+    storage=admin(request)
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
+        if not row:raise HTTPException(404,'User not found')
+        if row['version']!=body.expected_version:raise HTTPException(409,'User changed. Refresh before saving.')
+        if identifier==request.state.user['id'] and body.status=='paused':raise HTTPException(409,'You cannot pause your own sign-in')
+        if row['role']=='admin' and body.status=='paused':
+            active=db.sa.execute(select(func.count()).select_from(users).where(users.c.role=='admin',users.c.status=='active')).scalar_one()
+            if active<=1:raise HTTPException(409,'At least one active administrator is required')
+        changes={'status':body.status,'version':row['version']+1,'updated':now()}
+        db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
+        if body.status=='paused':db.sa.execute(sessions.update().where(sessions.c.user_id==identifier).values(revoked=True))
+        record={**dict(row),**changes};event(db,'user.'+body.status,'user',identifier,before=public_user(row),after=public_user(record),details={'reason':body.reason})
+    return public_user(record)

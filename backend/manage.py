@@ -1,0 +1,49 @@
+"""Database administration; passwords are read interactively, never in CLI arguments."""
+import argparse
+from getpass import getpass
+from pathlib import Path
+import re
+from sqlalchemy import create_engine,text
+from sqlalchemy.engine import make_url
+from alembic.config import Config
+from alembic import command
+from .app.settings import database_url,ROOT
+from .app.storage import Storage
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('action',choices=['migrate','create-admin','import-legacy','schema'])
+    args=parser.parse_args()
+    url=database_url()
+    if args.action=='schema':
+        from sqlalchemy.schema import CreateTable,CreateIndex
+        from sqlalchemy.dialects.mysql import dialect
+        from .app.database import metadata
+        script='-- Transfer Desk MySQL schema; apply versioned migrations for the application.\n'
+        for table in metadata.sorted_tables:
+            script+=str(CreateTable(table).compile(dialect=dialect()))+';\n'
+            for index in table.indexes:script+=str(CreateIndex(index).compile(dialect=dialect()))+';\n'
+        (ROOT/'backend/schema.sql').write_text(script,encoding='utf-8');return
+    if not url:raise SystemExit('Configure QBO_DATABASE_URL in backend/.env first')
+    if args.action=='migrate':
+        parsed=make_url(url)
+        if parsed.drivername!='mysql+pymysql':raise SystemExit('Use a mysql+pymysql URL')
+        if not re.fullmatch(r'[A-Za-z0-9_]+',parsed.database or ''):raise SystemExit('Use a database name with letters, digits and underscores')
+        server=create_engine(parsed.set(database=None))
+        with server.begin() as db:db.execute(text(f'CREATE DATABASE IF NOT EXISTS `{parsed.database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'))
+        config=Config(str(ROOT/'backend/alembic.ini'));config.attributes['database_url']=url
+        command.upgrade(config,'head');print('MySQL database and migrations are ready.');return
+    storage=Storage(ROOT/'backend/data/service',url);storage.initialize()
+    if args.action=='create-admin':
+        from .app.auth import create_user
+        username=input('Admin username: ').strip();display_name=input('Display name: ').strip()
+        password=getpass('Password (at least 12 characters): ')
+        if password!=getpass('Confirm password: '):raise SystemExit('Passwords did not match')
+        create_user(storage,username,display_name,password);print('Administrator created.');return
+    if args.action=='import-legacy':
+        from .app.migration import import_legacy
+        print(import_legacy(storage,Path(input('Existing desk.sqlite3 path: ').strip())))
+
+
+if __name__=='__main__':main()

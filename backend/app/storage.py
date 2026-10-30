@@ -1,0 +1,144 @@
+﻿"""SQLAlchemy-backed persistent storage. MySQL in production; isolated SQLite in tests."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+import json
+from sqlalchemy import create_engine, text, select, delete, event as sa_event
+from .database import metadata, imports, runs, uploaded_files, observations, candidates, application_state
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Rows:
+    def __init__(self,result):
+        self.result=result
+        self.rowcount=result.rowcount
+    def fetchone(self):
+        row=self.result.mappings().fetchone()
+        return dict(row) if row else None
+    def fetchall(self):return [dict(r) for r in self.result.mappings().all()]
+    def __iter__(self):return iter(self.fetchall())
+
+
+class Connection:
+    def __init__(self,connection):self.sa=connection
+    def execute(self,statement,parameters=()):
+        if not isinstance(statement,str):return self.sa.execute(statement,parameters or {})
+        if isinstance(parameters,(tuple,list)):
+            chunks=statement.split('?')
+            if len(chunks)-1!=len(parameters):raise ValueError('SQL placeholder mismatch')
+            statement=''.join(chunk+(f':p{i}' if i<len(parameters) else '') for i,chunk in enumerate(chunks))
+            parameters={f'p{i}':value for i,value in enumerate(parameters)}
+        return Rows(self.sa.execute(text(statement),parameters))
+
+
+class Storage:
+    def __init__(self,root,database_url=None):
+        self.root=Path(root).resolve()
+        self.database_url=database_url or 'sqlite+pysqlite:///'+str(self.root/'desk.sqlite3')
+        self.registry_required=self.mysql
+        self.engine=None
+
+    @property
+    def mysql(self):return self.database_url.startswith('mysql')
+
+    def initialize(self):
+        self.root.mkdir(parents=True,exist_ok=True)
+        self.engine=create_engine(self.database_url,pool_pre_ping=True,**({'pool_recycle':1800} if self.mysql else {'connect_args':{'timeout':30,'check_same_thread':False}}))
+        if not self.mysql:
+            @sa_event.listens_for(self.engine,'connect')
+            def sqlite_settings(dbapi_connection,record):
+                dbapi_connection.execute('PRAGMA foreign_keys=ON')
+                dbapi_connection.execute('PRAGMA journal_mode=WAL')
+        if self.mysql:
+            # Production schema changes are applied explicitly with Alembic.
+            from sqlalchemy import inspect
+            if not inspect(self.engine).has_table('alembic_version'):
+                raise RuntimeError('MySQL schema is not initialized. Run: python -m backend.manage migrate')
+        else:metadata.create_all(self.engine)
+        with self.engine.begin() as db:
+            if not db.execute(select(application_state.c.id).where(application_state.c.id==1)).first():
+                db.execute(application_state.insert().values(id=1,version=1))
+
+    @contextmanager
+    def connection(self,immediate=False):
+        if self.engine is None:self.initialize()
+        with self.engine.connect() as conn:
+            if immediate and not self.mysql:conn.exec_driver_sql('BEGIN IMMEDIATE')
+            else:conn.begin()
+            try:
+                yield Connection(conn)
+                conn.commit()
+            except BaseException:
+                conn.rollback();raise
+
+    def lock_run(self,db,identifier):
+        db.sa.execute(select(runs.c.id).where(runs.c.id==identifier).with_for_update()).first()
+
+    def lock_admin(self,db):
+        db.sa.execute(select(application_state.c.id).where(application_state.c.id==1).with_for_update()).first()
+
+    def get_import(self,identifier):
+        with self.connection() as db:
+            row=db.execute('SELECT data FROM imports WHERE id=?',(identifier,)).fetchone()
+        return json.loads(row['data']) if row else None
+
+    def save_import(self,batch):
+        from .audit import event
+        with self.connection() as db:
+            db.sa.execute(imports.insert().values(id=batch['id'],created=batch['created'],data=json.dumps(batch)))
+            for f in batch['files']:
+                db.sa.execute(uploaded_files.insert().values(id=f.get('id') or __import__('uuid').uuid4().hex,
+                    import_id=batch['id'],company_id=f.get('company_id'),bank_account_id=f.get('bank_account_id'),
+                    filename=f['filename'],role=f['role'],sha256=f['sha256'],byte_count=f['bytes'],
+                    content=Path(f['path']).read_bytes(),details=json.dumps(f)))
+            event(db,'import.validated' if batch['status']=='validated' else 'import.invalid','import',batch['id'],
+                  details={'files':len(batch['files']),'summary':batch.get('summary'),'errors':batch.get('errors')})
+
+    def restore_files(self,batch):
+        with self.connection() as db:
+            saved=db.sa.execute(select(uploaded_files).where(uploaded_files.c.import_id==batch['id'])).mappings().all()
+        by_hash={(f['filename'],f['sha256']):f for f in saved}
+        for f in batch['files']:
+            path=Path(f['path'])
+            row=by_hash.get((f['filename'],f['sha256']))
+            if not path.resolve().is_relative_to(self.root):
+                if not row:raise ValueError('Stored upload content is missing')
+                path=self.root/'imports'/batch['id']/(row['id']+Path(f['filename']).suffix.lower())
+                f['path']=str(path)
+            if not path.exists():
+                if not row:raise ValueError('Stored upload content is missing')
+                path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(row['content'])
+
+    def get_run(self,identifier):
+        with self.connection() as db:row=db.execute('SELECT * FROM runs WHERE id=?',(identifier,)).fetchone()
+        return row
+
+    def result(self,run):
+        if not run or run['status']!='completed':raise ValueError('The matching run is not complete')
+        if run.get('result_data'):return json.loads(run['result_data'])
+        # Legacy compatibility used only during the explicit one-time migration.
+        return json.loads(Path(run['result_path']).read_text(encoding='utf-8'))
+
+    def save_result(self,identifier,payload,transactions):
+        from .audit import event
+        with self.connection(immediate=True) as db:
+            self.lock_run(db,identifier)
+            db.sa.execute(delete(observations).where(observations.c.run_id==identifier))
+            db.sa.execute(delete(candidates).where(candidates.c.run_id==identifier))
+            tx_values=[{'run_id':identifier,'id':t['id'],'company_code':t['company'],'account':t['account'],
+                        'date':str(t['date']),'cents':t['cents'],'origin':t.get('origin','Raw'),
+                        'data':json.dumps(t,default=str)} for t in transactions]
+            for offset in range(0,len(tx_values),300):db.sa.execute(observations.insert(),tx_values[offset:offset+300])
+            values=[{'run_id':identifier,'id':r['id'],'source_id':r['sourceId'],'counterpart_id':r['counterpartId'],
+                     'kind':r['kind'],'status':r['matchStatus'],'score':round(r['score']*100),
+                     'data':json.dumps(r)} for r in payload['rows']]
+            for offset in range(0,len(values),300):db.sa.execute(candidates.insert(),values[offset:offset+300])
+            db.sa.execute(runs.update().where(runs.c.id==identifier).values(result_data=json.dumps(payload),status='completed',updated=now(),error=None))
+            event(db,'run.completed','run',identifier,details=payload['summary'])
+
+    def reviews(self,run_id):
+        with self.connection() as db:
+            return {r['source_id']:r for r in db.execute('SELECT * FROM reviews WHERE run_id=?',(run_id,))}

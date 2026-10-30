@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px;font-family:system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Transfer Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: fixed left rail of 3 pages, working canvas on the right; ledger-style paired rows. Collapses to a top bar on phones. */
+:root{
+  --bg:#f5f7f7; --surface:#ffffff; --surface-2:#eef2f2; --line:#dbe3e3; --line-strong:#c3cfcf;
+  --fg:#15211f; --muted:#5b6b69; --faint:#8a9896;
+  --accent:#0d6e6e; --accent-ink:#ffffff; --accent-soft:#d9eeee;
+  --hi:#15803d; --hi-soft:#dcf5e3; --hi-line:#9fdcb2;
+  --lo:#b45309; --lo-soft:#fdf0d9; --lo-line:#f1cb8a;
+  --un:#c0262d; --un-soft:#fde3e3; --un-line:#f2a9ac;
+  --po:#475569; --po-soft:#e5e9ef;
+  --shadow:0 8px 30px rgba(15,40,40,.12);
+  --f-display:"Schibsted Grotesk","Segoe UI",system-ui,sans-serif;
+  --f-body:"Public Sans","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1514; --surface:#151e1d; --surface-2:#1c2726; --line:#263332; --line-strong:#344443;
+  --fg:#e4eceb; --muted:#9aaba9; --faint:#6f807e;
+  --accent:#3fb6b2; --accent-ink:#06201f; --accent-soft:#163533;
+  --hi:#4ade80; --hi-soft:#12301f; --hi-line:#1f6b3d;
+  --lo:#f5b04a; --lo-soft:#33250f; --lo-line:#7a5418;
+  --un:#f87171; --un-soft:#3a1618; --un-line:#7d2a2e;
+  --po:#a3b1c4; --po-soft:#232c38;
+  --shadow:0 8px 30px rgba(0,0,0,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1514; --surface:#151e1d; --surface-2:#1c2726; --line:#263332; --line-strong:#344443;
+  --fg:#e4eceb; --muted:#9aaba9; --faint:#6f807e;
+  --accent:#3fb6b2; --accent-ink:#06201f; --accent-soft:#163533;
+  --hi:#4ade80; --hi-soft:#12301f; --hi-line:#1f6b3d;
+  --lo:#f5b04a; --lo-soft:#33250f; --lo-line:#7a5418;
+  --un:#f87171; --un-soft:#3a1618; --un-line:#7d2a2e;
+  --po:#a3b1c4; --po-soft:#232c38;
+  --shadow:0 8px 30px rgba(0,0,0,.45); color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.rail{background:var(--surface);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px}
+.brand-mark{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink)}
+.brand b{font-family:var(--f-display);font-size:16px;display:block}
+.brand small{color:var(--muted);font-size:11.5px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:500}
+.nav a:hover{background:var(--surface-2);color:var(--fg)}
+.nav a.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav .count{margin-left:auto;font-family:var(--f-mono);font-size:11.5px;background:var(--lo-soft);color:var(--lo);padding:1px 7px;border-radius:10px}
+.rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.sync{font-size:12px;color:var(--muted);padding:10px;border:1px dashed var(--line-strong);border-radius:8px}
+.sync b{color:var(--fg)}
+.me{display:flex;align-items:center;gap:10px;padding:8px 6px}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:600;font-size:12px;flex:none}
+.me div{min-width:0}.me b{display:block;font-size:13px}.me small{color:var(--muted);font-size:11.5px}
+.theme-btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}
+
+main{min-width:0;padding-block:24px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.page-head h1{font-size:26px}
+.page-head p{margin:4px 0 0;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-strong);background:var(--surface);padding:8px 14px;border-radius:8px;font-weight:500;font-size:13.5px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.good{background:var(--hi);border-color:var(--hi);color:#fff;font-weight:600}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.danger{color:var(--un);border-color:var(--un-line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:5px 10px;font-size:12.5px}
+
+/* summary tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;text-align:left;border-top:4px solid var(--c,var(--line))}
+button.tile:hover{box-shadow:var(--shadow)}
+.tile.sel{outline:2px solid var(--c);outline-offset:-1px}
+.tile .lbl{display:flex;align-items:center;gap:7px;font-weight:600;font-size:13px;color:var(--c)}
+.tile .big{font-family:var(--f-display);font-size:28px;font-weight:700;line-height:1}
+.tile .sub{font-size:12.5px;color:var(--muted)}
+.t-hi{--c:var(--hi)}.t-lo{--c:var(--lo)}.t-un{--c:var(--un)}.t-po{--c:var(--po)}
+.progress{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;display:flex}
+.progress span{display:block;height:100%}
+
+/* toolbar */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{border:1px solid transparent;background:transparent;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:500;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.tab:hover{background:var(--surface-2)}
+.tab.active{background:var(--fg);color:var(--bg)}
+.tab .n{font-family:var(--f-mono);font-size:11.5px;opacity:.8}
+.field{border:1px solid var(--line-strong);background:var(--surface);border-radius:8px;padding:7px 10px;font-size:13px;min-width:0}
+.search{flex:1 1 200px;max-width:300px}
+.spacer{flex:1}
+
+.bulkbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;background:var(--accent-soft);border-bottom:1px solid var(--line);font-size:13px}
+.bulkbar b{font-family:var(--f-mono)}
+
+/* transfer rows */
+.list{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) 120px minmax(0,1fr) 104px 84px;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);border-left:4px solid var(--c);background:linear-gradient(90deg,var(--cs) 0,transparent 220px);cursor:pointer}
+.row:hover{background:var(--surface-2)}
+.row:last-child{border-bottom:0}
+.row.s-high{--c:var(--hi);--cs:var(--hi-soft)}
+.row.s-low{--c:var(--lo);--cs:var(--lo-soft)}
+.row.s-unmatched{--c:var(--un);--cs:var(--un-soft)}
+.row.s-posted{--c:var(--po);--cs:var(--po-soft)}
+.leg{display:flex;flex-direction:column;gap:3px;min-width:0}
+.leg .co{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;min-width:0}
+.leg .co span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:3px;flex:none}
+.leg .acct{font-size:12px;color:var(--muted)}
+.leg .amt{font-family:var(--f-mono);font-size:13.5px}
+.amt.out{color:var(--un)}.amt.in{color:var(--hi)}
+.leg.missing{border:1px dashed var(--un-line);border-radius:8px;padding:8px;color:var(--un);font-size:12.5px;justify-content:center}
+.link{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.link svg{color:var(--c)}
+.kind{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:600;padding:2px 7px;border-radius:4px;background:var(--surface-2);color:var(--muted)}
+.kind.ic{background:var(--accent-soft);color:var(--accent)}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:4px 9px;border-radius:20px;background:var(--cs);color:var(--c);border:1px solid var(--cl);white-space:nowrap}
+.b-high{--c:var(--hi);--cs:var(--hi-soft);--cl:var(--hi-line)}
+.b-low{--c:var(--lo);--cs:var(--lo-soft);--cl:var(--lo-line)}
+.b-unmatched{--c:var(--un);--cs:var(--un-soft);--cl:var(--un-line)}
+.b-posted{--c:var(--po);--cs:var(--po-soft);--cl:var(--line-strong)}
+.score{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.meter{width:70px;height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--c)}
+.score .num{font-size:12.5px;color:var(--muted)}
+.cb{width:16px;height:16px;accent-color:var(--accent)}
+.empty{padding:50px 20px;text-align:center;color:var(--muted)}
+.empty b{display:block;font-family:var(--f-display);font-size:18px;color:var(--fg);margin-bottom:4px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);padding:10px 14px;border-top:1px solid var(--line)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(5,20,20,.35);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--surface);z-index:41;box-shadow:var(--shadow);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-right,0px)}
+.dr-head{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.dr-head h2{font-size:18px}
+.dr-body{padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:18px;flex:1}
+.dr-foot{padding:14px 20px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.card .k{font-size:11.5px;color:var(--muted)}
+.card .memo{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);padding:4px 6px;border-radius:5px;word-break:break-word}
+.checks{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.checks li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;font-size:13px;padding:7px 10px;border-radius:8px;background:var(--surface-2)}
+.checks .ok{color:var(--hi)}.checks .warn{color:var(--lo)}.checks .bad{color:var(--un)}
+.checks .w{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.je{width:100%;border-collapse:collapse;font-size:12.5px}
+.je th{text-align:left;font-weight:600;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:6px 8px;border-bottom:1px solid var(--line)}
+.je td{padding:7px 8px;border-bottom:1px solid var(--line)}
+.je td.num{text-align:right}
+.cand{display:flex;flex-direction:column;gap:6px}
+.cand label{display:grid;grid-template-columns:18px 1fr auto;gap:10px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;cursor:pointer}
+.cand label:hover{border-color:var(--accent)}
+.cand small{color:var(--muted);display:block}
+textarea.field{width:100%;min-height:64px;resize:vertical}
+
+/* modal */
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 32px));max-height:calc(100% - 48px);overflow:auto;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);z-index:51;padding:22px;display:flex;flex-direction:column;gap:14px}
+.modal h2{font-size:19px}
+.modal p{margin:0;color:var(--muted)}
+.mscrim{position:fixed;inset:0;background:rgba(5,20,20,.4);z-index:50}
+.sumgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sumgrid div{background:var(--surface-2);border-radius:8px;padding:10px}
+.sumgrid b{display:block;font-family:var(--f-mono);font-size:16px}
+.sumgrid span{font-size:11.5px;color:var(--muted)}
+
+/* toast */
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:60;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+
+/* logs */
+.table-wrap{overflow-x:auto}
+table.log{width:100%;border-collapse:collapse;font-size:13px;min-width:1280px}
+table.log tr[style*="--rx"] td{background:var(--accent-soft)}
+table.log th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--line);font-weight:600}
+table.log td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+table.log tr.main-r{cursor:pointer}
+table.log tr.main-r:hover td{background:var(--surface-2)}
+table.log td.num{text-align:right}
+.act{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px}
+.act i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.who{display:flex;align-items:center;gap:8px}
+.who .avatar{width:24px;height:24px;font-size:10px}
+.trans{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.hist td{background:var(--surface-2)}
+.timeline{display:flex;flex-direction:column;gap:0;margin:4px 0 4px 6px;border-left:2px solid var(--line-strong);padding-left:16px}
+.timeline div{position:relative;padding:6px 0;font-size:12.5px}
+.timeline div::before{content:"";position:absolute;left:-22px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+.timeline .t{font-family:var(--f-mono);color:var(--muted);font-size:11.5px;margin-right:8px}
+.pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 14px;font-size:12.5px;color:var(--muted)}
+.statrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat b{display:block;font-family:var(--f-display);font-size:22px}
+.stat span{font-size:12px;color:var(--muted)}
+
+/* settings */
+.set-grid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.subnav{display:flex;flex-direction:column;gap:2px;position:sticky;top:20px}
+.subnav button{text-align:left;border:0;background:transparent;padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:500}
+.subnav button:hover{background:var(--surface-2);color:var(--fg)}
+.subnav button.active{background:var(--surface);color:var(--fg);box-shadow:inset 3px 0 0 var(--accent)}
+.sec{display:flex;flex-direction:column;gap:16px}
+.sec .panel{padding:20px}
+.sec h2{font-size:17px}
+.sec .desc{color:var(--muted);margin:4px 0 0;font-size:13px;max-width:62ch}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.form .field{width:100%;font-weight:400;color:var(--fg);font-size:13.5px}
+.form .full{grid-column:1/-1}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.toggle-row:last-child{border-bottom:0}
+.toggle-row b{font-weight:600;display:block}
+.toggle-row small{color:var(--muted)}
+.switch{position:relative;width:40px;height:22px;flex:none}
+.switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;border-radius:12px;background:var(--line-strong);transition:.15s;pointer-events:none}
+.switch span::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.15s}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span::after{left:21px}
+.switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.thresh{margin-top:18px;display:flex;flex-direction:column;gap:14px}
+.bar3{height:34px;border-radius:8px;overflow:hidden;display:flex;font-size:12px;font-weight:600}
+.bar3 div{display:flex;align-items:center;justify-content:center;color:#fff;white-space:nowrap;overflow:hidden}
+.range-row{display:grid;grid-template-columns:150px minmax(0,1fr) 54px;gap:12px;align-items:center;font-size:13px}
+.range-row input{width:100%;accent-color:var(--accent)}
+.preview{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.preview div{border-radius:8px;padding:10px;border:1px solid var(--line)}
+.preview b{font-family:var(--f-mono);font-size:18px;display:block}
+.matrix{border-collapse:collapse;font-size:12.5px;min-width:620px;width:100%}
+.matrix th,.matrix td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.matrix th{background:var(--surface-2);font-weight:600}
+.matrix td.self{background:repeating-linear-gradient(45deg,var(--surface-2) 0 6px,var(--surface) 6px 12px);color:var(--faint);text-align:center}
+.matrix select{width:100%;font-size:12px;padding:5px 6px}
+.conn{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.conn-item{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:10px}
+.erp{width:40px;height:40px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:11px;font-family:var(--f-display);background:var(--hi-soft);color:var(--hi)}
+.erp.soon{background:var(--surface-2);color:var(--faint)}
+.pill{font-size:11.5px;padding:3px 9px;border-radius:12px;font-weight:600}
+.pill.ok{background:var(--hi-soft);color:var(--hi)}
+.pill.warn{background:var(--lo-soft);color:var(--lo)}
+.pill.off{background:var(--surface-2);color:var(--muted)}
+table.team{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+table.team td,table.team th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.team th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.save-bar{position:sticky;bottom:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:var(--shadow)}
+
+@media (max-width:1100px){
+  .row{grid-template-columns:28px minmax(0,1fr) 90px minmax(0,1fr) 96px}
+  .row .score{display:none}
+  .statrow{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .rail{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;height:auto;flex-direction:row;align-items:center;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));gap:12px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
+  .brand small,.rail-foot .sync,.me div{display:none}
+  .nav{flex-direction:row}
+  .nav a{white-space:nowrap;padding:7px 10px}
+  .rail-foot{margin:0 0 0 auto;flex-direction:row;align-items:center}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .set-grid{grid-template-columns:1fr}
+  .subnav{flex-direction:row;overflow-x:auto;position:static}
+  .subnav button{white-space:nowrap}
+}
+@media (max-width:620px){
+  .row{grid-template-columns:24px minmax(0,1fr);row-gap:8px}
+  .row .link{flex-direction:row;justify-content:flex-start;grid-column:2}
+  .row .leg{grid-column:2}
+  .row .badge-cell{grid-column:2}
+  .form{grid-template-columns:1fr}
+  .statrow{grid-template-columns:repeat(2,1fr)}
+  .pair{grid-template-columns:1fr}
+  .range-row{grid-template-columns:1fr 54px}
+  .range-row span:first-child{grid-column:1/-1}
+  .brand b{display:none}
+}
+
+.showing{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.showing b{color:var(--fg)}
+.dp-wrap{position:relative}
+.dp{position:absolute;left:0;top:calc(100% + 8px);z-index:45;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);display:grid;grid-template-columns:140px max-content;width:max-content;max-width:calc(100vw - 32px)}
+.dp-presets{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.dp-presets button{text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:7px;font-size:13px;color:var(--muted)}
+.dp-presets button:hover{background:var(--surface-2);color:var(--fg)}
+.dp-main{padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.dp-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dp-nav select{padding:5px 8px}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:5px 10px;font-size:12.5px;color:var(--muted)}
+.seg button.on{background:var(--fg);color:var(--bg)}
+.dp-cals{display:grid;grid-template-columns:repeat(2,238px);gap:22px;width:498px}
+.cal-t{font-family:var(--f-display);font-weight:600;text-align:center;margin-bottom:6px}
+.cal-g{display:grid;grid-template-columns:repeat(7,34px);row-gap:2px}
+.cal-g .dow{font-size:11px;color:var(--faint);text-align:center;padding:4px 0}
+.day{height:32px;border:0;background:transparent;border-radius:0;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.day:hover{background:var(--surface-2)}
+.day.in{background:var(--accent-soft)}
+.day.edge{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.day.s{border-radius:8px 0 0 8px}.day.e{border-radius:0 8px 8px 0}.day.s.e{border-radius:8px}
+.day.today:not(.edge){box-shadow:inset 0 0 0 1.5px var(--accent);border-radius:8px}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:498px;max-width:100%}
+.mcell{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.mcell span{font-size:11px;color:var(--faint)}
+.mcell:hover{border-color:var(--accent)}
+.mcell.in{background:var(--accent-soft);border-color:var(--accent-soft)}
+.mcell.edge{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.mcell.edge span{color:var(--accent-ink)}
+.mcell.today:not(.edge){box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dp-hint{font-size:12px;color:var(--muted)}
+.dp-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.dp-sel{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dp-sel small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.dp-sel b{font-size:13px}
+.dp-sel .arr{color:var(--faint)}
+.dp-sel .dur{font-size:12px;background:var(--surface-2);padding:2px 8px;border-radius:10px;color:var(--muted)}
+.cand label.no{opacity:.75;cursor:default;border-style:dashed}
+.rulebox{margin-top:20px;border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--surface-2)}
+.rb-h{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.rulebox ul{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.rulebox li span{color:var(--hi);font-weight:700;margin-right:8px}
+.rulebox p{margin:0;font-size:12.5px;color:var(--muted)}
+table.log tbody{border-top:10px solid var(--surface)}
+table.log tbody.grp td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+table.log tbody.grp tr.rx td{background:var(--accent-soft)}
+table.log tbody.grp tr.rx:hover td{background:var(--accent-soft);filter:brightness(.97)}
+table.log tr.grp-h td{background:var(--surface-2);padding:8px 12px;border-bottom:1px solid var(--line)}
+.gh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px}
+.gh-id{font-family:var(--f-mono);font-weight:600;color:var(--accent)}
+.gh .sep{color:var(--faint)}
+.gh-n{margin-left:auto;color:var(--muted);font-size:12px}
+.rule{font-weight:600;font-size:11.5px;padding:2px 8px;border-radius:10px}
+.rule.pass{background:var(--hi-soft);color:var(--hi)}
+.rule.fail{background:var(--un-soft);color:var(--un)}
+td.dr{color:var(--un)}td.cr{color:var(--hi)}
+@media (max-width:1020px){
+  .dp{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));top:calc(70px + env(safe-area-inset-top,0px));width:auto;max-width:none;grid-template-columns:1fr;max-height:calc(100% - 90px);overflow:auto}
+  .dp-presets{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .dp-presets button{white-space:nowrap}
+  .dp-cals{width:auto}
+}
+@media (max-width:760px){
+  .dp-cals{grid-template-columns:1fr}
+  .dp-cals .cal:nth-child(2){display:none}
+  .cal-g{grid-template-columns:repeat(7,1fr)}
+  .mgrid{width:auto;grid-template-columns:repeat(3,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 5h10l-3-3M14 11H4l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div><b>Transfer Desk</b><small>Bank transfer matching</small></div>
+    </div>
+    <nav class="nav" aria-label="Pages">
+      <a href="#review" data-page="review"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Review queue<span class="count" id="navCount">0</span></a>
+      <a href="#logs" data-page="logs"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.6"/><path d="M8 5v3l2 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Transaction log</a>
+      <a href="#account" data-page="account"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.4" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Account &amp; rules</a>
+    </nav>
+    <div class="rail-foot">
+      <div class="sync">QuickBooks Online<br><b>4 companies</b> · synced 9:42 AM</div>
+      <button class="theme-btn" id="themeBtn" type="button">Theme</button>
+      <div class="me"><div class="avatar">PS</div><div><b>Priya Shah</b><small>Manager</small></div></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- REVIEW PAGE -->
+    <section class="wrap" id="page-review">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">October 2026 · Bank feed matches</div>
+          <h1>Review queue</h1>
+          <p>Transfers found between bank accounts in the same company and across your connected companies. Each intercompany transfer appears once per company as two linked lines (↔).</p>
+        </div>
+        <div class="actions">
+          <div class="dp-wrap"><button class="btn" id="dateBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="dateLbl">Oct 1 – Oct 29, 2026</span><span aria-hidden="true">▾</span></button><div class="dp" id="dp" role="dialog" aria-label="Choose date range" hidden></div></div>
+          <button class="btn" id="rerun" type="button"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M13.5 8A5.5 5.5 0 1 1 11.8 4M13.5 2v3h-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Re-run matching</button>
+          <button class="btn primary" id="postAllHigh" type="button">Post all high confidence</button>
+        </div>
+      </div>
+
+      <div class="tiles" id="tiles"></div>
+      <div class="progress" id="progress" aria-label="Resolution progress"></div>
+
+      <div class="panel">
+        <div class="toolbar">
+          <div class="showing" id="showing"></div>
+          <span class="spacer"></span>
+          <select class="field" id="fCompany" aria-label="Company"><option value="">All companies</option></select>
+          <select class="field" id="fKind" aria-label="Transfer type"><option value="">All types</option><option value="intra">Within one company</option><option value="inter">Between companies</option></select>
+          <input class="field search" id="fSearch" type="search" placeholder="Search amount, memo, account" aria-label="Search">
+        </div>
+        <div class="bulkbar" id="bulkbar" hidden>
+          <input type="checkbox" class="cb" id="selAll" aria-label="Select all visible">
+          <span><b id="selN">0</b> selected · <b id="selAmt">$0</b></span>
+          <span class="spacer"></span>
+          <button class="btn sm good" id="postSel" type="button">Post selected</button>
+          <button class="btn sm" id="moveLow" type="button">Send to review</button>
+          <button class="btn sm ghost" id="clearSel" type="button">Clear</button>
+        </div>
+        <div class="list" id="list"></div>
+        <div class="legend">
+          <span><i style="background:var(--hi)"></i>High confidence · ready to post</span>
+          <span><i style="background:var(--lo)"></i>Low confidence · needs review</span>
+          <span><i style="background:var(--un)"></i>Unable to map</span>
+          <span><i style="background:var(--po)"></i>Posted to QBO</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOG PAGE -->
+    <section class="wrap" id="page-logs" hidden>
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Manager view · Audit trail</div>
+          <h1>Transaction log</h1>
+          <p>Every action taken on every transfer line: who did it, when, and what changed. When an intercompany line is resolved, its counterpart in the other company is resolved too and logged as a reaction directly below. Click a row to see the history of both lines.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="copyLog" type="button">Copy as CSV</button>
+        </div>
+      </div>
+      <div class="statrow" id="logStats"></div>
+      <div class="panel">
+        <div class="toolbar">
+          <input class="field search" id="lSearch" type="search" placeholder="Search transfer ID, account, note" aria-label="Search log">
+          <select class="field" id="lUser" aria-label="User"><option value="">All users</option></select>
+          <select class="field" id="lAction" aria-label="Action"><option value="">All actions</option></select>
+          <select class="field" id="lCompany" aria-label="Company"><option value="">All companies</option></select>
+          <select class="field" id="lType" aria-label="Group type"><option value="">All entries</option><option value="pair">Intercompany pairs (action + reaction)</option><option value="single">Single-line actions</option></select>
+          <span class="spacer"></span>
+          <select class="field" id="lRange" aria-label="Date range"><option value="all">Last 30 days</option><option value="7">Last 7 days</option><option value="1">Today</option></select>
+        </div>
+        <div class="table-wrap">
+          <table class="log" id="logTable"></table>
+        </div>
+        <div class="pager"><span id="logCount"></span><span>Debit = money out of that bank account, credit = money in. Log entries cannot be edited or deleted.</span></div>
+      </div>
+    </section>
+
+    <!-- ACCOUNT PAGE -->
+    <section class="wrap" id="page-account" hidden>
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Workspace · NGASW, Anderson, JSB, Augusta</div>
+          <h1>Account &amp; rules</h1>
+          <p>Your profile, team access, connected companies and the rules that decide how transfers are matched and posted.</p>
+        </div>
+      </div>
+      <div class="set-grid">
+        <div class="subnav" id="subnav">
+          <button data-sec="profile" class="active" type="button">Profile</button>
+          <button data-sec="team" type="button">Team &amp; roles</button>
+          <button data-sec="connections" type="button">Connected companies</button>
+          <button data-sec="matching" type="button">Matching rules</button>
+          <button data-sec="intercompany" type="button">Intercompany accounts</button>
+          <button data-sec="posting" type="button">Posting &amp; approvals</button>
+          <button data-sec="notify" type="button">Notifications</button>
+        </div>
+        <div class="sec" id="secs">
+          <div class="panel" data-sec="profile">
+            <h2>Profile</h2>
+            <p class="desc">Shown in the transaction log next to every action you take.</p>
+            <form class="form" onsubmit="return false">
+              <label>Full name<input class="field" id="pName" value="Priya Shah"></label>
+              <label>Email<input class="field" id="pEmail" value="priya@accountprism.com"></label>
+              <label>Role<select class="field" id="pRole"><option selected>Manager</option><option>Reviewer</option><option>Viewer</option></select></label>
+              <label>Time zone<select class="field" id="pTz"><option>America/New_York (ET)</option><option selected>America/Chicago (CT)</option><option>America/Los_Angeles (PT)</option><option>Asia/Kolkata (IST)</option></select></label>
+              <label>Date format<select class="field" id="pDate"><option selected>MM/DD/YYYY</option><option>DD/MM/YYYY</option><option>YYYY-MM-DD</option></select></label>
+              <label>Default landing tab<select class="field" id="pLand"><option>High confidence</option><option selected>Low confidence</option><option>Unable to map</option></select></label>
+            </form>
+            <div class="toggle-row" style="margin-top:8px"><div><b>Two-step sign-in</b><small>Required for anyone who can post to QuickBooks.</small></div><label class="switch"><input type="checkbox" id="p2fa" checked aria-label="Two-step sign-in"><span></span></label></div>
+          </div>
+
+          <div class="panel" data-sec="team" hidden>
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start"><div><h2>Team &amp; roles</h2><p class="desc">Reviewers can approve and post. Only managers can change rules, undo posted entries and see every company.</p></div><button class="btn sm" id="invite" type="button">Invite member</button></div>
+            <div class="table-wrap" style="margin-top:14px">
+              <table class="team"><thead><tr><th>Member</th><th>Role</th><th>Companies</th><th>Post limit</th><th>Last active</th></tr></thead><tbody id="teamBody"></tbody></table>
+            </div>
+          </div>
+
+          <div class="panel" data-sec="connections" hidden>
+            <h2>Connected companies</h2>
+            <p class="desc">Each company is a separate QuickBooks Online file. Transfers between them are matched as intercompany.</p>
+            <div class="conn" id="connList"></div>
+          </div>
+
+          <div class="panel" data-sec="matching" hidden>
+            <h2>Matching rules</h2>
+            <p class="desc">Only exact pairs are scored. The score then decides whether a pair is ready to post or needs a reviewer.</p>
+            <div class="thresh">
+              <div class="bar3" id="bar3"></div>
+              <div class="range-row"><span>High confidence at or above</span><input type="range" id="tHigh" min="60" max="99" value="90"><b class="mono" id="tHighV">90%</b></div>
+              <div class="range-row"><span>Low confidence at or above</span><input type="range" id="tLow" min="20" max="89" value="55"><b class="mono" id="tLowV">55%</b></div>
+              <div class="preview" id="tPreview"></div>
+            </div>
+            <div class="rulebox">
+              <div class="rb-h"><b>Match rule</b><span class="pill off">Required · always on</span></div>
+              <ul><li><span>✓</span>Amount is exactly the same on both lines</li><li><span>✓</span>Transaction date is exactly the same on both lines</li><li><span>✓</span>One line is a debit (money out) and the other a credit (money in)</li></ul>
+              <p>Lines that fail any of these are never paired. They stay in Unable to map, with the closest line shown so a reviewer can see why.</p>
+            </div>
+            <div class="toggle-row"><div><b>Use memo and reference text</b><small>Compare bank descriptions such as "ONLINE TRANSFER TO CHK 4471".</small></div><label class="switch"><input type="checkbox" id="mMemo" checked aria-label="Use memo"><span></span></label></div>
+            <div class="toggle-row"><div><b>Learn from reviewer decisions</b><small>Pairs approved three times between the same accounts score higher next time.</small></div><label class="switch"><input type="checkbox" id="mLearn" checked aria-label="Learn"><span></span></label></div>
+            <div class="toggle-row"><div><b>Allow one-to-many matches</b><small>One outgoing transfer matched to several incoming ones, e.g. $10,000 out to two $5,000 in.</small></div><label class="switch"><input type="checkbox" id="mSplit" aria-label="One-to-many"><span></span></label></div>
+          </div>
+
+          <div class="panel" data-sec="intercompany" hidden>
+            <h2>Intercompany accounts</h2>
+            <p class="desc">When money moves from the row company to the column company, the row company books it to "Due from" and the column company to "Due to". Pick the accounts each side uses.</p>
+            <div class="table-wrap" style="margin-top:14px"><table class="matrix" id="matrix"></table></div>
+          </div>
+
+          <div class="panel" data-sec="posting" hidden>
+            <h2>Posting &amp; approvals</h2>
+            <p class="desc">How approved matches are written to QuickBooks Online.</p>
+            <form class="form" onsubmit="return false">
+              <label>Within one company, post as<select class="field" id="poIntra"><option selected>Transfer</option><option>Journal entry</option></select></label>
+              <label>Between companies, post as<select class="field" id="poInter"><option selected>Journal entry in both companies</option><option>Bank deposit + expense</option></select></label>
+              <label>Second approval required above<select class="field" id="poLimit"><option>$10,000</option><option selected>$50,000</option><option>$250,000</option><option>Never</option></select></label>
+              <label>Entry memo template<input class="field" id="poMemo" value="Transfer {from_last4}→{to_last4} · matched {score}%"></label>
+            </form>
+            <div class="toggle-row"><div><b>Auto-post high confidence</b><small>Post high-confidence matches after each bank sync without a manual click.</small></div><label class="switch"><input type="checkbox" id="poAuto" aria-label="Auto-post"><span></span></label></div>
+            <div class="toggle-row"><div><b>Block posting into closed periods</b><small>Stops posts dated before the company's QBO closing date.</small></div><label class="switch"><input type="checkbox" id="poClosed" checked aria-label="Block closed periods"><span></span></label></div>
+            <div class="toggle-row"><div><b>Allow undo for 7 days</b><small>Managers can void a posted entry and return the pair to review.</small></div><label class="switch"><input type="checkbox" id="poUndo" checked aria-label="Allow undo"><span></span></label></div>
+          </div>
+
+          <div class="panel" data-sec="notify" hidden>
+            <h2>Notifications</h2>
+            <p class="desc">Sent to priya@accountprism.com.</p>
+            <div class="toggle-row"><div><b>Daily digest</b><small>Counts in each bucket at 8:00 AM.</small></div><label class="switch"><input type="checkbox" id="nDigest" checked aria-label="Daily digest"><span></span></label></div>
+            <div class="toggle-row"><div><b>Unmatched older than 5 days</b><small>One email per company.</small></div><label class="switch"><input type="checkbox" id="nStale" checked aria-label="Stale unmatched"><span></span></label></div>
+            <div class="toggle-row"><div><b>Posting failures</b><small>When QuickBooks rejects an entry.</small></div><label class="switch"><input type="checkbox" id="nFail" checked aria-label="Posting failures"><span></span></label></div>
+            <div class="toggle-row"><div><b>Approval requests</b><small>When a transfer needs your second approval.</small></div><label class="switch"><input type="checkbox" id="nAppr" checked aria-label="Approval requests"><span></span></label></div>
+          </div>
+
+          <div class="save-bar"><span class="eyebrow" id="dirty">All changes saved</span><div class="actions"><button class="btn ghost" id="discard" type="button">Discard</button><button class="btn primary" id="saveSet" type="button">Save changes</button></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="overlay"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const fmt=n=>'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt0=n=>'$'+Math.round(n).toLocaleString('en-US');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const YEAR=2026, TODAY=new Date(2026,9,29), MIN=new Date(2020,0,1), MAX=new Date(2050,11,31);
+const dt=d=>{const [m,dd]=d.split('/').map(Number);return new Date(YEAR,m-1,dd)};
+const fd=d=>`${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+const fds=d=>d+'/'+YEAR;
+const same=(a,b)=>a&&b&&a.getTime()===b.getTime();
+
+const COMPANIES={
+  A:{name:'NGASW',tag:'Company A',color:'#0d6e6e'},
+  B:{name:'Anderson',tag:'Company B',color:'#7c3aed'},
+  C:{name:'JSB',tag:'Company C',color:'#db2777'},
+  D:{name:'Augusta',tag:'Company D',color:'#2563eb'}
+};
+const CN=k=>COMPANIES[k].name, CL=k=>`${COMPANIES[k].name} (${COMPANIES[k].tag})`;
+const ACCTS={
+  A:['Chase Operating ••4471','Chase Savings ••8820','SVB Payroll ••1093'],
+  B:['BofA Operating ••3307','BofA Fuel Card Funding ••5512'],
+  C:['Wells Fargo Checking ••6618','Wells Fargo Merchant ••2045'],
+  D:['First Ag Credit ••7730','Chase Operating ••9164']
+};
+const USERS={PS:'Priya Shah',MR:'Marcus Reed',AL:'Ana López',SYS:'Matching engine'};
+
+/* Match rule: a pair exists only when amount is identical, the date is identical,
+   and one side is a withdrawal (debit on the bank statement) while the other is a deposit (credit).
+   Confidence (high/low) is then decided by memo, uniqueness and history. */
+const P=[
+ {id:'TR-10482',st:'high',sc:98,kind:'intra',a:{co:'A',ac:0,d:'10/27',amt:-25000,memo:'ONLINE TRANSFER TO SAV ••8820'},b:{co:'A',ac:1,d:'10/27',amt:25000,memo:'ONLINE TRANSFER FROM CHK ••4471'}},
+ {id:'TR-10479',st:'high',sc:97,kind:'inter',a:{co:'A',ac:0,d:'10/24',amt:-80000,memo:'WIRE OUT ANDERSON'},b:{co:'B',ac:0,d:'10/24',amt:80000,memo:'WIRE IN NGASW'}},
+ {id:'TR-10477',st:'high',sc:95,kind:'intra',a:{co:'A',ac:0,d:'10/23',amt:-142310.55,memo:'BOOK TRANSFER PAYROLL FUNDING'},b:{co:'A',ac:2,d:'10/23',amt:142310.55,memo:'BOOK TRANSFER CR CHASE'}},
+ {id:'TR-10471',st:'high',sc:94,kind:'inter',a:{co:'C',ac:0,d:'10/21',amt:-15000,memo:'ACH DEBIT AUGUSTA'},b:{co:'D',ac:1,d:'10/21',amt:15000,memo:'ACH CREDIT JSB'}},
+ {id:'TR-10468',st:'high',sc:93,kind:'intra',a:{co:'C',ac:1,d:'10/20',amt:-38440.12,memo:'SWEEP TO OPERATING'},b:{co:'C',ac:0,d:'10/20',amt:38440.12,memo:'SWEEP FROM MERCHANT ••2045'}},
+ {id:'TR-10465',st:'high',sc:92,kind:'intra',a:{co:'B',ac:0,d:'10/19',amt:-12000,memo:'TRANSFER TO FUEL FUNDING'},b:{co:'B',ac:1,d:'10/19',amt:12000,memo:'TRANSFER FROM ••3307'}},
+ {id:'TR-10462',st:'high',sc:91,kind:'inter',a:{co:'B',ac:0,d:'10/17',amt:-50000,memo:'WIRE OUT NGASW REPAY'},b:{co:'A',ac:0,d:'10/17',amt:50000,memo:'WIRE IN ANDERSON'}},
+ {id:'TR-10458',st:'unmatched',sc:0,kind:'inter',a:{co:'A',ac:0,d:'10/16',amt:-20000,memo:'WIRE OUT 2610160032'},b:null,why:'Closest deposit is $19,985.00 in JSB on 10/16. Amounts must match exactly.'},
+ {id:'TR-10459',st:'unmatched',sc:0,kind:'inter',a:{co:'C',ac:0,d:'10/16',amt:19985,memo:'INCOMING WIRE NGASW'},b:null,why:'Closest withdrawal is $20,000.00 in NGASW on 10/16. Amounts must match exactly.'},
+ {id:'TR-10455',st:'unmatched',sc:0,kind:'intra',a:{co:'D',ac:0,d:'10/14',amt:-9500,memo:'LOAN ADV TO CHECKING'},b:null,why:'A $9,500.00 deposit exists on 10/17. Dates must match exactly.'},
+ {id:'TR-10452',st:'low',sc:68,kind:'inter',a:{co:'C',ac:0,d:'10/13',amt:-5000,memo:'ONLINE TRANSFER'},b:{co:'B',ac:0,d:'10/13',amt:5000,memo:'MOBILE DEPOSIT'},why:'Two other $5,000.00 deposits on 10/13 in Anderson also qualify'},
+ {id:'TR-10449',st:'low',sc:64,kind:'intra',a:{co:'A',ac:1,d:'10/10',amt:-3000,memo:'TRANSFER'},b:{co:'A',ac:0,d:'10/10',amt:3000,memo:'ZELLE FROM P SHAH'},why:'Incoming memo looks like a personal Zelle'},
+ {id:'TR-10446',st:'low',sc:61,kind:'inter',a:{co:'D',ac:1,d:'10/09',amt:-22750,memo:'ACH CCD NGASW MGMT FEE'},b:{co:'A',ac:0,d:'10/09',amt:22750,memo:'ACH CREDIT AUGUSTA'},why:'Memo says "MGMT FEE", may be revenue rather than a transfer'},
+ {id:'TR-10441',st:'unmatched',sc:0,kind:'inter',a:{co:'B',ac:0,d:'10/08',amt:-7200,memo:'WIRE OUT JSB'},b:null,why:'No $7,200.00 deposit on 10/08 in any connected company'},
+ {id:'TR-10437',st:'unmatched',sc:0,kind:'intra',a:{co:'C',ac:0,d:'10/06',amt:4100,memo:'TRANSFER FROM ••2045'},b:null,why:'No $4,100.00 withdrawal on 10/06 in the merchant account'},
+ {id:'TR-10433',st:'unmatched',sc:0,kind:'inter',a:{co:'D',ac:0,d:'10/05',amt:-60000,memo:'WIRE OUT ACCT ENDING 0912'},b:null,why:'Destination account ••0912 is not connected'},
+ {id:'TR-10430',st:'unmatched',sc:0,kind:'intra',a:{co:'A',ac:2,d:'10/03',amt:-1250,memo:'XFER'},b:null,why:'Three $1,250.00 deposits on 10/03 qualify equally. Pick one.'},
+ {id:'TR-10421',st:'posted',sc:99,kind:'intra',a:{co:'A',ac:0,d:'10/02',amt:-10000,memo:'ONLINE TRANSFER TO SAV'},b:{co:'A',ac:1,d:'10/02',amt:10000,memo:'ONLINE TRANSFER FROM CHK'}},
+ {id:'TR-10418',st:'posted',sc:96,kind:'inter',a:{co:'A',ac:0,d:'10/01',amt:-45000,memo:'WIRE OUT JSB'},b:{co:'C',ac:0,d:'10/01',amt:45000,memo:'WIRE IN NGASW'}},
+ {id:'TR-10415',st:'posted',sc:93,kind:'intra',a:{co:'B',ac:0,d:'10/01',amt:-8000,memo:'TRANSFER TO FUEL'},b:{co:'B',ac:1,d:'10/01',amt:8000,memo:'TRANSFER FROM ••3307'}},
+ {id:'TR-10398',st:'posted',sc:97,kind:'inter',a:{co:'B',ac:0,d:'09/22',amt:-18000,memo:'WIRE OUT AUGUSTA'},b:{co:'D',ac:1,d:'09/22',amt:18000,memo:'WIRE IN ANDERSON'}},
+ {id:'TR-10390',st:'posted',sc:95,kind:'intra',a:{co:'C',ac:1,d:'09/15',amt:-27500,memo:'SWEEP TO OPERATING'},b:{co:'C',ac:0,d:'09/15',amt:27500,memo:'SWEEP FROM MERCHANT'}}
+];
+let T=[];
+P.forEach(p=>{
+  const L=(own,ctr,id,mate)=>({id,pair:p.id,mate,st:p.st,sc:p.sc,kind:p.kind,a:{...own},b:ctr?{...ctr}:null,why:p.why||null});
+  if(p.kind==='inter'&&p.b){T.push(L(p.a,p.b,p.id+'-1',p.id+'-2'));T.push(L(p.b,p.a,p.id+'-2',p.id+'-1'))}
+  else T.push(L(p.a,p.b,p.kind==='inter'?p.id+'-1':p.id,null));
+});
+const byId=id=>T.find(x=>x.id===id);
+
+/* Log: role = action (what a person or the engine did) or reaction (auto-applied to the counterpart line). */
+let LOG=[
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'Matched',id:'TR-10482',from:null,to:'high',note:'Exact $25,000.00 on 10/27 · score 98%'},
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'Matched',id:'TR-10479-1',link:'TR-10479-2',from:null,to:'high',note:'Exact $80,000.00 on 10/24 · score 97%'},
+ {t:'10/29 09:42',u:'SYS',role:'reaction',a:'Matched',id:'TR-10479-2',link:'TR-10479-1',from:null,to:'high',note:'Counterpart of TR-10479-1 in NGASW'},
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'No match',id:'TR-10458-1',from:null,to:'unmatched',note:'JSB deposit is $19,985.00, not $20,000.00'},
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'No match',id:'TR-10459-1',from:null,to:'unmatched',note:'NGASW withdrawal is $20,000.00, not $19,985.00'},
+ {t:'10/29 09:42',u:'SYS',role:'action',a:'No match',id:'TR-10441-1',from:null,to:'unmatched',note:'No equal deposit on the same date'},
+ {t:'10/28 16:10',u:'MR',role:'action',a:'Commented',id:'TR-10446-1',from:'low',to:'low',note:'Asked Augusta controller whether this is a mgmt fee or a cash sweep'},
+ {t:'10/28 15:02',u:'AL',role:'action',a:'Snoozed',id:'TR-10437',from:'unmatched',to:'unmatched',note:'Merchant feed lags 2 days, recheck Friday'},
+ {t:'10/28 11:30',u:'PS',role:'action',a:'Undo post',id:'TR-10412-1',link:'TR-10412-2',from:'posted',to:'low',note:'Voided JE 4821 in NGASW: wrong intercompany account'},
+ {t:'10/28 11:30',u:'PS',role:'reaction',a:'Undo post',id:'TR-10412-2',link:'TR-10412-1',from:'posted',to:'low',note:'Voided JE 1190 in Anderson because counterpart TR-10412-1 was undone'},
+ {t:'10/27 17:45',u:'MR',role:'action',a:'Rejected',id:'TR-10409',from:'low',to:'unmatched',note:'Deposit was a customer refund, not a transfer'},
+ {t:'10/27 14:20',u:'AL',role:'action',a:'Marked not a transfer',id:'TR-10406',from:'unmatched',to:'excluded',note:'Loan payment, sent to normal categorization'},
+ {t:'10/02 10:05',u:'PS',role:'action',a:'Posted',id:'TR-10421',from:'high',to:'posted',note:'QBO Transfer #T-2291 in NGASW'},
+ {t:'10/02 10:06',u:'PS',role:'action',a:'Posted',id:'TR-10418-1',link:'TR-10418-2',from:'high',to:'posted',note:'JE 4810 in NGASW'},
+ {t:'10/02 10:06',u:'PS',role:'reaction',a:'Posted',id:'TR-10418-2',link:'TR-10418-1',from:'high',to:'posted',note:'JE 1177 in JSB, posted because counterpart TR-10418-1 was posted'},
+ {t:'10/01 16:45',u:'AL',role:'action',a:'Posted',id:'TR-10415',from:'high',to:'posted',note:'QBO Transfer #T-1188 in Anderson'},
+ {t:'10/01 16:44',u:'AL',role:'action',a:'Approved',id:'TR-10415',from:'low',to:'high',note:'Confirmed with fleet manager'},
+ {t:'10/01 09:00',u:'SYS',role:'action',a:'Matched',id:'TR-10418-1',link:'TR-10418-2',from:null,to:'high',note:'Exact $45,000.00 on 10/01 · score 96%'},
+ {t:'10/01 09:00',u:'SYS',role:'reaction',a:'Matched',id:'TR-10418-2',link:'TR-10418-1',from:null,to:'high',note:'Counterpart of TR-10418-1 in NGASW'}
+];
+const LOGTX={'TR-10412-1':{co:'A',ac:0,d:'10/20',amt:-30000},'TR-10412-2':{co:'B',ac:0,d:'10/20',amt:30000},'TR-10409':{co:'C',ac:0,d:'10/15',amt:2500},'TR-10406':{co:'D',ac:0,d:'10/12',amt:-4875.4}};
+
+const ST={high:{label:'High confidence',short:'Ready to post',ic:'✓'},low:{label:'Low confidence',short:'Needs review',ic:'!'},unmatched:{label:'Unable to map',short:'Unmatched',ic:'✕'},posted:{label:'Posted',short:'Posted',ic:'🔒'},excluded:{label:'Not a transfer',short:'Excluded',ic:'–'}};
+let state={tab:'low',company:'',kind:'',q:'',sel:new Set(),from:new Date(2026,9,1),to:new Date(2026,9,29)};
+
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3200)}
+function nowStamp(){const d=new Date();return '10/29 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function addLog(a,id,from,to,note,u='PS'){LOG.unshift({t:nowStamp(),u,role:'action',a,id,from,to,note})}
+function coDot(c){return `<i class="dot" style="background:${COMPANIES[c].color}"></i>`}
+function badge(s){return `<span class="badge b-${s}">${ST[s].ic} ${ST[s].short}</span>`}
+
+/* Apply one change to a line and, for intercompany, to its counterpart. Logs Action + Reaction. */
+function resolvePair(t,label,mutate,note){
+  const mate=t.mate?byId(t.mate):null, stamp=nowStamp();
+  const p1=t.st; mutate(t,false);
+  const entries=[{t:stamp,u:'PS',role:'action',a:label,id:t.id,link:mate?.id,from:p1,to:t.st,note}];
+  if(mate){const p2=mate.st; mutate(mate,true);
+    entries.push({t:stamp,u:'PS',role:'reaction',a:label,id:mate.id,link:t.id,from:p2,to:mate.st,note:`Auto-applied in ${CN(mate.a.co)} because counterpart ${t.id} in ${CN(t.a.co)} was ${label.toLowerCase()}`});}
+  for(let i=entries.length-1;i>=0;i--)LOG.unshift(entries[i]);
+  return mate;
+}
+
+/* ---------- routing ---------- */
+function route(){
+  let p=(location.hash||'#review').slice(1); if(!['review','logs','account'].includes(p))p='review';
+  ['review','logs','account'].forEach(x=>$('#page-'+x).hidden=x!==p);
+  $$('.nav a').forEach(a=>a.classList.toggle('active',a.dataset.page===p));
+  closeOverlay(); closeDP(); if(p==='logs')renderLogs(); window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- review page ---------- */
+function base(){
+  const q=state.q.toLowerCase();
+  return T.filter(t=>{const d=dt(t.a.d);return d>=state.from&&d<=state.to&&(!state.company||t.a.co===state.company)&&(!state.kind||t.kind===state.kind)&&
+    (!q||[t.id,t.a.memo,t.b?.memo,CN(t.a.co),t.b?CN(t.b.co):'',ACCTS[t.a.co][t.a.ac],t.b?ACCTS[t.b.co][t.b.ac]:'',Math.abs(t.a.amt).toFixed(2)].join(' ').toLowerCase().includes(q))});
+}
+function visible(){const b=base();return state.tab==='all'?b:b.filter(t=>t.st===state.tab)}
+function counts(){const c={high:0,low:0,unmatched:0,posted:0},a={high:0,low:0,unmatched:0,posted:0};base().forEach(t=>{c[t.st]++;a[t.st]+=Math.abs(t.a.amt)});return{c,a}}
+function renderTiles(){
+  const {c,a}=counts(); const tot=c.high+c.low+c.unmatched+c.posted;
+  $('#tiles').innerHTML=['high','low','unmatched','posted'].map(s=>`
+    <button class="tile t-${s==='high'?'hi':s==='low'?'lo':s==='unmatched'?'un':'po'} ${state.tab===s?'sel':''}" data-tab="${s}" type="button" aria-pressed="${state.tab===s}">
+      <span class="lbl">${ST[s].ic} ${ST[s].label}</span>
+      <span class="big">${c[s]}</span>
+      <span class="sub num">${c[s]===1?'1 line':c[s]+' lines'} · ${fmt0(a[s])}</span>
+    </button>`).join('');
+  $('#progress').innerHTML=tot?['posted','high','low','unmatched'].map(s=>`<span style="width:${c[s]/tot*100}%;background:var(--${s==='posted'?'po':s==='high'?'hi':s==='low'?'lo':'un'})" title="${ST[s].label}: ${c[s]}"></span>`).join(''):'';
+  const all=T.filter(t=>t.st==='low'||t.st==='unmatched').length; $('#navCount').textContent=all;
+  const hiAll=base().filter(t=>t.st==='high').length;
+  $('#postAllHigh').disabled=!hiAll; $('#postAllHigh').textContent=`Post all high confidence (${hiAll})`;
+  const n=visible().length;
+  $('#showing').innerHTML=`Showing <b>${state.tab==='all'?'all statuses':ST[state.tab].label}</b> · ${n} line${n===1?'':'s'} ${state.tab!=='all'?`<button class="btn sm ghost" data-tab="all" type="button">Show all</button>`:'<span style="color:var(--faint)">· pick a card above to narrow</span>'}`;
+  $('#dateLbl').textContent=rangeLabel(state.from,state.to);
+}
+function legHTML(l,own){return `<div class="leg"><div class="co">${coDot(l.co)}<span>${CN(l.co)} <small style="color:var(--muted);font-weight:500">${COMPANIES[l.co].tag}</small></span></div><div class="acct">${own?'':'Counterpart · '}${ACCTS[l.co][l.ac]} · ${l.d}</div><div class="amt ${l.amt<0?'out':'in'}">${l.amt<0?'Dr −':'Cr +'}${fmt(l.amt)}</div></div>`}
+function renderList(){
+  const v=visible(); const canSel=t=>t.st==='high'||t.st==='low';
+  if(!v.length){$('#list').innerHTML=`<div class="empty"><b>${state.tab==='unmatched'?'Nothing unmatched':state.tab==='low'?'Review queue is clear':'No transfers here'}</b>No lines in ${rangeLabel(state.from,state.to)} for this filter. Try another card or a wider date range.</div>`}
+  else $('#list').innerHTML=v.map(t=>`<div class="row s-${t.st}" data-id="${t.id}" tabindex="0" role="button" aria-label="Open ${t.id}">
+      <div onclick="event.stopPropagation()">${canSel(t)?`<input type="checkbox" class="cb rowcb" data-id="${t.id}" ${state.sel.has(t.id)?'checked':''} aria-label="Select ${t.id}">`:''}</div>
+      ${legHTML(t.a,true)}
+      <div class="link"><span class="kind ${t.kind==='inter'?'ic':''}">${t.kind==='inter'?'Intercompany':'Same company'}</span>
+        <svg width="90" height="14" viewBox="0 0 90 14" fill="none"><path d="M2 7h80" stroke="currentColor" stroke-width="2" ${t.kind==='inter'?'stroke-dasharray="5 4"':''} ${t.b?'':'stroke-dasharray="2 4"'}/><path d="M80 2l6 5-6 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        <span class="mono">${t.id}</span>
+        ${t.mate?`<span class="mono" title="Linked counterpart line">↔ ${t.mate}</span>`:''}</div>
+      ${t.b?legHTML(t.b,false):`<div class="leg missing">✕ ${esc(t.why)}</div>`}
+      <div class="badge-cell">${badge(t.st)}</div>
+      <div class="score">${t.sc?`<span class="num">${t.sc}%</span><span class="meter"><i style="width:${t.sc}%"></i></span>`:'<span class="num">—</span>'}</div>
+    </div>`).join('');
+  updateBulk();
+}
+function updateBulk(){
+  const sel=[...state.sel].map(byId).filter(Boolean);
+  const anySelectable=visible().some(t=>t.st==='high'||t.st==='low');
+  $('#bulkbar').hidden=!anySelectable;
+  const links=sel.filter(t=>t.mate&&!state.sel.has(t.mate)).length;
+  $('#selN').textContent=sel.length+(links?` (+${links} counterpart)`:''); $('#selAmt').textContent=fmt0(sel.reduce((s,t)=>s+Math.abs(t.a.amt),0));
+  $('#postSel').disabled=!sel.length; $('#moveLow').disabled=!sel.some(t=>t.st==='high'); $('#clearSel').disabled=!sel.length;
+  const vs=visible().filter(t=>t.st==='high'||t.st==='low'); $('#selAll').checked=vs.length&&vs.every(t=>state.sel.has(t.id));
+}
+function renderReview(){renderTiles();renderList()}
+
+document.addEventListener('click',e=>{
+  const tb=e.target.closest('[data-tab]'); if(tb){const k=tb.dataset.tab;state.tab=(state.tab===k&&k!=='all')?'all':k;state.sel.clear();renderReview();return}
+  const r=e.target.closest('.row'); if(r&&!e.target.closest('.rowcb')){openDrawer(r.dataset.id)}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList?.contains('row'))openDrawer(e.target.dataset.id);if(e.key==='Escape'){closeOverlay();closeDP()}});
+document.addEventListener('change',e=>{if(e.target.classList.contains('rowcb')){const id=e.target.dataset.id;e.target.checked?state.sel.add(id):state.sel.delete(id);updateBulk()}});
+$('#selAll').addEventListener('change',e=>{visible().filter(t=>t.st==='high'||t.st==='low').forEach(t=>e.target.checked?state.sel.add(t.id):state.sel.delete(t.id));renderList()});
+$('#clearSel').onclick=()=>{state.sel.clear();renderList()};
+$('#fCompany').innerHTML+=Object.keys(COMPANIES).map(k=>`<option value="${k}">${CL(k)}</option>`).join('');
+$('#fCompany').onchange=e=>{state.company=e.target.value;renderReview()};
+$('#fKind').onchange=e=>{state.kind=e.target.value;renderReview()};
+$('#fSearch').oninput=e=>{state.q=e.target.value;renderReview()};
+$('#rerun').onclick=()=>{addLog('Re-ran matching','—',null,null,`Manual re-run for ${rangeLabel(state.from,state.to)}`,'PS');toast('Matching re-run complete · no changes found')};
+
+/* ---------- date range picker (Jan 2020 – Dec 2050) ---------- */
+function rangeLabel(a,b){if(same(a,MIN)&&same(b,MAX))return 'All dates (2020–2050)';
+  if(a.getFullYear()===b.getFullYear()){if(a.getDate()===1&&b.getDate()===new Date(b.getFullYear(),b.getMonth()+1,0).getDate()){
+      return a.getMonth()===b.getMonth()?`${MONL[a.getMonth()]} ${a.getFullYear()}`:`${MON[a.getMonth()]} – ${MON[b.getMonth()]} ${a.getFullYear()}`}
+    return `${MON[a.getMonth()]} ${a.getDate()} – ${MON[b.getMonth()]} ${b.getDate()}, ${a.getFullYear()}`}
+  return `${fd(a)} – ${fd(b)}`}
+const dp={open:false,view:'days',y:2026,m:9,a:null,b:null,hover:null};
+const clampD=d=>d<MIN?new Date(MIN):d>MAX?new Date(MAX):d;
+const PRESETS=[
+ ['Today',()=>[TODAY,TODAY]],
+ ['This month',()=>[new Date(2026,9,1),new Date(2026,9,31)]],
+ ['Last month',()=>[new Date(2026,8,1),new Date(2026,8,30)]],
+ ['This quarter',()=>[new Date(2026,9,1),new Date(2026,11,31)]],
+ ['Last quarter',()=>[new Date(2026,6,1),new Date(2026,8,30)]],
+ ['Year to date',()=>[new Date(2026,0,1),TODAY]],
+ ['Last year',()=>[new Date(2025,0,1),new Date(2025,11,31)]],
+ ['All dates',()=>[MIN,MAX]]
+];
+function openDP(){dp.open=true;dp.a=new Date(state.from);dp.b=new Date(state.to);dp.y=state.from.getFullYear();dp.m=state.from.getMonth();if(dp.y===2050&&dp.m===11)dp.m=10;renderDP();$('#dp').hidden=false;$('#dateBtn').setAttribute('aria-expanded','true')}
+function closeDP(){dp.open=false;const el=$('#dp');if(el)el.hidden=true;$('#dateBtn')?.setAttribute('aria-expanded','false')}
+function monthGrid(y,m){
+  const first=new Date(y,m,1), days=new Date(y,m+1,0).getDate(), lead=first.getDay();
+  const end=dp.b||dp.hover, lo=dp.a&&end?(dp.a<end?dp.a:end):dp.a, hi=dp.a&&end?(dp.a<end?end:dp.a):dp.a;
+  let h=`<div class="cal"><div class="cal-t">${MONL[m]} ${y}</div><div class="cal-g">${['S','M','T','W','T','F','S'].map(x=>`<span class="dow">${x}</span>`).join('')}`;
+  for(let i=0;i<lead;i++)h+='<span></span>';
+  for(let d=1;d<=days;d++){const D=new Date(y,m,d);const cls=[];
+    if(lo&&hi&&D>=lo&&D<=hi)cls.push('in'); if(same(D,lo))cls.push('edge','s'); if(same(D,hi))cls.push('edge','e'); if(same(D,TODAY))cls.push('today');
+    h+=`<button type="button" class="day ${cls.join(' ')}" data-day="${y}-${m}-${d}" aria-label="${fd(D)}">${d}</button>`}
+  return h+'</div></div>';
+}
+function renderDP(){
+  const yrs=[];for(let y=2020;y<=2050;y++)yrs.push(y);
+  const sec=dp.m===11?{y:dp.y+1,m:0}:{y:dp.y,m:dp.m+1};
+  const atMin=dp.view==='days'?(dp.y===2020&&dp.m===0):dp.y===2020, atMax=dp.view==='days'?(dp.y===2050&&dp.m>=10):dp.y===2050;
+  const end=dp.b||dp.a;
+  let body;
+  if(dp.view==='days'){body=`<div class="dp-cals">${monthGrid(dp.y,dp.m)}${sec.y<=2050?monthGrid(sec.y,sec.m):''}</div>`}
+  else{
+    const lo=dp.a&&end?(dp.a<end?dp.a:end):null, hi=dp.a&&end?(dp.a<end?end:dp.a):null;
+    body=`<div class="mgrid">${MONL.map((n,i)=>{const s=new Date(dp.y,i,1),e=new Date(dp.y,i+1,0);const inR=lo&&hi&&e>=lo&&s<=hi;const edge=lo&&hi&&((s<=lo&&lo<=e)||(s<=hi&&hi<=e));const cur=dp.y===2026&&i===9;
+      return `<button type="button" class="mcell ${inR?'in':''} ${edge?'edge':''} ${cur?'today':''}" data-month="${dp.y}-${i}"><b>${MON[i]}</b><span>${dp.y}</span></button>`}).join('')}</div>
+      <div class="dp-hint">Click a start month and an end month. Whole months are selected.</div>`}
+  $('#dp').innerHTML=`<div class="dp-presets">${PRESETS.map(([l],i)=>`<button type="button" data-preset="${i}">${l}</button>`).join('')}</div>
+   <div class="dp-main">
+    <div class="dp-nav">
+      <button type="button" class="btn sm" data-nav="-1" ${atMin?'disabled':''} aria-label="Previous">‹</button>
+      ${dp.view==='days'?`<select class="field" id="dpM" aria-label="Month">${MONL.map((n,i)=>`<option value="${i}" ${i===dp.m?'selected':''} ${dp.y===2050&&i===11?'disabled':''}>${n}</option>`).join('')}</select>`:''}
+      <select class="field" id="dpY" aria-label="Year">${yrs.map(y=>`<option ${y===dp.y?'selected':''}>${y}</option>`).join('')}</select>
+      <button type="button" class="btn sm" data-nav="1" ${atMax?'disabled':''} aria-label="Next">›</button>
+      <span class="spacer"></span>
+      <div class="seg"><button type="button" data-view="days" class="${dp.view==='days'?'on':''}">Days</button><button type="button" data-view="months" class="${dp.view==='months'?'on':''}">Months</button></div>
+    </div>
+    ${body}
+    <div class="dp-foot">
+      <div class="dp-sel"><span><small>Start</small><b>${dp.a?fd(dp.a):'—'}</b></span><span class="arr">→</span><span><small>End</small><b>${dp.b?fd(dp.b):dp.a?'pick end date':'—'}</b></span>
+        ${dp.a&&dp.b?`<span class="dur">${Math.round((dp.b-dp.a)/864e5)+1} days</span>`:''}</div>
+      <div class="actions"><button type="button" class="btn" id="dpCancel">Cancel</button><button type="button" class="btn primary" id="dpApply" ${dp.a?'':'disabled'}>Apply</button></div>
+    </div>
+   </div>`;
+  $('#dpM')?.addEventListener('change',e=>{dp.m=+e.target.value;renderDP()});
+  $('#dpY').addEventListener('change',e=>{dp.y=+e.target.value;if(dp.y===2050&&dp.m===11)dp.m=10;renderDP()});
+  $('#dpCancel').onclick=closeDP;
+  $('#dpApply').onclick=()=>{let a=dp.a,b=dp.b||dp.a;if(b<a)[a,b]=[b,a];state.from=a;state.to=b;state.sel.clear();closeDP();renderReview();toast(`Showing ${rangeLabel(a,b)}`)};
+}
+$('#dp').addEventListener('click',e=>{
+  e.stopPropagation();
+  const day=e.target.closest('[data-day]'), mon=e.target.closest('[data-month]'), nav=e.target.closest('[data-nav]'), pre=e.target.closest('[data-preset]'), view=e.target.closest('[data-view]');
+  if(day){const [y,m,d]=day.dataset.day.split('-').map(Number);const D=new Date(y,m,d);
+    if(!dp.a||dp.b){dp.a=D;dp.b=null}else if(D<dp.a){dp.b=dp.a;dp.a=D}else dp.b=D;dp.hover=null;renderDP();return}
+  if(mon){const [y,m]=mon.dataset.month.split('-').map(Number);const s=new Date(y,m,1),en=new Date(y,m+1,0);
+    if(!dp.a||dp.b){dp.a=s;dp.b=null}else if(s<dp.a){const oldEnd=new Date(dp.a.getFullYear(),dp.a.getMonth()+1,0);dp.a=s;dp.b=oldEnd}else dp.b=en;renderDP();return}
+  if(nav){const n=+nav.dataset.nav;if(dp.view==='days'){let m=dp.m+n,y=dp.y;if(m<0){m=11;y--}if(m>11){m=0;y++}if(y>=2020&&!(y>2050||(y===2050&&m>10))){dp.y=y;dp.m=m}}else dp.y=Math.min(2050,Math.max(2020,dp.y+n));renderDP();return}
+  if(pre){const [a,b]=PRESETS[+pre.dataset.preset][1]();dp.a=clampD(new Date(a));dp.b=clampD(new Date(b));dp.y=dp.a.getFullYear();dp.m=Math.min(dp.a.getMonth(),dp.y===2050?10:11);renderDP();return}
+  if(view){dp.view=view.dataset.view;renderDP();return}
+});
+$('#dp').addEventListener('mouseover',e=>{const day=e.target.closest('[data-day]');if(day&&dp.a&&!dp.b){const [y,m,d]=day.dataset.day.split('-').map(Number);const D=new Date(y,m,d);if(!same(D,dp.hover)){dp.hover=D;$$('#dp .day').forEach(b=>{const [yy,mm,dd]=b.dataset.day.split('-').map(Number);const X=new Date(yy,mm,dd);const lo=dp.a<D?dp.a:D,hi=dp.a<D?D:dp.a;b.classList.toggle('in',X>=lo&&X<=hi)})}}});
+$('#dateBtn').addEventListener('click',e=>{e.stopPropagation();dp.open?closeDP():openDP()});
+document.addEventListener('click',e=>{if(dp.open&&!e.target.closest('#dp')&&!e.target.closest('#dateBtn'))closeDP()});
+
+/* Pick one "lead" line per pair so each intercompany pair gets one Action and one Reaction */
+function leads(ids){const done=new Set(),out=[];ids.forEach(id=>{const t=byId(id);if(!t||done.has(t.id))return;done.add(t.id);if(t.mate)done.add(t.mate);out.push(t)});return out}
+$('#moveLow').onclick=()=>{let n=0;leads([...state.sel]).filter(t=>t.st==='high').forEach(t=>{const m=resolvePair(t,'Sent to review',x=>{x.st='low';x.why='Held for review by Priya Shah'},'Manual hold');n+=m?2:1});state.sel.clear();renderReview();toast(`Moved ${n} line${n>1?'s':''} to Low confidence`)};
+
+/* ---------- post confirm modal ---------- */
+function confirmPost(ids){
+  const L=leads(ids); const mates=L.filter(t=>t.mate).length;
+  const intra=L.filter(t=>t.kind==='intra').length, inter=mates;
+  const total=L.reduce((s,t)=>s+Math.abs(t.a.amt),0), big=L.filter(t=>Math.abs(t.a.amt)>50000).length;
+  const auto=L.filter(t=>t.mate&&!ids.includes(t.mate)).length;
+  $('#overlay').innerHTML=`<div class="mscrim" data-close></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh">
+    <h2 id="mh">Post ${L.length+mates} line${L.length+mates>1?'s':''} to QuickBooks?</h2>
+    <p>Each intercompany pair is posted in both companies together. The line you chose is logged as the action and its counterpart as the reaction. You can undo for 7 days.</p>
+    <div class="sumgrid"><div><b>${intra}</b><span>QBO Transfers</span></div><div><b>${inter*2}</b><span>Journal entries (${inter} intercompany pair${inter===1?'':'s'})</span></div><div><b>${fmt0(total)}</b><span>Total moved</span></div></div>
+    ${auto?`<p style="color:var(--accent)">↔ ${auto} counterpart line${auto>1?'s':''} you did not select will be posted too, because ${auto>1?'their':'its'} pair is being posted.</p>`:''}
+    ${big?`<p style="color:var(--lo)">! ${big} transfer${big>1?'s are':' is'} over $50,000 and will also need a second approval.</p>`:''}
+    <div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn good" id="doPost" type="button">Post ${L.length+mates}</button></div></div>`;
+  $('#doPost').onclick=()=>{L.forEach(t=>resolvePair(t,'Posted',(x)=>{x.st='posted'},t.kind==='intra'?`QBO Transfer in ${CN(t.a.co)}`:`JE in ${CN(t.a.co)}`));state.sel.clear();closeOverlay();renderReview();toast(`Posted ${L.length+mates} lines · ${fmt0(total)} written to QBO`)};
+  $('#doPost').focus();
+}
+$('#postSel').onclick=()=>confirmPost([...state.sel]);
+$('#postAllHigh').onclick=()=>confirmPost(base().filter(t=>t.st==='high').map(t=>t.id));
+$('#overlay').addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeOverlay()});
+function closeOverlay(){$('#overlay').innerHTML=''}
+
+/* ---------- drawer ---------- */
+function gates(t){
+  const ok=t.b&&Math.abs(t.a.amt)===Math.abs(t.b.amt), okD=t.b&&t.a.d===t.b.d, okS=t.b&&Math.sign(t.a.amt)!==Math.sign(t.b.amt);
+  return [[ok,`Amount is identical: ${fmt(t.a.amt)} on both sides`],[okD,`Date is identical: ${fds(t.a.d)} on both sides`],[okS,`One debit (money out) and one credit (money in)`]];
+}
+function factors(t){
+  const memoGood=t.sc>=90, memoMid=t.sc>=70;
+  return [
+    [memoGood?'ok':memoMid?'warn':'bad',memoGood?'Memos reference each other':memoMid?'Memo partly matches':'Memos do not reference each other','40%'],
+    [t.why&&/qualify/.test(t.why)?'warn':'ok',t.why&&/qualify/.test(t.why)?'Other lines with the same amount and date exist':'Only one line qualifies','35%'],
+    ['ok',t.kind==='inter'?'Both companies are connected':'Both accounts in the same company','25%'],
+    ...(t.why&&!/qualify/.test(t.why)?[['warn',t.why,'—']]:[])
+  ];
+}
+function jeRows(t){
+  const A=ACCTS[t.a.co][t.a.ac], B=ACCTS[t.b.co][t.b.ac], amt=fmt(t.a.amt);
+  if(t.kind==='intra'){const out=t.a.amt<0;return `<tr><td>${CN(t.a.co)}</td><td>${out?B:A}</td><td class="num">${amt}</td><td class="num"></td></tr><tr><td></td><td>${out?A:B}</td><td class="num"></td><td class="num">${amt}</td></tr>`}
+  const out=t.a.amt<0, payer=out?t.a:t.b, payee=out?t.b:t.a;
+  const pa=ACCTS[payer.co][payer.ac], pe=ACCTS[payee.co][payee.ac];
+  return `<tr><td>${CN(payer.co)}</td><td>Due from ${CN(payee.co)}</td><td class="num">${amt}</td><td></td></tr><tr><td></td><td>${pa}</td><td></td><td class="num">${amt}</td></tr>
+    <tr><td>${CN(payee.co)}</td><td>${pe}</td><td class="num">${amt}</td><td></td></tr><tr><td></td><td>Due to ${CN(payer.co)}</td><td></td><td class="num">${amt}</td></tr>`;
+}
+/* Candidates: only lines with the identical amount, identical date and opposite direction can be selected. */
+function candidatesFor(t){
+  const other=Object.keys(COMPANIES).find(k=>k!==t.a.co), need=-t.a.amt;
+  const NEAR={
+    'TR-10458':[{co:'C',ac:0,d:'10/16',amt:19985,m:'INCOMING WIRE NGASW',r:'Amount differs by $15.00'}],
+    'TR-10459':[{co:'A',ac:0,d:'10/16',amt:-20000,m:'WIRE OUT 2610160032',r:'Amount differs by $15.00'}],
+    'TR-10455':[{co:'D',ac:1,d:'10/17',amt:9500,m:'DEPOSIT',r:'Date differs by 3 days'}],
+    'TR-10430':[],
+  };
+  if(t.pair==='TR-10430')return [
+    {co:'A',ac:0,d:'10/03',amt:1250,m:'XFER CR',ok:true},{co:'A',ac:1,d:'10/03',amt:1250,m:'TRANSFER IN',ok:true},{co:'B',ac:0,d:'10/03',amt:1250,m:'DEPOSIT',ok:true}];
+  if(t.st==='low')return [{co:t.b.co,ac:t.b.ac,d:t.b.d,amt:t.b.amt,m:t.b.memo,ok:true,cur:true},
+    {co:t.b.co,ac:(t.b.ac+1)%ACCTS[t.b.co].length,d:t.a.d,amt:t.b.amt,m:t.pair==='TR-10452'?'DEPOSIT':'ONLINE DEPOSIT',ok:true},
+    ...(t.pair==='TR-10452'?[{co:'B',ac:0,d:'10/13',amt:5000,m:'CHECK DEPOSIT',ok:true}]:[])];
+  const near=NEAR[t.pair]||[{co:other,ac:0,d:(()=>{const D=dt(t.a.d);D.setDate(D.getDate()+2);return String(D.getMonth()+1).padStart(2,'0')+'/'+String(D.getDate()).padStart(2,'0')})(),amt:need,m:'DEPOSIT',r:'Date differs by 2 days'},
+    {co:other,ac:0,d:t.a.d,amt:need+(need<0?-25:25)*-1,m:'ONLINE TRANSFER',r:'Amount differs by $25.00'}];
+  return near.map(n=>({...n,ok:false}));
+}
+function openDrawer(id){
+  const t=byId(id); if(!t)return; const mate=t.mate?byId(t.mate):null;
+  const hist=LOG.filter(l=>l.id===id||(mate&&l.id===mate.id));
+  const legCard=(l,k)=>`<div class="card"><span class="k">${k}</span><b style="display:flex;gap:6px;align-items:center">${coDot(l.co)}${CL(l.co)}</b><span class="k">${ACCTS[l.co][l.ac]} · ${fds(l.d)}</span><span class="amt mono ${l.amt<0?'out':'in'}" style="font-size:16px">${l.amt<0?'Dr −':'Cr +'}${fmt(l.amt)}</span><span class="memo">${esc(l.memo)}</span></div>`;
+  const cands=(t.st==='unmatched'||t.st==='low')?candidatesFor(t):[];
+  const anyOk=cands.some(c=>c.ok);
+  $('#overlay').innerHTML=`<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dh">
+    <div class="dr-head"><div><div class="eyebrow mono">${t.id} · ${t.kind==='inter'?'Intercompany':'Same company'} · line in ${CN(t.a.co)}</div><h2 id="dh">${t.b?'Why these two match':'No match found'}</h2><div style="margin-top:8px;display:flex;gap:8px;align-items:center">${badge(t.st)}${t.sc?`<span class="mono" style="color:var(--muted)">score ${t.sc}%</span>`:''}</div></div><button class="btn ghost sm" data-close type="button" aria-label="Close">✕</button></div>
+    <div class="dr-body">
+      ${mate?`<div style="border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px">
+        <span style="flex:1;min-width:200px"><b>Linked to ${mate.id}</b> in ${coDot(mate.a.co)} ${CL(mate.a.co)} · ${badge(mate.st)}<br><span style="color:var(--muted)">Anything you do here is applied to that line too, and logged there as a reaction.</span></span>
+        <button class="btn sm" id="openMate" type="button">Open counterpart</button></div>`:''}
+      <div class="pair">${legCard(t.a,`This line · ${t.a.amt<0?'debit (money out)':'credit (money in)'}`)}${t.b?legCard(t.b,`Counterpart · ${t.b.amt<0?'debit (money out)':'credit (money in)'}`):`<div class="card" style="border-style:dashed;border-color:var(--un-line);color:var(--un);justify-content:center">✕ ${esc(t.why)}</div>`}</div>
+      <div><div class="eyebrow" style="margin-bottom:8px">Match rule · all three required</div><ul class="checks">${(t.b?gates(t):[[false,`Amount is identical on both sides`],[false,`Date is identical on both sides`],[false,`One debit and one credit`]]).map(([ok,txt])=>`<li><span class="${t.b?(ok?'ok':'bad'):'bad'}">${t.b&&ok?'✓':'✕'}</span><span>${esc(txt)}</span><span class="w">required</span></li>`).join('')}</ul></div>
+      ${t.b?`<div><div class="eyebrow" style="margin-bottom:8px">Confidence factors</div><ul class="checks">${factors(t).map(([c,txt,w])=>`<li><span class="${c}">${c==='ok'?'✓':c==='warn'?'!':'✕'}</span><span>${esc(txt)}</span><span class="w">${w}</span></li>`).join('')}</ul></div>`:''}
+      ${cands.length?`<div><div class="eyebrow" style="margin-bottom:8px">${t.st==='low'?'Other lines that also qualify':anyOk?'Lines that qualify · pick one':'Closest lines · do not qualify'}</div><div class="cand">${cands.map((c,i)=>`<label class="${c.ok?'':'no'}"><input type="radio" name="cand" value="${i}" ${c.cur?'checked':''} ${c.ok&&t.st==='unmatched'?'':'disabled'}><span><b>${CL(c.co)}</b> · ${ACCTS[c.co][c.ac]}<small>${fds(c.d)} · ${esc(c.m)}${c.ok?(c.co!==t.a.co&&t.st==='unmatched'?' · creates a linked line in '+CN(c.co):c.cur?' · current match':''):' · <b style="color:var(--un)">'+c.r+'</b>'}</small></span><span class="mono">${c.amt<0?'Dr −':'Cr +'}${fmt(c.amt)}</span></label>`).join('')}</div>
+        ${t.st==='unmatched'&&!anyOk?`<p style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">A line can only be matched when amount and date are exactly equal and one side is a debit, the other a credit.</p>`:''}</div>`:''}
+      ${t.b?`<div><div class="eyebrow" style="margin-bottom:8px">What will be posted to QBO</div><div class="table-wrap"><table class="je"><thead><tr><th>Company</th><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${jeRows(t)}</tbody></table></div></div>`:''}
+      <div><div class="eyebrow" style="margin-bottom:6px">Note for the log</div><textarea class="field" id="dNote" placeholder="Optional · e.g. confirmed with client controller"></textarea></div>
+      ${hist.length?`<div><div class="eyebrow" style="margin-bottom:6px">History${mate?' of both lines':''}</div><div class="timeline">${hist.map(h=>`<div><span class="t">${h.t}</span><span class="mono" style="font-size:11.5px">${h.id}</span> · <b>${h.a}</b>${h.role==='reaction'?' <span class="pill off" style="font-size:10.5px">Reaction</span>':''} by ${USERS[h.u]}${h.note?` · ${esc(h.note)}`:''}</div>`).join('')}</div></div>`:''}
+    </div>
+    <div class="dr-foot">${footFor(t,anyOk)}</div></aside>`;
+  $$('.dr-foot [data-act]').forEach(b=>b.onclick=()=>act(t,b.dataset.act,cands));
+  if(mate)$('#openMate').onclick=()=>openDrawer(mate.id);
+}
+function footFor(t,anyOk){
+  if(t.st==='high')return `<button class="btn" data-act="hold" type="button">Send to review</button><button class="btn danger" data-act="reject" type="button">Not a match</button><button class="btn good" data-act="post" type="button">Post to QBO${t.mate?' (both)':''}</button>`;
+  if(t.st==='low')return `<button class="btn danger" data-act="reject" type="button">Not a match</button><button class="btn" data-act="approve" type="button">Approve</button><button class="btn good" data-act="approvepost" type="button">Approve &amp; post${t.mate?' (both)':''}</button>`;
+  if(t.st==='unmatched')return `<button class="btn" data-act="snooze" type="button">Snooze 2 days</button><button class="btn" data-act="exclude" type="button">Not a transfer</button><button class="btn primary" data-act="match" type="button" ${anyOk?'':'disabled title="No line meets the match rule"'}>Match selected</button>`;
+  return `<button class="btn danger" data-act="undo" type="button">Undo post${t.mate?' (both)':''}</button><button class="btn" data-close type="button">Close</button>`;
+}
+function act(t,a,cands){
+  const note=$('#dNote')?.value.trim()||'';
+  const both=m=>m?` · counterpart ${m.id} updated too`:'';
+  const map={
+    post:()=>{const m=resolvePair(t,'Posted',x=>{x.st='posted'},note||'Posted from detail panel');return 'Posted to QBO'+both(m)},
+    hold:()=>{const m=resolvePair(t,'Sent to review',x=>{x.st='low';x.why='Held for review'},note);return 'Moved to Low confidence'+both(m)},
+    reject:()=>{const m=resolvePair(t,'Rejected',x=>{x.st='unmatched';x.b=null;x.sc=0;x.mate=null;x.why='Rejected by reviewer'},note);return 'Marked as not a match'+both(m)},
+    approve:()=>{const m=resolvePair(t,'Approved',x=>{x.st='high';x.sc=Math.max(x.sc,92);x.why=null},note);return 'Approved · ready to post'+both(m)},
+    approvepost:()=>{const stamp=nowStamp();resolvePair(t,'Approved',x=>{x.st='high';x.why=null},note);const m=resolvePair(t,'Posted',x=>{x.st='posted'},'');return 'Approved and posted'+both(m)},
+    snooze:()=>{addLog('Snoozed',t.id,t.st,t.st,note||'Recheck in 2 days');return 'Snoozed until 10/31'},
+    exclude:()=>{LOGTX[t.id]={co:t.a.co,ac:t.a.ac,d:t.a.d,amt:t.a.amt};resolvePair(t,'Marked not a transfer',x=>{x.st='excluded'},note);T=T.filter(x=>x.st!=='excluded');return 'Sent to normal categorization'},
+    match:()=>{const i=+($('input[name=cand]:checked')?.value??-1);const c=cands[i];if(!c||!c.ok){toast('Pick a line that meets the match rule');return null}
+      const ctr={co:c.co,ac:c.ac,d:c.d,amt:c.amt,memo:c.m};
+      const prev=t.st, stamp=nowStamp();
+      t.b=ctr;t.kind=ctr.co===t.a.co?'intra':'inter';t.sc=70;t.st='high';t.why=null;
+      if(t.kind==='inter'){
+        t.id=t.pair+'-1';
+        const mate={id:t.pair+'-2',pair:t.pair,mate:t.id,st:'high',sc:t.sc,kind:'inter',a:{...ctr},b:{...t.a},why:null};t.mate=mate.id;T.splice(T.indexOf(t)+1,0,mate);
+        LOG.unshift({t:stamp,u:'PS',role:'reaction',a:'Manually matched',id:mate.id,link:t.id,from:'unmatched',to:'high',note:`Counterpart line created in ${CN(ctr.co)} because ${t.id} was matched to it`});
+        LOG.unshift({t:stamp,u:'PS',role:'action',a:'Manually matched',id:t.id,link:mate.id,from:prev,to:'high',note:note||`Exact ${fmt(t.a.amt)} on ${t.a.d}`});
+        return `Matched · linked line ${mate.id} created in ${CN(ctr.co)}`;
+      }
+      t.id=t.pair;
+      LOG.unshift({t:stamp,u:'PS',role:'action',a:'Manually matched',id:t.id,from:prev,to:'high',note:note||`Exact ${fmt(t.a.amt)} on ${t.a.d}`});return 'Matched · ready to post'},
+    undo:()=>{const m=resolvePair(t,'Undo post',x=>{x.st='low';x.why='Post undone by manager'},note||'Voided in QBO');return 'Post undone · entry voided'+both(m)}
+  };
+  const m=map[a]();if(m===null)return;state.sel.delete(t.id);if(t.mate)state.sel.delete(t.mate);closeOverlay();renderReview();toast(m);
+}
+
+/* ---------- logs ---------- */
+const ACTCOL={'Matched':'accent','No match':'un','Posted':'po','Approved':'hi','Manually matched':'hi','Rejected':'un','Sent to review':'lo','Snoozed':'lo','Commented':'faint','Marked not a transfer':'faint','Undo post':'un','Re-ran matching':'accent'};
+function txInfo(id){const t=byId(id); if(t)return{co:t.a.co,acct:ACCTS[t.a.co][t.a.ac],d:t.a.d,amt:t.a.amt}; const l=LOGTX[id]; return l?{co:l.co,acct:ACCTS[l.co][l.ac||0],d:l.d,amt:l.amt}:null}
+function stChip(s){return s?`<span class="badge b-${s==='excluded'?'posted':s}" style="font-size:11px;padding:2px 7px">${ST[s].short}</span>`:'<span style="color:var(--faint)">new</span>'}
+function roleChip(l){return l.role==='reaction'?`<span class="pill" style="background:var(--accent-soft);color:var(--accent)">↳ Reaction</span>`:l.u==='SYS'?`<span class="pill off">System</span>`:`<span class="pill" style="background:var(--fg);color:var(--bg)">Action</span>`}
+let openLog=null;
+const NCOL=12;
+/* Build groups: an action and its reaction (same time, same action, linked lines) form one group */
+function groupLog(list){
+  const used=new Set(), out=[];
+  list.forEach((e,i)=>{if(used.has(i))return;used.add(i);
+    if(e.link){const j=list.findIndex((r,k)=>!used.has(k)&&r.link===e.id&&r.id===e.link&&r.t===e.t&&r.a===e.a&&r.role!==e.role);
+      if(j>=0){used.add(j);const pair=[e,list[j]].sort((x,y)=>x.role==='action'?-1:1);out.push(pair);return}}
+    out.push([e]);});
+  return out;
+}
+function entryPass(l){
+  const q=$('#lSearch').value.toLowerCase(),u=$('#lUser').value,a=$('#lAction').value,c=$('#lCompany').value,r=$('#lRange').value;
+  const i=txInfo(l.id);const day=+l.t.split(' ')[0].split('/')[1], mon=+l.t.split('/')[0];const age=mon===10?29-day:99;
+  return(!u||l.u===u)&&(!a||l.a===a)&&(!c||(i&&i.co===c))&&(r==='all'||age<+r)&&(!q||[l.id,l.link,l.note,i?.acct,i?CN(i.co):''].join(' ').toLowerCase().includes(q));
+}
+function filteredGroups(){const ty=$('#lType').value;return groupLog(LOG).filter(g=>(ty===''||(ty==='pair'?g.length===2:g.length===1))&&g.some(entryPass))}
+function logRow(l,inGroup){const inf=txInfo(l.id);const key=l.id+'|'+l.t+'|'+l.a+'|'+l.role;
+  return `<tr class="main-r ${l.role==='reaction'?'rx':''}" data-key="${esc(key)}" tabindex="0">
+    <td class="mono">${l.t}</td>
+    <td><div class="who"><span class="avatar" style="${l.u==='SYS'?'background:var(--surface-2);color:var(--muted)':''}">${l.u==='SYS'?'⚙':l.u}</span>${USERS[l.u]}</div></td>
+    <td>${roleChip(l)}</td>
+    <td><span class="act"><i style="background:var(--${ACTCOL[l.a]||'muted'})"></i>${l.a}</span></td>
+    <td class="mono" style="white-space:nowrap">${l.role==='reaction'?'<span style="color:var(--accent)">↳ </span>':''}${l.id}</td>
+    <td style="white-space:nowrap">${inf?`${coDot(inf.co)} ${CN(inf.co)}<div style="font-size:12px;color:var(--muted)">${inf.acct}</div>`:'—'}</td>
+    <td class="mono">${inf?fds(inf.d):'—'}</td>
+    <td class="num dr">${inf&&inf.amt<0?fmt(inf.amt):''}</td>
+    <td class="num cr">${inf&&inf.amt>0?fmt(inf.amt):''}</td>
+    <td><div class="trans">${l.a==='Re-ran matching'?'—':stChip(l.from)+' <span style="color:var(--faint)">→</span> '+stChip(l.to)}</div></td>
+    <td style="max-width:260px;color:var(--muted)">${esc(l.note||'')}</td>
+    <td style="color:var(--faint)">›</td></tr>`}
+function renderLogs(){
+  const G=filteredGroups();
+  const acts=LOG.filter(l=>l.role==='action').length, rx=LOG.filter(l=>l.role==='reaction').length, by=k=>LOG.filter(l=>l.a===k&&l.role==='action').length;
+  const pairs=groupLog(LOG).filter(g=>g.length===2);
+  const exact=pairs.filter(g=>{const a=txInfo(g[0].id),b=txInfo(g[1].id);return a&&b&&Math.abs(a.amt)===Math.abs(b.amt)&&a.d===b.d&&Math.sign(a.amt)!==Math.sign(b.amt)}).length;
+  $('#logStats').innerHTML=[[acts,'Actions'],[rx,'Reactions on counterpart lines'],[`${exact}/${pairs.length}`,'Grouped pairs passing the exact rule'],[by('Posted'),'Posting actions'],[by('Undo post'),'Posts undone']].map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+  const head=`<thead><tr><th>When</th><th>User</th><th>Type</th><th>Action</th><th>Line</th><th>Company · account</th><th>Txn date</th><th class="num" title="Money out of this bank account">Debit</th><th class="num" title="Money into this bank account">Credit</th><th>Status change</th><th>Note</th><th></th></tr></thead>`;
+  const bodies=G.map(g=>{
+    const keys=g.map(l=>l.id+'|'+l.t+'|'+l.a+'|'+l.role);const isOpen=keys.includes(openLog);
+    let h='';
+    if(g.length===2){const a=txInfo(g[0].id),b=txInfo(g[1].id);
+      const okAmt=a&&b&&Math.abs(a.amt)===Math.abs(b.amt), okD=a&&b&&a.d===b.d, okS=a&&b&&Math.sign(a.amt)!==Math.sign(b.amt);
+      const dr=a&&a.amt<0?a:b, cr=dr===a?b:a, pass=okAmt&&okD&&okS;
+      h=`<tr class="grp-h"><td colspan="${NCOL}"><div class="gh">
+        <span class="gh-id">↔ Pair ${g[0].id.replace(/-\d$/,'')}</span>
+        <span class="rule ${pass?'pass':'fail'}">${pass?'✓ Exact match':'✕ Rule not met'}</span>
+        <span class="mono">${a?fmt(a.amt):''}</span><span class="sep">·</span><span class="mono">${a?fds(a.d):''}</span><span class="sep">·</span>
+        <span>Debit ${dr?coDot(dr.co)+' '+CN(dr.co):''} <b>=</b> Credit ${cr?coDot(cr.co)+' '+CN(cr.co):''}</span>
+        <span class="gh-n">1 action + 1 reaction</span></div></td></tr>`}
+    h+=g.map(l=>logRow(l,g.length===2)).join('');
+    if(isOpen){const ids=[...new Set(g.flatMap(l=>[l.id,l.link]).filter(Boolean))];
+      h+=`<tr class="hist"><td colspan="${NCOL}"><div class="eyebrow" style="margin:4px 0 6px">Full history of ${ids.join(' and ')}</div><div class="timeline">${LOG.filter(x=>ids.includes(x.id)).slice().reverse().map(e=>`<div><span class="t">${e.t}</span><span class="mono" style="font-size:11.5px">${e.id}</span> · <b>${e.a}</b> ${e.role==='reaction'?'(reaction)':''} by ${USERS[e.u]} ${e.from||e.to?`· ${e.from?ST[e.from].short:'new'} → ${ST[e.to]?.short||'—'}`:''}${e.note?` · ${esc(e.note)}`:''}</div>`).join('')}</div>${byId(g[0].id)?`<button class="btn sm" style="margin-top:8px" onclick="location.hash='review';setTimeout(()=>openDrawer('${g[0].id}'),30)" type="button">Open in review queue</button>`:''}</td></tr>`}
+    return `<tbody class="${g.length===2?'grp':'single'}">${h}</tbody>`}).join('');
+  $('#logTable').innerHTML=head+(bodies||`<tbody><tr><td colspan="${NCOL}"><div class="empty"><b>No matching log entries</b>Clear a filter to see more.</div></td></tr></tbody>`);
+  const n=G.reduce((s,g)=>s+g.length,0);
+  $('#logCount').textContent=`Showing ${n} of ${LOG.length} entries in ${G.length} group${G.length===1?'':'s'}`;
+}
+$('#logTable').addEventListener('click',e=>{const r=e.target.closest('tr.main-r');if(!r)return;openLog=openLog===r.dataset.key?null:r.dataset.key;renderLogs()});
+$('#logTable').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('tr.main-r');if(r){openLog=openLog===r.dataset.key?null:r.dataset.key;renderLogs()}}});
+['lSearch','lUser','lAction','lCompany','lRange','lType'].forEach(id=>$('#'+id).addEventListener('input',renderLogs));
+$('#lUser').innerHTML+=Object.entries(USERS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('#lAction').innerHTML+=Object.keys(ACTCOL).map(a=>`<option>${a}</option>`).join('');
+$('#lCompany').innerHTML+=Object.keys(COMPANIES).map(k=>`<option value="${k}">${CL(k)}</option>`).join('');
+$('#copyLog').onclick=()=>{const csv=['Group,When,User,Type,Action,Line,Linked line,Company,Txn date,Debit,Credit,From,To,Note',...filteredGroups().flatMap((g,gi)=>g.map(l=>{const i=txInfo(l.id);return [gi+1,l.t,USERS[l.u],l.role,l.a,l.id,l.link||'',i?CN(i.co):'',i?fds(i.d):'',i&&i.amt<0?Math.abs(i.amt):'',i&&i.amt>0?i.amt:'',l.from||'',l.to||'','"'+(l.note||'').replace(/"/g,'""')+'"'].join(',')}))].join('\n');
+  navigator.clipboard?.writeText(csv).then(()=>toast('Log copied as CSV')).catch(()=>toast('Copy not allowed here'))};
+
+/* ---------- account page ---------- */
+$('#subnav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#subnav button').forEach(x=>x.classList.toggle('active',x===b));$$('#secs > .panel').forEach(p=>p.hidden=p.dataset.sec!==b.dataset.sec)});
+$('#teamBody').innerHTML=[['PS','Priya Shah','priya@accountprism.com','Manager','All 4','No limit','Now'],['MR','Marcus Reed','marcus@accountprism.com','Reviewer','NGASW, Anderson','$50,000','Yesterday'],['AL','Ana López','ana@accountprism.com','Reviewer','JSB, Augusta','$50,000','Yesterday'],['JK','Jordan Kim','jordan@augusta.example','Viewer','Augusta','Cannot post','Oct 12']]
+ .map(([i,n,e,r,c,l,a])=>`<tr><td><div class="who"><span class="avatar">${i}</span><div><b>${n}</b><div style="font-size:12px;color:var(--muted)">${e}</div></div></div></td><td><select class="field" aria-label="Role for ${n}"><option ${r==='Manager'?'selected':''}>Manager</option><option ${r==='Reviewer'?'selected':''}>Reviewer</option><option ${r==='Viewer'?'selected':''}>Viewer</option></select></td><td>${c}</td><td class="mono">${l}</td><td style="color:var(--muted)">${a}</td></tr>`).join('');
+$('#invite').onclick=()=>toast('Invite form would open here');
+$('#connList').innerHTML=[...Object.keys(COMPANIES).map((k,i)=>`<div class="conn-item"><span class="erp">QBO</span><div style="min-width:0"><b style="display:flex;gap:6px;align-items:center">${coDot(k)}${CL(k)}</b><div style="font-size:12px;color:var(--muted)">${ACCTS[k].length} bank accounts · synced ${i===3?'2 days ago':'9:42 AM'}</div></div><span class="pill ${i===3?'warn':'ok'}">${i===3?'Reconnect':'Connected'}</span><button class="btn sm" type="button" onclick="toast('${i===3?'QuickBooks sign-in would open':'Sync started for '+CN(k)}')">${i===3?'Reconnect':'Sync now'}</button></div>`),
+ `<div class="conn-item"><span class="erp soon">XERO</span><div><b>Xero</b><div style="font-size:12px;color:var(--muted)">Coming soon</div></div><span class="pill off">Not available</span><span></span></div>`,
+ `<div class="conn-item"><span class="erp soon">NS</span><div><b>NetSuite</b><div style="font-size:12px;color:var(--muted)">Coming soon</div></div><span class="pill off">Not available</span><span></span></div>`,
+ `<button class="btn" style="align-self:flex-start" type="button" onclick="toast('QuickBooks sign-in would open')">+ Connect another company</button>`].join('');
+const keys=Object.keys(COMPANIES);
+$('#matrix').innerHTML=`<thead><tr><th>From ↓ / To →</th>${keys.map(k=>`<th>${coDot(k)} ${CL(k)}</th>`).join('')}</tr></thead><tbody>${keys.map(r=>`<tr><th>${coDot(r)} ${CL(r)}</th>${keys.map(c=>r===c?'<td class="self">Same company</td>':`<td><select class="field" aria-label="${CN(r)} to ${CN(c)}"><option>1450 Due from ${CN(c)}</option><option>1460 Intercompany receivable</option></select><select class="field" style="margin-top:4px" aria-label="${CN(c)} side"><option>2450 Due to ${CN(r)}</option><option>2460 Intercompany payable</option></select></td>`).join('')}</tr>`).join('')}</tbody>`;
+function thresh(){
+  let hi=+$('#tHigh').value,lo=+$('#tLow').value; if(lo>=hi){lo=hi-1;$('#tLow').value=lo}
+  $('#tHighV').textContent=hi+'%';$('#tLowV').textContent=lo+'%';
+  $('#bar3').innerHTML=`<div style="width:${lo}%;background:var(--un)">Unable to map &lt; ${lo}%</div><div style="width:${hi-lo}%;background:var(--lo)">Low ${lo}–${hi-1}%</div><div style="width:${100-hi}%;background:var(--hi)">High ≥ ${hi}%</div>`;
+  const scored=T.filter(t=>t.st!=='posted').map(t=>t.sc);
+  const n={hi:scored.filter(s=>s>=hi).length,lo:scored.filter(s=>s>=lo&&s<hi).length,un:scored.filter(s=>s<lo).length};
+  $('#tPreview').innerHTML=`<div style="background:var(--hi-soft)"><b style="color:var(--hi)">${n.hi}</b>would be high</div><div style="background:var(--lo-soft)"><b style="color:var(--lo)">${n.lo}</b>would need review</div><div style="background:var(--un-soft)"><b style="color:var(--un)">${n.un}</b>would be unmatched</div>`;
+}
+$('#tHigh').oninput=thresh;$('#tLow').oninput=thresh;
+$('#page-account').addEventListener('input',()=>{$('#dirty').textContent='Unsaved changes';$('#dirty').style.color='var(--lo)'});
+$('#saveSet').onclick=()=>{$('#dirty').textContent='All changes saved';$('#dirty').style.color='';addLog('Re-ran matching','—',null,null,`Rules updated: High ≥ ${$('#tHigh').value}%, Low ≥ ${$('#tLow').value}%`);toast('Settings saved')};
+$('#discard').onclick=()=>{$('#tHigh').value=90;$('#tLow').value=55;thresh();$('#dirty').textContent='All changes saved';$('#dirty').style.color='';toast('Changes discarded')};
+
+/* ---------- theme ---------- */
+$('#themeBtn').onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark'};
+
+renderReview();thresh();route();
+
+</script>
+
+</body>
+</html>

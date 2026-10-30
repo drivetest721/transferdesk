@@ -1,0 +1,40 @@
+from pathlib import Path
+import json
+from ..engine.models import EngineConfig
+from ..engine.runner import run_reconciliation
+from .imports import engine_inputs
+
+
+def process_run(storage,run):
+    batch=storage.get_import(run['import_id'])
+    from ..registry import validate_batch_active,validate_loaded_accounts,list_registry
+    validate_batch_active(storage,batch)
+    storage.restore_files(batch)
+    config=json.loads(run['config'])
+    folder=storage.root/'runs'/run['id']
+    folder.mkdir(parents=True,exist_ok=True)
+    # Check hashes before consuming staged files, including references.
+    import hashlib
+    for f in batch['files']:
+        if hashlib.sha256(Path(f['path']).read_bytes()).hexdigest()!=f['sha256']:
+            raise ValueError(f'Input changed after validation: {f["filename"]}')
+    from ..engine.runner import ReconciliationEngine
+    aliases=None
+    if batch.get('registry_enforced'):
+        aliases={c['code']:[x for x in [c['code'],c['name'],c.get('legal_name'),*c['aliases']] if x] for c in batch['registry_snapshot']['companies']}
+    registered=[{'company':a['company_code'],'account':a['last_four'],'account_type':a['account_type'],
+                 'ownership_verified':a['ownership_verified']} for a in batch.get('registry_snapshot',{}).get('accounts',[]) if a['effective_active']]
+    engine=ReconciliationEngine(EngineConfig(batch['focus_company'],folder,**config,registered_accounts=registered,**({'aliases':aliases} if aliases else {})),engine_inputs(batch)).load()
+    validate_loaded_accounts(storage,batch,engine)
+    result=engine.match().result()
+    result.summary['maximum_amount']=max((abs(t['cents']) for t in engine.focus),default=0)/100
+    payload={'rows':result.rows,'summary':result.summary,'unclassified':result.unclassified,
+             'source':'Uploaded bank exports','focus_company':batch['focus_company'],
+             'companies':sorted({f['company'] for f in batch['files']}),
+             'customer_id':next((c.get('customer_id') for c in batch.get('registry_snapshot',{}).get('companies',[]) if c['code']==batch['focus_company']),None)}
+    target=folder/'result.json'
+    temporary=folder/'result.tmp'
+    temporary.write_text(json.dumps(payload,ensure_ascii=True),encoding='utf-8')
+    temporary.replace(target)
+    storage.save_result(run['id'],payload,engine.transactions)
+    return target
