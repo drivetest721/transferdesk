@@ -9,6 +9,7 @@ export function notificationValidation(form){
 
 export function apiErrorMessage(error,fallback){
  if(typeof error.detail==='string')return error.detail;
+ if(typeof error.detail?.message==='string')return error.detail.message;
  if(Array.isArray(error.detail))return error.detail.map(issue=>{
   const field=(issue.loc||[]).filter(part=>!['body','query','path'].includes(part)).join(' ').replaceAll('_',' ');
   const label=field?field[0].toUpperCase()+field.slice(1):'Value';

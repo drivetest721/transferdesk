@@ -158,3 +158,11 @@ def test_worker_restart_recovers_actual_interrupted_job(tmp_path):
             if state['status'] in ('failed','completed'):break
             time.sleep(.1)
         assert state['status']=='completed' and state['attempts']==2,state
+
+
+def test_completed_run_lookup_filters_before_dashboard_selection(client):
+    identifier=run_sync(client,upload(client))
+    completed=client.get('/api/runs?company=NGASW&status=completed').json()['items']
+    assert completed[0]['id']==identifier
+    assert completed[0]['file_count']==2
+    assert client.get('/api/runs?company=NGASW&status=failed').json()['items']==[]

@@ -1,24 +1,30 @@
-import PageNote from './PageNote.jsx';
+import {uploadWarnings} from './uploadValidation.js';
+import WarningToast from './WarningToast.jsx';
+import FieldLabel from './FieldLabel.jsx';
 import CustomSelect from './CustomSelect.jsx';
 import SmartTable from './SmartTable.jsx';
 ﻿import React,{useEffect,useRef,useState} from 'react';
 import {request} from './api.js';
 
-export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,initialCompany}) {
-  const [focus,setFocus]=useState(initialCompany||'');
-  const [company,setCompany]=useState(initialCompany||'');
+export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,selectedCompany}) {
+  const company=selectedCompany||'';
+  const focus=company;
   const [role,setRole]=useState('raw');
   const [files,setFiles]=useState([]);
   const [batch,setBatch]=useState(null);
   const [error,setError]=useState('');
+  const [warnings,setWarnings]=useState([]);
   const [uploading,setUploading]=useState(false);
   const [dragging,setDragging]=useState(false);
   const picker=useRef(null);
   const companies=registry.companies.filter(c=>c.status==='active'&&c.customer_active!==false);
   const activeCodes=new Set(companies.map(c=>c.code));
   const accounts=registry.accounts.filter(a=>a.effective_active);
-  useEffect(()=>{if(!activeCodes.has(focus))setFocus(companies[0]?.code||'');if(!activeCodes.has(company))setCompany(companies[0]?.code||'');},[registry]);
+  useEffect(()=>{setBatch(null);setError('');},[company]);
   function addFiles(selected) {
+    const incoming=Array.from(selected),issues=uploadWarnings(incoming,files.map(item=>item.file));
+    if(issues.length){setWarnings(issues);return;}
+    setWarnings([]);
     const additions=Array.from(selected).map(file=>({file,company,role,bank_account_id:null,account:null,account_type:'Bank',currency:'',ownership_verified:false}));
     setFiles(items=>[...items,...additions]);setBatch(null);setError('');
   }
@@ -28,6 +34,7 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,initi
     setBatch(null);
   }
   async function findTransfers() {
+    const issues=uploadWarnings(files.map(item=>item.file));if(issues.length){setWarnings(issues);return;}
     setUploading(true);setError('');setBatch(null);
     try {
       const form=new FormData();
@@ -36,19 +43,20 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,initi
       const result=await request('/api/imports',{method:'POST',body:form});
       setBatch(result);
       if(result.status==='validated')onStart(result);
-    } catch(e) {setError(e.message);}
+    } catch(e) {setWarnings([e.message]);}
     finally {setUploading(false);}
   }
   if(!companies.length)return <section className="panel empty"><h2>No active companies</h2><p>{isAdmin?'Add a company and its bank accounts before importing.':'Ask your manager to add or resume a company.'}</p>{isAdmin&&<button className="button primary" onClick={onAdmin}>Manage companies</button>}</section>;
-  return <section className="panel import-panel">
-    <PageNote title="Which files should I add?"><p>Add raw transactions for every company you want to check. Categorized transactions and the chart of accounts help verify the matching entries. Choose an account registered for the company. Paused companies and accounts cannot be used.</p><p>Up to 30 MB per file and 150 MB in total. Your administrator manages account ownership and currency in Settings.</p></PageNote><div className="import-title"><h2>Your bank files</h2><label>Review company<CustomSelect value={focus} disabled={busy||uploading} onChange={e=>{setFocus(e.target.value);setBatch(null);}}>{companies.map(c=><option key={c.id} value={c.code}>{c.pseudoname||c.name}</option>)}</CustomSelect></label></div>
+  if(!activeCodes.has(company))return <section className="panel empty"><h2>Select an active company</h2><p>Use the company selector in the header to choose an active company before adding files.</p></section>;
+  return <section className="panel import-panel"><WarningToast messages={warnings} onClose={()=>setWarnings([])}/>
+    <details className="import-guidance"><summary>Which files should I add?</summary><div><ul><li>The header company owns newly added files and is reviewed when you select Find transfers. Switch the header to add counterpart files; queued files keep their original company.</li><li>Files are virus-checked on the server before processing. Uploads are blocked if the scanner cannot complete.</li><li>Add <b>raw transactions</b> for every company you want to check.</li><li>Categorized transactions and the chart of accounts help verify the matching entries.</li><li>Choose an account registered for the company. <b>Paused companies and accounts cannot be used.</b></li><li><b>Up to 30 MB per file and 150 MB in total. Your administrator manages account ownership and currency in Settings.</b></li></ul></div></details>
     <fieldset className="import-fields" disabled={uploading||busy}>
       <div className="import-setup">
-        <label>Files belong to<CustomSelect value={company} onChange={e=>setCompany(e.target.value)}>{companies.map(c=><option key={c.id} value={c.code}>{c.pseudoname||c.name}</option>)}</CustomSelect></label>
-        <label>File type<CustomSelect value={role} onChange={e=>setRole(e.target.value)}><option value="raw">Raw transactions</option><option value="categorized">Categorized transactions</option><option value="coa">Chart of accounts</option></CustomSelect></label>
+
+        <label><FieldLabel text="File type"/><CustomSelect value={role} onChange={e=>setRole(e.target.value)}><option value="raw">Raw transactions</option><option value="categorized">Categorized transactions</option><option value="coa">Chart of accounts</option></CustomSelect></label>
       </div>
       <div className={`drop-area ${dragging?'dragging':''}`} onDragOver={e=>{e.preventDefault();if(!busy&&!uploading)setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);if(!busy&&!uploading)addFiles(e.dataTransfer.files);}}>
-        <div className="upload-symbol" aria-hidden="true">+</div><h3>Drop your {company} files here</h3><p>Excel or CSV files</p>
+        <div className="upload-symbol" aria-hidden="true">+</div><div className="upload-copy"><h3>Drop your {company} files here</h3><p>Excel or CSV files</p></div>
         <button className="button" type="button" onClick={()=>picker.current.click()}>Browse files</button>
         <input ref={picker} type="file" hidden multiple accept=".csv,.xlsx,.xls" onChange={e=>{addFiles(e.target.files);e.target.value='';}}/>
       </div>
@@ -60,7 +68,7 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,initi
       
       {error&&<p className="error-message" role="alert">{error}</p>}
       {batch?.status==='invalid'&&<div className="validation-errors" role="alert"><h3>Some files need your attention</h3>{batch.errors.map((e,i)=><p key={i}><b>{e.filename} {e.row?`- Row ${e.row}`:''}</b> - {e.error}</p>)}</div>}
-      <div className="import-actions"><span>{files.length?`${files.length} files ready to check`:'Add files to get started'}</span><button className="button primary" disabled={!files.length||uploading||busy||files.some(f=>!activeCodes.has(f.company)||(f.role!=='coa'&&!accounts.some(a=>a.id===f.bank_account_id&&a.company_code===f.company)))} onClick={findTransfers}>{uploading?'Checking your files...':'Find transfers'}</button></div>
+      <div className="import-actions"><span>{files.length?`${files.length} files ready to check`:'Add files to get started'}</span><button className="button primary" disabled={!activeCodes.has(focus)||!files.length||uploading||busy||files.some(f=>!activeCodes.has(f.company)||(f.role!=='coa'&&!accounts.some(a=>a.id===f.bank_account_id&&a.company_code===f.company)))} onClick={findTransfers}>{uploading?'Uploading and scanning files...':'Find transfers'}</button></div>
     </fieldset>
   </section>;
 }

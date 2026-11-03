@@ -95,7 +95,7 @@ class Storage:
                     filename=f['filename'],role=f['role'],sha256=f['sha256'],byte_count=f['bytes'],
                     content=Path(f['path']).read_bytes(),details=json.dumps(f)))
             event(db,'import.validated' if batch['status']=='validated' else 'import.invalid','import',batch['id'],
-                  details={'files':len(batch['files']),'summary':batch.get('summary'),'errors':batch.get('errors')})
+                  details={'files':len(batch['files']),'summary':batch.get('summary'),'errors':batch.get('errors'),'security_scans':[{'filename':f['filename'],**f['security_scan']} for f in batch['files'] if f.get('security_scan')]})
 
     def restore_files(self,batch):
         with self.connection() as db:

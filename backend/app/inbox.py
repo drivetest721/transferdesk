@@ -17,6 +17,14 @@ def inbox(request:Request):
             func.lower(notices.c.recipient_key)==recipient(request)).order_by(notices.c.created.desc())).mappings().all() if recipient(request) else []
     return {'items':[dict(row) for row in rows],'unread':sum(not row['read_at'] for row in rows)}
 
+@router.get('/{identifier}')
+def notification_detail(identifier:str,request:Request):
+    with request.app.state.storage.connection() as db:
+        row=db.sa.execute(select(notices.c.id,notices.c.subject,notices.c.html_body,notices.c.text_body,notices.c.created).where(
+            notices.c.id==identifier,func.lower(notices.c.recipient_key)==recipient(request))).mappings().first()
+    if not row:raise HTTPException(404,'Notification not found')
+    return dict(row)
+
 @router.post('/{identifier}/read')
 def mark_read(identifier:str,request:Request):
     storage=request.app.state.storage

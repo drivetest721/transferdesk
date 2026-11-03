@@ -4,17 +4,18 @@ export const SETTINGS_TABS=SETTINGS_SECTIONS.map(s=>s.id);
 
 export function parseRoute(hash){
  const [page,requested]=hash.replace(/^#/,'').split('/');
+ if(!page)return {view:'dashboard',section:'profile'};
  if(['settings','setup','admin'].includes(page)){
   let section=requested||(page==='admin'?'companies':'profile');
   if(page==='setup'&&section==='companies')section='intercompany';
   if(section==='notify')section='notifications';
   return {view:'settings',section:SETTINGS_TABS.includes(section)?section:'profile'};
  }
- return {view:{transfers:'review',activity:'activity',import:'import',notifications:'notifications'}[page]||'review',section:'profile'};
+ return {view:{dashboard:'dashboard',transfers:'review',activity:'activity',import:'import',notifications:'notifications'}[page]||'review',section:'profile'};
 }
 export function routeHash(view,section='profile'){
  if(view==='admin')return '#settings/'+(section==='profile'?'companies':section);
- return view==='settings'?'#settings/'+section:'#'+({review:'transfers',activity:'activity',import:'import',notifications:'notifications'}[view]||'transfers');
+ return view==='settings'?'#settings/'+section:'#'+({dashboard:'dashboard',review:'transfers',activity:'activity',import:'import',notifications:'notifications'}[view]||'transfers');
 }
 export function useNavigation(){
  const [route,setRoute]=useState(()=>parseRoute(window.location.hash));

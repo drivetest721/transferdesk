@@ -1,3 +1,4 @@
+from .upload_security import scan_uploaded_file,UploadBodyLimitMiddleware
 from .inbox import router as inbox_router
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -64,6 +65,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
             if log:log.close()
 
     app=FastAPI(title='Transfer Desk',version='0.1.0',lifespan=lifespan)
+    app.add_middleware(UploadBodyLimitMiddleware)
     app.add_middleware(CORSMiddleware,allow_origins=os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),
                        allow_methods=['GET','POST'],allow_headers=['Content-Type'],allow_credentials=True,expose_headers=['Content-Disposition','X-Request-ID'])
     app.include_router(admin_router)
@@ -97,10 +99,11 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         except ValidationError as exc:raise HTTPException(422,{'message':'Check file/company metadata','errors':json.loads(exc.json())})
         registry=prepare_manifest(storage,metadata) if enforce_registry else None
         if len(files)!=len(metadata.files):raise HTTPException(422,'Each file must have one metadata entry, in the same order')
+        if sum(file.size or 0 for file in files)>MAX_BATCH_BYTES:raise HTTPException(413,'Maximum 150 MB per batch. Remove some files and try again.')
         identifier=uuid.uuid4().hex;folder=storage.root/'imports'/identifier;folder.mkdir(parents=True)
         batch={'id':identifier,'created':now(),'focus_company':metadata.focus_company,'status':'validating','files':[],'errors':[],'registry_enforced':enforce_registry}
         if registry:batch['registry_snapshot']=registry
-        total=0
+        total=0;persisted=False
         try:
             for uploaded,meta in zip(files,metadata.files):
                 filename=uploaded.filename or ''
@@ -120,7 +123,9 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
                         with zipfile.ZipFile(target) as archive:
                             if sum(z.file_size for z in archive.infolist())>200*1024*1024:raise HTTPException(413,'Expanded workbook is too large')
                     except zipfile.BadZipFile:raise HTTPException(422,f'{filename} is not a valid XLSX workbook')
-                item={**meta.model_dump(),'filename':filename,'path':str(target),'sha256':digest.hexdigest(),'bytes':size}
+                try:security_scan=await run_in_threadpool(scan_uploaded_file,target)
+                except HTTPException as exc:raise HTTPException(exc.status_code,f'{filename}: {exc.detail}')
+                item={**meta.model_dump(),'security_scan':security_scan,'filename':filename,'path':str(target),'sha256':digest.hexdigest(),'bytes':size}
                 if registry:
                     company=next(c for c in registry['companies'] if c['code']==meta.company)
                     item['company_id']=company['id']
@@ -139,9 +144,19 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
             except Exception as exc:
                 batch['status']='invalid';batch['errors']=[{'filename':'','row':0,'field':'file','error':str(exc)}]
             await run_in_threadpool(storage.save_import,batch)
+            persisted=True
             return public_batch(batch)
+        except HTTPException as exc:
+            from .audit import event
+            with storage.connection() as db:event(db,'upload.rejected','import',identifier,details={'reason':exc.detail,'status':exc.status_code},outcome='failure')
+            raise
         finally:
             for uploaded in files:await uploaded.close()
+            if not persisted:
+                import shutil
+                # Only remove this generated upload directory, within the import root.
+                import_root=(storage.root/'imports').resolve();resolved=folder.resolve()
+                if resolved.is_relative_to(import_root) and resolved.name==identifier:shutil.rmtree(resolved,ignore_errors=True)
 
     @app.get('/api/imports/{identifier}')
     def get_import(identifier:str):return public_batch(batch_or_404(identifier))
@@ -157,7 +172,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     def get_run(identifier:str):return public_run(storage,run_or_404(identifier))
 
     @app.get('/api/runs')
-    def list_runs(company:str='',customer_id:str=''):
+    def list_runs(company:str='',customer_id:str='',status:Literal['queued','running','completed','failed']|None=None):
         from sqlalchemy import select
         from .database import runs as run_table,imports as import_table
         from .registry import list_registry
@@ -166,10 +181,11 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
             records=db.sa.execute(select(run_table.c.id,run_table.c.status,run_table.c.created,import_table.c.data).join(import_table,import_table.c.id==run_table.c.import_id).order_by(run_table.c.created.desc())).mappings()
             items=[]
             for r in records:
+                if status and r['status']!=status:continue
                 batch=json.loads(r['data']);co=company_lookup.get(batch['focus_company'],{})
                 if company and batch['focus_company']!=company:continue
                 if customer_id and co.get('customer_id')!=customer_id:continue
-                items.append({'id':r['id'],'status':r['status'],'created':r['created'],'company':batch['focus_company'],'customer_id':co.get('customer_id')})
+                items.append({'id':r['id'],'status':r['status'],'created':r['created'],'company':batch['focus_company'],'customer_id':co.get('customer_id'),'file_count':len(batch.get('files',[]))})
                 if len(items)>=50:break
         return {'items':items}
 

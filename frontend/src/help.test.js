@@ -15,3 +15,5 @@ test('button help explains effects without promising a QBO post or an email send
  assert.match(controlHelp(button('Mark reviewed')),/does not post to QBO/);
  assert.match(controlHelp(button('Change role')),/sessions are ended/);
 });
+
+test('text inputs and textareas never open automatic tooltips',()=>{for(const type of ['input','textarea'])assert.equal(controlHelp({matches:selector=>selector==='input,textarea',hasAttribute:()=>true,getAttribute:()=>type}),'');});

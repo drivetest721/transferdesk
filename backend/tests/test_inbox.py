@@ -23,9 +23,15 @@ def test_inbox_recipient_privacy_read_receipts_and_viewer_access(admin):
     assert inbox['unread']==1
     identifier=inbox['items'][0]['id']
     assert 'Company alert' in inbox['items'][0]['text_body']
+    detail=admin.get(f'/api/notifications/{identifier}').json()
+    assert 'Transfer Desk notification' in detail['html_body']
+    assert 'background:#237c1d' in detail['html_body']
+    assert 'Company added' in detail['html_body']
+    assert 'PREVIEW ONLY' not in detail['html_body']
     assert admin.post(f'/api/notifications/{identifier}/read',json={}).status_code==200
     assert admin.post(f'/api/notifications/{identifier}/read',json={}).status_code==200
     assert admin.get('/api/notifications').json()['unread']==0
     admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'other@example.test','password':PASSWORD})
     assert admin.get('/api/notifications').json()['items']==[]
     assert admin.post(f'/api/notifications/{identifier}/read',json={}).status_code==404
+    assert admin.get(f'/api/notifications/{identifier}').status_code==404

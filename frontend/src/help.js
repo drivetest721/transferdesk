@@ -1,4 +1,8 @@
 const columns={
+ 'Matching check':'Evidence or conflict reported by the matching engine for this source entry. A candidate match still needs accountant verification.',
+ 'Review status':'Latest saved accountant decision, or the engine matching state when no decision has been saved.',
+ 'Transfer type':'Interbank means the same company; Intercompany means different companies.',
+ 'Needs attention':'Matching issue or coding conflict still requiring an accountant review. A saved Reviewed decision removes it from this queue.',
  Date:'Date recorded on the source bank transaction.',
  Transaction:'Source company, bank account and the original bank description. Money in is a credit; money out is a debit.',
  Amount:'Signed source amount. Positive means money in; negative means money out.',
@@ -53,6 +57,8 @@ export function columnHelp(table,column){
  return columns[column]||`Information recorded in the ${column.toLowerCase()} column of ${table.toLowerCase()}.`;
 }
 const actions={
+ Dashboard:'See the latest completed matching run, pending reviews and bank account priorities for the header company.',
+ 'Review transaction':'Open this source entry and its candidate matches to record your review.',
  'My profile':'Manage your name, notification email, time zone and personal display settings.',
  'Companies & banks':'Manage customers, companies and the bank accounts owned by each company.',
  'Team access':'Manage local sign-ins, workspace roles and company responsibilities.',
@@ -111,6 +117,25 @@ const actions={
  Hide:'Mask the account number on screen again.',
  };
 export const fieldHelp={
+ 'Matching run':'Completed matching snapshot to analyse. Latest is selected by default; choose a previous run to inspect earlier imports and its saved reviews.',
+ 'Transaction month':'Filter all dashboard KPIs, charts and the priority queue by source bank transaction month. This does not change the source files.',
+ 'Company name':'Full company name used in the registry and source-file ownership checks.',
+ 'Customer name':'Name of the customer whose companies you manage in this workspace.',
+ 'Company type':'Legal or operating type of the company, for example LLC or corporation.',
+ 'Company manager':'Person responsible for overseeing this company.',
+ 'Handled by / accountant':'Accountant or team responsible for day-to-day company records.',
+ 'One-line description':'Short explanation of what this company does.',
+ 'Legal name':'Registered legal name of the company.',
+ 'Permanent company code':'Unique stable code used to connect source files and matching results to this company.',
+ 'Aliases (comma separated)':'Other names used for this company in source files. Separate names with commas.',
+ 'Account name':'Name used to identify this bank account in your records.',
+ 'Bank name':'Name of the financial institution that holds this account.',
+ Currency:'Three-letter currency code, for example USD or INR. This does not perform currency conversion.',
+ 'Fetching method':'Recorded data source for this account. Selecting API or bank feed does not connect a live service.',
+ 'Recorded connection status':'Recorded state of the connection. This does not verify or start a live bank feed.',
+ 'Account status':'Active accounts can be used for new imports. Inactive or closed accounts retain their existing history.',
+ Reason:'Explain why this status is changing. The explanation is saved in the activity log.',
+
  Role:columns.Role,
  Companies:columns.Companies,
  Customer:'Choose the customer whose companies and bank accounts you want to work with.',
@@ -135,10 +160,12 @@ export const fieldHelp={
  Username:'Unique name used to sign in to this application.',
  };
 export function controlHelp(element){
+ if(element.matches('input,textarea'))return '';
  if(element.hasAttribute('data-tooltip'))return element.getAttribute('data-tooltip');
  if(element.closest('.custom-select-popup,[role=listbox],.custom-date-popup,[role=tooltip]'))return '';
  const label=element.getAttribute('aria-label')||element.textContent?.trim().replace(/\s+/g,' ')||'';
  if(element.classList.contains('info-button'))return '';
+ if(element.getAttribute('role')==='combobox'||element.getAttribute('role')==='tab'||element.closest('.settings-tabs'))return '';
  if(element.classList.contains('metric'))return 'Filter the review table to this group of transactions. The number shows how many transfers are in the group.';
  if(element.classList.contains('table-sort'))return 'Sort this column. Select again to reverse the order.';
  if(element.getAttribute('role')==='switch')return element.closest('.setting-toggle')?.querySelector('small')?.textContent||`Turn ${label.toLowerCase()} on or off.`;
@@ -158,3 +185,6 @@ export function controlHelp(element){
  if(label.startsWith('Review'))return 'Compare the source transaction with its candidate bank entries and record a review.';
  return actions[label]|| (label?'Select '+label.replace(/[\u2191\u2193\u2195\u2304\u203a]/g,'').trim()+'.':'');
 }
+
+export function selectHelp(label){return fieldHelp[label]|| (label.startsWith('Filter column')?'Choose which table column to filter.':label.startsWith('Filter value')?'Choose a value for the selected column.':'Choose '+label.toLowerCase()+' from the available options.');}
+export function tabHelp(label){return actions[label]||'Open '+label+'.';}

@@ -31,3 +31,5 @@ test('role controls distinguish viewers, reviewers, managers and developers',()=
 });
 
 test('notification bell destination has its own page route',()=>{assert.equal(routeHash('notifications'),'#notifications');assert.equal(parseRoute('#notifications').view,'notifications');});
+
+test('dashboard is the default home and retains its own route',()=>{assert.equal(parseRoute('').view,'dashboard');assert.equal(routeHash('dashboard'),'#dashboard');assert.equal(parseRoute('#dashboard').view,'dashboard');});

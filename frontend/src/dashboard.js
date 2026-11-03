@@ -1,0 +1,43 @@
+export const STATUS_KEYS=['matched','suggested','missing'];
+export const STATUS_LABELS={matched:'Engine matched',suggested:'Suggestions',missing:'Counterpart missing'};
+export function matchState(row){
+ if(row.matchStatus==='matched')return 'matched';
+ if(row.matchStatus==='suggested')return 'suggested';
+ if(row.matchStatus)return 'missing';
+ return /suggested/i.test(row.status)?'suggested':/missing|no valid|unresolved/i.test(row.status)?'missing':'matched';
+}
+export function dashboardMetrics(groups,reviews={},month=''){
+ const seen=new Set(),entries=[];
+ for(const group of groups){const row=group.source,key=JSON.stringify([row.kind,group.id]);if(seen.has(key)||month&&!row.date?.startsWith(month))continue;seen.add(key);
+  const decision=reviews[group.id]?.decision||'',state=matchState(row),conflict=/^Conflict:/i.test(row.coding||'');
+  entries.push({...group,state,decision,conflict,attention:decision!=='Reviewed'&&(state!=='matched'||conflict||['Held for review','Candidate rejected'].includes(decision))});
+ }
+ const counts={matched:0,suggested:0,missing:0},byAccount=new Map(),byMonth=new Map(),byCounterparty=new Map();let reviewed=0,attention=0,conflicts=0;
+ for(const entry of entries){const r=entry.source;counts[entry.state]++;reviewed+=Number(entry.decision==='Reviewed');attention+=Number(entry.attention);conflicts+=Number(entry.conflict);
+  const account=String(r.account||'Unknown');if(!byAccount.has(account))byAccount.set(account,{account,total:0,attention:0,matched:0,suggested:0,missing:0});const bank=byAccount.get(account);bank.total++;bank[entry.state]++;bank.attention+=Number(entry.attention);
+  if(r.kind==='Intercompany'){const company=r.otherCompany||'Company not identified';if(!byCounterparty.has(company))byCounterparty.set(company,{company,total:0,attention:0,matched:0,suggested:0,missing:0});const related=byCounterparty.get(company);related.total++;related[entry.state]++;related.attention+=Number(entry.attention);}
+  const key=r.date?.slice(0,7);if(key){if(!byMonth.has(key))byMonth.set(key,{month:key,matched:0,suggested:0,missing:0,total:0});const m=byMonth.get(key);m[entry.state]++;m.total++;}
+ }
+ const queue=entries.filter(e=>e.attention).sort((a,b)=>Number(b.conflict)-Number(a.conflict)||Number(b.state==='missing')-Number(a.state==='missing')||(a.source.date||'').localeCompare(b.source.date||'')||Math.abs(b.source.amount||0)-Math.abs(a.source.amount||0));
+ return {counterparties:[...byCounterparty.values()].sort((a,b)=>b.attention-a.attention||a.company.localeCompare(b.company)),entries,total:entries.length,counts,reviewed,attention,conflicts,queue,accounts:[...byAccount.values()].sort((a,b)=>b.attention-a.attention||a.account.localeCompare(b.account)),months:[...byMonth.values()].sort((a,b)=>a.month.localeCompare(b.month)),types:['Interbank','Intercompany'].map(kind=>({kind,total:entries.filter(e=>e.source.kind===kind).length,...Object.fromEntries(STATUS_KEYS.map(state=>[state,entries.filter(e=>e.source.kind===kind&&e.state===state).length]))}))};
+}
+
+export function ownerMetrics(groups,reviews={},month=''){
+ const base=dashboardMetrics(groups,reviews,month),banks=new Map();let ready=0,investigate=0;
+ for(const entry of base.entries){
+  const r=entry.source,account=String(r.account||'Unknown');
+  if(!banks.has(account))banks.set(account,{account,total:0,pending:0,months:{}});
+  const bank=banks.get(account);bank.total++;const m=r.date?.slice(0,7);if(m)bank.months[m]=(bank.months[m]||0)+1;
+  if(entry.decision!=='Reviewed'){bank.pending++;if(entry.state==='matched'&&!entry.attention)ready++;else investigate++;}
+ }
+ return {...base,pending:base.total-base.reviewed,ready,investigate,banks:[...banks.values()].sort((a,b)=>b.pending-a.pending||a.account.localeCompare(b.account))};
+}
+
+export function hasBankReference(row){return /(?:x{2,}|\*{2,}|ending\s+(?:in\s+)?)(\d{4})\b/i.test(row.description||'');}
+export function referenceOutcomes(entries){
+ return [{key:'referenced',label:'Account in description'},{key:'unreferenced',label:'No account in description'}].map(group=>{
+  const selected=entries.filter(e=>hasBankReference(e.source)===(group.key==='referenced'));
+  return {...group,total:selected.length,...Object.fromEntries(STATUS_KEYS.map(key=>[key,selected.filter(e=>e.state===key).length]))};
+ });
+}
+
