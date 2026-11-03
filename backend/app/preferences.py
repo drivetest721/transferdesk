@@ -23,6 +23,7 @@ class Profile(BaseModel):
     date_format:Literal['MM/DD/YYYY','DD/MM/YYYY','YYYY-MM-DD']='MM/DD/YYYY'
     landing_status:Literal['all','matched','suggested','missing']='all'
     expected_version:int=Field(ge=0)
+    expected_user_version:int|None=Field(default=None,ge=1)
 
 
 class Alerts(BaseModel):
@@ -66,16 +67,19 @@ def require_admin(request):
 
 
 def read_personal(storage,user):
-    with storage.connection() as db:row=db.sa.execute(select(user_preferences).where(user_preferences.c.user_id==user['id'])).mappings().first()
+    with storage.connection() as db:
+        row=db.sa.execute(select(user_preferences).where(user_preferences.c.user_id==user['id'])).mappings().first()
+        user=db.sa.execute(select(users).where(users.c.id==user['id'])).mappings().one()
     data=json.loads(row['data']) if row else {}
-    return {'profile':{**DEFAULT_PROFILE,**data.get('profile',{}),'display_name':user['display_name'],'role':user['role']},
+    return {'profile':{**DEFAULT_PROFILE,**data.get('profile',{}),'email':user['email'],'display_name':user['display_name'],'role':user['role'],'user_version':user['version']},
             'alerts':{**DEFAULT_ALERTS,**data.get('alerts',{})},'version':row['version'] if row else 0,'email_delivery_enabled':False}
 
 
-def save_personal(request,section,values,version):
+def save_personal(request,section,values,version,user_version=None):
     storage=request.app.state.storage;user=request.state.user
     with storage.connection(immediate=True) as db:
-        db.sa.execute(select(users.c.id).where(users.c.id==user['id']).with_for_update()).first()
+        current=db.sa.execute(select(users).where(users.c.id==user['id']).with_for_update()).mappings().one()
+        if user_version is not None and current['version']!=user_version:raise HTTPException(409,'Your profile changed. Reload before saving.')
         row=db.sa.execute(select(user_preferences).where(user_preferences.c.user_id==user['id'])).mappings().first()
         if (row['version'] if row else 0)!=version:raise HTTPException(409,'Settings changed. Reload before saving.')
         data=json.loads(row['data']) if row else {};before=data.get(section)
@@ -84,7 +88,7 @@ def save_personal(request,section,values,version):
         if row:db.sa.execute(user_preferences.update().where(user_preferences.c.user_id==user['id']).values(**record))
         else:db.sa.execute(user_preferences.insert().values(**record))
         if section=='profile':
-            db.sa.execute(users.update().where(users.c.id==user['id']).values(display_name=values['display_name'],version=user['version']+1,updated=now()))
+            db.sa.execute(users.update().where(users.c.id==user['id']).values(display_name=values['display_name'],email=values['email'],version=current['version']+1,updated=now()))
         event(db,f'settings.{section}.updated','user',user['id'],before=before,after=values)
     updated={**user,**({'display_name':values['display_name']} if section=='profile' else {})}
     return read_personal(storage,updated)
@@ -95,7 +99,7 @@ def preferences(request:Request):return read_personal(request.app.state.storage,
 
 
 @router.post('/preferences/profile')
-def profile(request:Request,body:Profile):return save_personal(request,'profile',body.model_dump(exclude={'expected_version'}),body.expected_version)
+def profile(request:Request,body:Profile):return save_personal(request,'profile',body.model_dump(exclude={'expected_version','expected_user_version'}),body.expected_version,body.expected_user_version)
 
 
 @router.post('/preferences/alerts')

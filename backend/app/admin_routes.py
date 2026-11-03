@@ -8,6 +8,7 @@ from .database import audit_events,request_logs,users,sessions
 from .auth import create_user,public_user
 from .audit import event
 from .storage import now
+from .team import TeamDetails,validate_team
 
 router=APIRouter(prefix='/api')
 
@@ -106,10 +107,13 @@ class StatusChange(BaseModel):
 
 
 class UserCreate(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     username:str=Field(min_length=3,max_length=80,pattern=r'^[a-zA-Z0-9_.@-]+$')
     display_name:str=Field(min_length=1,max_length=160)
     password:str=Field(min_length=12,max_length=200)
     role:Literal['viewer','reviewer','manager','developer']='reviewer'
+    email:str=Field(default='',max_length=254,pattern=r'^(?:[^\s@]+@[^\s@]+\.[^\s@]+)?$')
+    team:TeamDetails=Field(default_factory=TeamDetails)
 
 
 class CustomerBody(BaseModel):
@@ -195,16 +199,41 @@ def logs(request:Request,page:int=1,before:str=''):
 @router.get('/admin/users')
 def user_list(request:Request):
     storage=admin(request)
-    with storage.connection() as db:return {'items':[public_user(r) for r in db.sa.execute(select(users)).mappings()]}
+    with storage.connection() as db:
+        last=dict(db.sa.execute(select(audit_events.c.actor_id,func.max(audit_events.c.time)).where(audit_events.c.action=='auth.login').group_by(audit_events.c.actor_id)).all())
+        items=[{**public_user(r),'last_sign_in':last.get(r['id'])} for r in db.sa.execute(select(users)).mappings()]
+    return {'items':items,'qbo_posting_enabled':False,'company_assignments_enforce_access':False}
 
 
 @router.post('/admin/users',status_code=201)
 def user_create(request:Request,body:UserCreate):
     from sqlalchemy.exc import IntegrityError
     admin(request)
-    if body.role=='developer' and request.state.user['role']!='developer':raise HTTPException(403,'Only a developer can assign developer access')
-    try:return create_user(admin(request),body.username,body.display_name,body.password,body.role,request.state.user['username'])
+    try:return create_user(admin(request),body.username,body.display_name,body.password,body.role,request.state.user['username'],email=body.email,team=body.team.model_dump())
     except IntegrityError:raise HTTPException(409,'Username already exists')
+
+
+class UserDetails(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    display_name:str=Field(min_length=1,max_length=160)
+    email:str=Field(default='',max_length=254,pattern=r'^(?:[^\s@]+@[^\s@]+\.[^\s@]+)?$')
+    team:TeamDetails
+    expected_version:int=Field(ge=1)
+
+
+@router.post('/admin/users/{identifier}/details')
+def user_details(identifier:str,request:Request,body:UserDetails):
+    storage=admin(request)
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
+        if not row:raise HTTPException(404,'User not found')
+        if row['version']!=body.expected_version:raise HTTPException(409,'Team member changed. Reload before saving.')
+        changes={'display_name':body.display_name,'email':body.email,'team_details':validate_team(db,body.team.model_dump(),row['role']),
+                 'version':row['version']+1,'updated':now()}
+        db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
+        record={**dict(row),**changes};event(db,'user.details_updated','user',identifier,before=public_user(row),after=public_user(record))
+    return public_user(record)
 
 
 class RoleChange(BaseModel):
@@ -220,12 +249,13 @@ def user_role(identifier:str,request:Request,body:RoleChange):
         row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
         if not row:raise HTTPException(404,'User not found')
         if row['version']!=body.expected_version:raise HTTPException(409,'User changed. Refresh before saving.')
-        if identifier==request.state.user['id']:raise HTTPException(409,'Ask another manager to change your role')
-        if 'developer' in (body.role,row['role']) and request.state.user['role']!='developer':raise HTTPException(403,'Only a developer can change developer access')
         if row['role'] in ('manager','developer') and row['status']=='active' and body.role not in ('manager','developer'):
             count=db.sa.execute(select(func.count()).select_from(users).where(users.c.role.in_(['manager','developer']),users.c.status=='active')).scalar_one()
             if count<=1:raise HTTPException(409,'At least one active manager is required')
         changes={'role':body.role,'version':row['version']+1,'updated':now()}
+        if body.role=='viewer':
+            details=json.loads(row['team_details'] or '{}');details.update(posting_mode='none',posting_limit_cents=None)
+            changes['team_details']=json.dumps(details)
         db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
         db.sa.execute(sessions.update().where(sessions.c.user_id==identifier).values(revoked=True))
         record={**dict(row),**changes};event(db,'user.role_changed','user',identifier,before=public_user(row),after=public_user(record))
@@ -240,7 +270,6 @@ def user_status(identifier:str,request:Request,body:StatusChange):
         storage.lock_admin(db)
         row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
         if not row:raise HTTPException(404,'User not found')
-        if row['role']=='developer' and request.state.user['role']!='developer':raise HTTPException(403,'Only a developer can change developer access')
         if row['version']!=body.expected_version:raise HTTPException(409,'User changed. Refresh before saving.')
         if identifier==request.state.user['id'] and body.status=='paused':raise HTTPException(409,'You cannot pause your own sign-in')
         if row['role'] in ('manager','developer') and body.status=='paused':

@@ -45,7 +45,7 @@ Uvicorn starts and stops its matching/email worker automatically. Leave the term
 | Manager | Reviewer access plus customer/company/bank administration, team, workspace settings, notifications and audit history. |
 | Developer | Manager access plus technical request logs and managing Developer access. |
 
-Existing Admin users migrate to Manager; Accountants migrate to Reviewer. Roles are enforced by API middleware and endpoint checks. Team role changes are versioned, audited and revoke the affected user's sessions. You cannot change your own role or remove the final active manager/developer. QBO posting/undo is not implemented for any role.
+Existing Admin users migrate to Manager; Accountants migrate to Reviewer. Roles are enforced by API middleware and endpoint checks. Team role changes are versioned, audited and revoke the affected user's sessions. Managers can assign and change all four roles, including Developer and their own role; removing the final active manager/developer is blocked. Changing your own role requires signing in again. QBO posting/undo is not implemented for any role.
 
 A Manager can create Viewer, Reviewer and Manager users. Only a Developer can assign or modify Developer access. To create the initial Developer locally, run the following from another terminal; credentials are prompted privately:
 
@@ -68,3 +68,12 @@ cd C:\Customer\REAL\QBO
 ```
 
 Real MySQL integration testing requires an explicit disposable `QBO_TEST_DATABASE_URL` whose database name ends in `_test`. That test resets its schema; never use the application database.
+
+## Team information
+
+Migration `0005_team_details` adds canonical user email and team metadata, preserving existing profile emails. Team contact details, company responsibility assignments and future posting preferences are versioned and audited. My profile and Team use the same email value. Assignments are responsibilities, not per-company security boundaries; existing role-based workspace access is unchanged. No QBO posting is enabled by saving a limit. See [REFERENCE_UI_COMPARISON.md](../REFERENCE_UI_COMPARISON.md).
+
+
+Notification inbox: the header bell opens `#notifications`. Alerts whose recipient matches the signed-in user's email appear there even if SMTP delivery is pending or failed. Read receipts are persisted per user; the bell refreshes every 30 seconds and on window focus. A Manager can create event rules under Settings > Notifications. Rules addressed only to other email addresses do not appear in your inbox. MySQL migration `0006_notification_reads` adds read receipts.
+
+Email configuration accepts either the `SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASSWORD/SMTP_FROM/SMTP_STARTTLS/SMTP_SSL` group or the `MAIL_SERVER/MAIL_PORT/MAIL_USERNAME/MAIL_PASSWORD/MAIL_FROM/MAIL_TLS/MAIL_SSL` group. A populated SMTP_HOST selects the SMTP group; otherwise MAIL_SERVER selects the MAIL group. Restart the backend after changing .env settings. Connection/authentication verification does not send mail. Times display in AM/PM, including the custom summary-time picker; internal schedule values remain HH:MM.

@@ -8,6 +8,8 @@ def permitted(role,method,path):
         return role=='developer'
     if path.startswith('/api/admin/'):
         return role in MANAGERS
+    if path.startswith('/api/notifications'):
+        return role in {'viewer',*REVIEWERS}
     if method in ('GET','HEAD','OPTIONS'):
         return role in {'viewer',*REVIEWERS}
     if path.startswith('/api/settings/'):

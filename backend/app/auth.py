@@ -1,8 +1,10 @@
+import re
 from datetime import datetime,timedelta,timezone
 import hashlib
 import hmac
 import secrets
 import uuid
+import json
 from fastapi import HTTPException,Request
 from sqlalchemy import select
 from .database import users,sessions
@@ -26,7 +28,11 @@ def verify_password(password,stored):
     except (ValueError,TypeError):return False
 
 
-def public_user(user):return {k:user[k] for k in ('id','username','display_name','role','status','version')}
+def public_user(user):
+    from .team import DEFAULT_TEAM
+    return {**{k:user[k] for k in ('id','username','display_name','role','status','version')},
+            'email':user.get('email') or (user['username'] if re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',user['username']) else ''),'team':{**DEFAULT_TEAM,**json.loads(user.get('team_details') or '{}')},
+            'created':user.get('created'),'updated':user.get('updated')}
 
 
 def current_user(storage,request):
@@ -63,11 +69,13 @@ def sign_in(storage,username,password):
     return token,public_user(row)
 
 
-def create_user(storage,username,display_name,password,role='manager',actor='setup'):
+def create_user(storage,username,display_name,password,role='manager',actor='setup',email='',team=None):
     if len(password)<12:raise ValueError('Use a password of at least 12 characters')
     values={'id':uuid.uuid4().hex,'username':username.casefold().strip(),'display_name':display_name.strip(),
-            'password_hash':hash_password(password),'role':role,'status':'active','version':1,'created':now(),'updated':now()}
+            'password_hash':hash_password(password),'email':email,'role':role,'status':'active','version':1,'created':now(),'updated':now()}
     with storage.connection(immediate=True) as db:
+        from .team import validate_team,DEFAULT_TEAM
+        values['team_details']=validate_team(db,team or DEFAULT_TEAM,role)
         db.sa.execute(users.insert().values(**values))
         event(db,'user.created','user',values['id'],after=public_user(values),details={'created_by':actor})
     return public_user(values)

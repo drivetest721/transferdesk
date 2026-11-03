@@ -51,7 +51,7 @@ main { padding: 32px; max-width: 1920px; margin: auto; }
 .page-head p { color: var(--muted); margin: 0; font-size: 16px; }
 .button { border: 1px solid #abb5be; border-radius: 6px; background: #fff; padding: 10px 19px; font-weight: 600; font-size: 16px; }
 .button:hover { background: #edf1f4; }
-.primary { background: var(--green); border-color: var(--green); color: #fff; padding-inline: 25px; border-radius: 24px; }
+.primary { background: var(--green); border-color: var(--green); color: #fff; padding-inline: 25px; border-radius: 6px; }
 .primary:hover { background: #186b13; border-color: #186b13; }
 .workflow-tabs { display: flex; border-bottom: 1px solid #d4dae0; margin-bottom: 22px; gap: 30px; }
 .workflow-tabs > button { padding: 13px 6px 17px; border: 0; border-bottom: 3px solid transparent; background: none; color: #606b75; font-size: 18px; }

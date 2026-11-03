@@ -20,9 +20,21 @@ METRICS={'event':'Every matching event','missing_count':'Missing counterpart cou
          'maximum_amount':'Largest transaction amount (absolute)','transaction_amount':'Reviewed transaction amount (absolute)'}
 
 
+def smtp_config():
+    # Support both common .env conventions as complete configuration groups.
+    prefix='SMTP_' if os.environ.get('SMTP_HOST','').strip() else 'MAIL_'
+    def value(smtp,mail,default=''):
+        return os.environ.get(prefix+(smtp if prefix=='SMTP_' else mail),default).strip()
+    ssl=value('SSL','SSL','false').lower() in ('true','1','yes')
+    return {'host':value('HOST','SERVER'),'port':int(value('PORT','PORT','465' if ssl else '587')),
+            'user':value('USER','USERNAME'),'password':os.environ.get(prefix+('PASSWORD'),''),
+            'sender':value('FROM','FROM'),'ssl':ssl,'tls':value('STARTTLS','TLS','true').lower() in ('true','1','yes')}
+
+
 def smtp_status():
-    return {'configured':bool(os.environ.get('SMTP_HOST') and os.environ.get('SMTP_FROM')),
-            'sender':os.environ.get('SMTP_FROM',''),'transport':'SMTP','automatic_delivery':True}
+    config=smtp_config()
+    return {'configured':bool(config['host'] and config['sender']),
+            'sender':config['sender'],'transport':'SMTP','automatic_delivery':True}
 
 
 def event_context(db,event):
@@ -67,7 +79,7 @@ def render_email(rule,context):
     subject=rule['subject'].replace('{rule}',rule['name']).replace('{company}',context['company']).replace('{event}',context['event'])
     subject=subject[:200]
     fields=[('Rule',rule['name']),('Event',context['event']),('Company',context['company']),('Who',context['actor']),
-            ('When (UTC)',context['time']),('Condition',summary),('Outcome',context['outcome']),('Reference',context['reference'])]
+            ('When (UTC)',datetime.fromisoformat(context['time'].replace('Z','+00:00')).astimezone(timezone.utc).strftime('%b %d, %Y %I:%M %p')),('Condition',summary),('Outcome',context['outcome']),('Reference',context['reference'])]
     rows=''.join(f'<tr><td style="padding:12px;border-bottom:1px solid #e3e8eb;color:#5f707b;width:150px">{escape(k)}</td><td style="padding:12px;border-bottom:1px solid #e3e8eb">{escape(str(v))}</td></tr>' for k,v in fields)
     html=f'''<!doctype html><html><body style="margin:0;background:#f3f6f3;font-family:Arial,sans-serif;color:#263b30"><table role="presentation" style="width:100%;padding:28px"><tr><td><table role="presentation" style="max-width:680px;margin:auto;width:100%;background:white;border:1px solid #dce6db;border-radius:8px"><tr><td style="padding:26px;background:#237c1d;color:white;font-size:24px;font-weight:bold">Transfer Desk notification</td></tr><tr><td style="padding:26px"><h1 style="font-size:22px;margin-top:0">{escape(rule['name'])}</h1><p style="font-size:16px;line-height:1.7">Your notification condition has been met.</p><table style="width:100%;border-collapse:collapse;font-size:15px">{rows}</table><p style="font-size:14px;color:#687a6f;line-height:1.7;margin-top:24px">This notification reports a recorded event. It does not post or approve a QuickBooks transaction. Amounts use the source units; no currency conversion is assumed.</p></td></tr></table></td></tr></table></body></html>'''
     text='Transfer Desk notification\n\n'+'\n'.join(f'{k}: {v}' for k,v in fields)
@@ -94,13 +106,13 @@ def enqueue_for_event(db,event):
 
 
 def send_email(row):
-    message=EmailMessage();message['From']=os.environ['SMTP_FROM'];message['To']=row['recipient_key'];message['Subject']=row['subject']
+    config=smtp_config()
+    message=EmailMessage();message['From']=config['sender'];message['To']=row['recipient_key'];message['Subject']=row['subject']
     message['Message-ID']=f'<{row["id"]}@transfer-desk.local>';message.set_content(row['text_body']);message.add_alternative(row['html_body'],subtype='html')
-    use_ssl=os.environ.get('SMTP_SSL','false').lower()=='true'
-    factory=smtplib.SMTP_SSL if use_ssl else smtplib.SMTP
-    with factory(os.environ['SMTP_HOST'],int(os.environ.get('SMTP_PORT','465' if use_ssl else '587')),timeout=20) as client:
-        if not use_ssl and os.environ.get('SMTP_STARTTLS','true').lower()=='true':client.starttls()
-        if os.environ.get('SMTP_USER'):client.login(os.environ['SMTP_USER'],os.environ.get('SMTP_PASSWORD',''))
+    factory=smtplib.SMTP_SSL if config['ssl'] else smtplib.SMTP
+    with factory(config['host'],config['port'],timeout=20) as client:
+        if not config['ssl'] and config['tls']:client.starttls()
+        if config['user']:client.login(config['user'],config['password'])
         refused=client.send_message(message)
         if refused:raise RuntimeError('Recipient was rejected by the mail server')
 

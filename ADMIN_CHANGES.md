@@ -1,3 +1,13 @@
+## Compact layout and popup actions (November 3, 2026)
+
+Reduced workspace, card and table padding while keeping readable text sizes. Team create/edit/role/status, notification create/edit, audit change details, activity details and transfer review open in centered cards. Company/bank editing already uses popup cards; their requested collapsible information sections remain collapsible. Dropdowns retain custom floating menus and no page scrolling.
+
+Managers can now assign all four roles, including Developer. This intentionally supersedes the older Developer-only assignment policy below. Role changes remain versioned and audited, revoke affected sessions, and cannot remove the final active Manager/Developer. Technical request logs still require the Developer role.
+
+# Reference HTML information added
+
+See [REFERENCE_UI_COMPARISON.md](REFERENCE_UI_COMPARISON.md) for the screen-by-screen comparison. Team now includes contact email, initials/name, job title, company responsibility assignments, future posting limits/currency, last sign-in and editable saved details. Personal email-alert preferences are available to every role in Notifications; Manager event rules remain in that same section. Company cards show an honest QBO connection summary. Migration 0005 backfills profile emails into the shared user email field and adds team metadata. Company assignments do not impose per-company access restrictions; posting/scheduled-alert preferences do not activate absent integrations.
+
 # Current Settings layout
 
 Settings and Administration have been merged into **Settings**. There is one navigation and one implementation for each section: My profile, Companies & banks, Intercompany accounts, Matching preferences, Team access, Notifications, Audit history and Developer-only Request logs. The matching/API permissions and stored records are unchanged. Older Administration links redirect to their Settings section. Verification passed 11 frontend tests, the production build, the full browser workflow with Manager/Viewer permissions, mobile layouts for all seven Manager sections, and 80 desktop/mobile scroll checks.

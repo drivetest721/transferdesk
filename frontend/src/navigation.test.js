@@ -17,9 +17,9 @@ test('legacy Settings and Administration links merge without losing their destin
 test('the single Settings navigation exposes each section once for the correct role',()=>{
  const manager=settingsSections('manager').map(s=>s.id),developer=settingsSections('developer').map(s=>s.id);
  assert.equal(manager.length,new Set(manager).size);
- assert.deepEqual(manager,['profile','companies','intercompany','rules','team','notifications','audit']);
- assert.deepEqual(developer,[...manager,'logs']);
- for(const role of ['viewer','reviewer'])assert.deepEqual(settingsSections(role).map(s=>s.id),['profile','intercompany','rules']);
+ assert.deepEqual(manager,['profile','companies','team','intercompany','rules','notifications','audit']);
+ assert.deepEqual(developer,['profile','companies','team','intercompany','rules','notifications','audit','logs']);
+ for(const role of ['viewer','reviewer'])assert.deepEqual(settingsSections(role).map(s=>s.id),['profile','intercompany','rules','notifications']);
 });
 test('role controls distinguish viewers, reviewers, managers and developers',()=>{
  assert.deepEqual(roleOptions,['viewer','reviewer','manager','developer']);
@@ -29,3 +29,5 @@ test('role controls distinguish viewers, reviewers, managers and developers',()=
  assert.equal(canManage('manager'),true);
  assert.equal(canManage('developer'),true);
 });
+
+test('notification bell destination has its own page route',()=>{assert.equal(routeHash('notifications'),'#notifications');assert.equal(parseRoute('#notifications').view,'notifications');});

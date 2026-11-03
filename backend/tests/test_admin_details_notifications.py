@@ -50,7 +50,7 @@ def test_customers_metadata_context_and_pause(admin):
 
 
 def test_notification_scope_outbox_idempotence_pause_and_html(admin,monkeypatch):
-    monkeypatch.delenv('SMTP_HOST',raising=False);monkeypatch.delenv('SMTP_FROM',raising=False)
+    monkeypatch.delenv('SMTP_HOST',raising=False);monkeypatch.delenv('SMTP_FROM',raising=False);monkeypatch.delenv('MAIL_SERVER',raising=False)
     body={'name':'Company <added>','event_type':'company.created','recipients':['manager@example.test'],
           'condition':{'metric':'event'},'subject':'Notice: {company}'}
     created=admin.post('/api/admin/notifications',json=body)

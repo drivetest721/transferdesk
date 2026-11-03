@@ -1,7 +1,8 @@
+import {apiErrorMessage} from './validation.js';
 const BASE=(import.meta.env.VITE_API_BASE_URL||'http://127.0.0.1:8000').replace(/\/$/,'');
 export async function request(path,options={}){
  let response;try{response=await fetch(BASE+path,{credentials:'include',...options});}catch{throw new Error('The matching service is unavailable. Please try again.');}
- if(!response.ok){if(response.status===401&&!path.endsWith('/auth/login'))window.dispatchEvent(new Event('transferdesk-session-expired'));let message=`Request failed (${response.status})`;try{const error=await response.json();message=typeof error.detail==='string'?error.detail:JSON.stringify(error.detail||error);}catch{}const failure=new Error(message);failure.status=response.status;throw failure;}
+ if(!response.ok){if(response.status===401&&!path.endsWith('/auth/login'))window.dispatchEvent(new Event('transferdesk-session-expired'));let message=`Request failed (${response.status})`;try{const error=await response.json();message=apiErrorMessage(error,message);}catch{}const failure=new Error(message);failure.status=response.status;throw failure;}
  return response.json();
 }
 export const post=(path,payload)=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});

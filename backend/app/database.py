@@ -32,6 +32,7 @@ accounts=Table('bank_accounts',metadata,
 users=Table('users',metadata,
     Column('id',String(32),primary_key=True),Column('username',String(80),unique=True,nullable=False),
     Column('display_name',String(160),nullable=False),Column('password_hash',String(300),nullable=False),
+    Column('email',String(254),nullable=False,server_default=''),Column('team_details',longtext),
     Column('role',String(16),nullable=False),Column('status',String(16),nullable=False),
     Column('version',Integer,nullable=False),stamp('created'),stamp('updated'))
 sessions=Table('sessions',metadata,
@@ -97,3 +98,7 @@ notification_outbox=Table('notification_outbox',metadata,
     Column('status',String(20),nullable=False),Column('attempts',Integer,nullable=False),Column('last_error',Text),
     Column('next_attempt',String(40)),stamp('created'),Column('sent_at',String(40)),
     UniqueConstraint('rule_id','event_id','recipient_key',name='uq_notification_rule_event_recipient'))
+
+notification_reads=Table('notification_reads',metadata,
+    Column('user_id',String(32),ForeignKey('users.id'),primary_key=True),
+    Column('notification_id',String(32),ForeignKey('notification_outbox.id'),primary_key=True),stamp('read_at'))

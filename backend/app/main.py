@@ -1,3 +1,4 @@
+from .inbox import router as inbox_router
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
@@ -70,6 +71,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(preferences_router)
     app.include_router(activity_router)
     app.include_router(notification_router)
+    app.include_router(inbox_router)
     storage.root.mkdir(parents=True,exist_ok=True)
     install_http_logging(app,storage,auth_required,os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),configure_logging(storage.root))
 

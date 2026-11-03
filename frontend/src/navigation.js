@@ -10,11 +10,11 @@ export function parseRoute(hash){
   if(section==='notify')section='notifications';
   return {view:'settings',section:SETTINGS_TABS.includes(section)?section:'profile'};
  }
- return {view:{transfers:'review',activity:'activity',import:'import'}[page]||'review',section:'profile'};
+ return {view:{transfers:'review',activity:'activity',import:'import',notifications:'notifications'}[page]||'review',section:'profile'};
 }
 export function routeHash(view,section='profile'){
  if(view==='admin')return '#settings/'+(section==='profile'?'companies':section);
- return view==='settings'?'#settings/'+section:'#'+({review:'transfers',activity:'activity',import:'import'}[view]||'transfers');
+ return view==='settings'?'#settings/'+section:'#'+({review:'transfers',activity:'activity',import:'import',notifications:'notifications'}[view]||'transfers');
 }
 export function useNavigation(){
  const [route,setRoute]=useState(()=>parseRoute(window.location.hash));
