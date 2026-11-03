@@ -62,7 +62,7 @@ class Mappings(BaseModel):
 
 
 def require_admin(request):
-    if request.state.user['role']!='admin':raise HTTPException(403,'Administrator access is required')
+    if request.state.user['role'] not in ('manager','developer'):raise HTTPException(403,'Administrator access is required')
 
 
 def read_personal(storage,user):

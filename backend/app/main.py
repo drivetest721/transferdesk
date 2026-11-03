@@ -21,6 +21,7 @@ from .admin_routes import router as admin_router
 from .auth_routes import router as auth_router
 from .preferences import router as preferences_router
 from .activity import router as activity_router
+from .notification_routes import router as notification_router
 from .http_logging import install_http_logging
 from .schemas import ImportManifest, RunRequest, ReviewRequest
 from .engine.models import InputValidationError
@@ -68,6 +69,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(auth_router)
     app.include_router(preferences_router)
     app.include_router(activity_router)
+    app.include_router(notification_router)
     storage.root.mkdir(parents=True,exist_ok=True)
     install_http_logging(app,storage,auth_required,os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),configure_logging(storage.root))
 
@@ -152,13 +154,32 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     @app.get('/api/runs/{identifier}')
     def get_run(identifier:str):return public_run(storage,run_or_404(identifier))
 
+    @app.get('/api/runs')
+    def list_runs(company:str='',customer_id:str=''):
+        from sqlalchemy import select
+        from .database import runs as run_table,imports as import_table
+        from .registry import list_registry
+        company_lookup={c['code']:c for c in list_registry(storage)['companies']}
+        with storage.connection() as db:
+            records=db.sa.execute(select(run_table.c.id,run_table.c.status,run_table.c.created,import_table.c.data).join(import_table,import_table.c.id==run_table.c.import_id).order_by(run_table.c.created.desc())).mappings()
+            items=[]
+            for r in records:
+                batch=json.loads(r['data']);co=company_lookup.get(batch['focus_company'],{})
+                if company and batch['focus_company']!=company:continue
+                if customer_id and co.get('customer_id')!=customer_id:continue
+                items.append({'id':r['id'],'status':r['status'],'created':r['created'],'company':batch['focus_company'],'customer_id':co.get('customer_id')})
+                if len(items)>=50:break
+        return {'items':items}
+
     @app.get('/api/runs/{identifier}/transactions')
     def transactions(identifier:str,kind:Literal['Interbank','Intercompany']|None=None,status:Literal['all','matched','suggested','missing']|None=None,
                      query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=250)):
         result=storage.result(run_or_404(identifier,True))
         groups=transaction_groups(result,kind,status,query,account,month)
+        from .registry import list_registry
+        co=next((c for c in list_registry(storage)['companies'] if c['code']==result['focus_company']),{})
         return {'items':groups[(page-1)*page_size:page*page_size],'total':len(groups),'page':page,'page_size':page_size,
-                'focus_company':result['focus_company'],'companies':result['companies'],'source':result['source']}
+                'focus_company':result['focus_company'],'companies':result['companies'],'source':result['source'],'customer_id':co.get('customer_id')}
 
     @app.get('/api/runs/{identifier}/transactions/{transaction_id}')
     def transaction(identifier:str,transaction_id:str):

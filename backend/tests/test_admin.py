@@ -41,8 +41,8 @@ def batch(client,co,bank,other,other_bank):
 
 def test_bootstrap_auth_roles_logout_and_credentials_not_logged(admin):
     assert admin.post('/api/auth/bootstrap',json={'username':'second','display_name':'Second','password':PASSWORD}).status_code==409
-    assert admin.get('/api/auth/me').json()['role']=='admin'
-    assert admin.post('/api/admin/users',json={'username':'bookkeeper','display_name':'Accountant','password':PASSWORD,'role':'accountant'}).status_code==201
+    assert admin.get('/api/auth/me').json()['role']=='manager'
+    assert admin.post('/api/admin/users',json={'username':'bookkeeper','display_name':'Accountant','password':PASSWORD,'role':'reviewer'}).status_code==201
     admin.post('/api/auth/logout')
     assert admin.get('/api/registry').status_code==401
     assert admin.post('/api/auth/login',json={'username':'bookkeeper','password':PASSWORD}).status_code==200

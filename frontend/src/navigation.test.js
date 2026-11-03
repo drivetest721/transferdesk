@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRoute,routeHash} from './navigation.js';
+import {canManage,canReview,roleOptions} from './roles.js';
+import {settingsSections} from './settingsNavigation.js';
+
+test('legacy Settings and Administration links merge without losing their destination',()=>{
+ assert.deepEqual(parseRoute('#setup/team'),{view:'settings',section:'team'});
+ assert.deepEqual(parseRoute('#setup/notify'),{view:'settings',section:'notifications'});
+ assert.deepEqual(parseRoute('#admin/audit'),{view:'settings',section:'audit'});
+ assert.deepEqual(parseRoute('#setup/companies'),{view:'settings',section:'intercompany'});
+ assert.deepEqual(parseRoute('#admin/companies'),{view:'settings',section:'companies'});
+ assert.deepEqual(parseRoute('#settings/companies'),{view:'settings',section:'companies'});
+ assert.equal(routeHash('admin','team'),'#settings/team');
+ assert.equal(routeHash('settings','intercompany'),'#settings/intercompany');
+});
+test('the single Settings navigation exposes each section once for the correct role',()=>{
+ const manager=settingsSections('manager').map(s=>s.id),developer=settingsSections('developer').map(s=>s.id);
+ assert.equal(manager.length,new Set(manager).size);
+ assert.deepEqual(manager,['profile','companies','intercompany','rules','team','notifications','audit']);
+ assert.deepEqual(developer,[...manager,'logs']);
+ for(const role of ['viewer','reviewer'])assert.deepEqual(settingsSections(role).map(s=>s.id),['profile','intercompany','rules']);
+});
+test('role controls distinguish viewers, reviewers, managers and developers',()=>{
+ assert.deepEqual(roleOptions,['viewer','reviewer','manager','developer']);
+ assert.equal(canReview('viewer'),false);
+ assert.equal(canReview('reviewer'),true);
+ assert.equal(canManage('reviewer'),false);
+ assert.equal(canManage('manager'),true);
+ assert.equal(canManage('developer'),true);
+});

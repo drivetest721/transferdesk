@@ -4,16 +4,17 @@ A React review interface backed by FastAPI and a shared Python matching engine. 
 
 ## Administration and database
 
-The app now uses MySQL and administrator/accountant sign-ins. Open the app and create your first administrator, then use **Administration** to add/edit companies and their bank accounts or pause/resume them. Existing project records have been preserved in MySQL.
+The app now uses MySQL and Viewer, Reviewer, Manager and Developer sign-ins. Open the app and create your first Manager, then use **Settings > Companies & banks** to add/edit companies and their bank accounts or pause/resume them. Existing project records have been preserved in MySQL.
 
 See [ADMIN_AND_DATABASE.md](ADMIN_AND_DATABASE.md) for all fields, pause behaviour, database tables, logging, access controls, migration and verification.
+
+Detailed commands: [backend README](backend/README.md) and [frontend README](frontend/README.md). The configured MySQL server must be running.
 
 ## Start the backend (terminal 1)
 
 ```powershell
 cd C:\Customer\REAL\QBO
 ./.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
-./.venv/Scripts/python.exe -m backend.local_mysql start
 ./.venv/Scripts/python.exe -m backend.manage migrate
 ./.venv/Scripts/python.exe -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
@@ -34,9 +35,9 @@ The frontend expects the backend at `http://127.0.0.1:8000`. To change it, copy 
 
 ## Use the app
 
-1. Sign in. In **Administration**, add or resume companies and register their accounts. Then open **Import bank files** and choose the company to review.
+1. Sign in. In **Settings > Companies & banks**, add or resume companies and register their accounts. Then open **Import bank files** and choose the company to review.
 2. Choose the company and contents for each group of files: Raw transactions, Categorized transactions, or Chart of accounts. Select CSV/XLSX/XLS files. Each selected company needs raw inputs.
-3. Choose an active registered bank account for each transaction file. Your administrator manages account ownership and currency. Leading zeros are preserved, and no currency is assumed.
+3. Choose an active registered bank account for each transaction file. Your manager manages account ownership and currency. Leading zeros are preserved, and no currency is assumed.
 4. Click **Find transfers**. Files are checked and matching starts automatically when they are valid. Any file/row errors appear next to the upload. Invalid imports cannot be matched.
 5. Review the results under **Interbank** and **Intercompany**. Use the status filters to focus on matches, suggestions or missing entries. Open **Imported files and account coverage** when you need coverage details. The run is stored and can be recovered after refreshing the browser.
 6. Open **Review** to compare source/counterpart details and all qualifying suggestions. Record a note and choose Mark reviewed, Keep for review, or Reject candidate. Incompatible reviewed pairs and stale edits are blocked. Reviewing does not change the algorithm's original result or post anything.
@@ -75,6 +76,6 @@ Configure local source folders in `notebooks/workflow_cells.py`, then rebuild. T
 
 ## Storage and scope
 
-MySQL database **qbo_transfer_desk** on project port **3307** stores registry settings, original uploads, normalized observations, results, users, reviews and audit/request logs. Connection configuration is in ignored `backend/.env`. The pre-existing MySQL80 service is unchanged. Local working files and rotating operational logs live under `QBO_DATA_DIR` (default `backend/data/service/`).
+MySQL database **qbo_transfer_desk** on the server configured in `backend/.env` (currently port **3306**) stores registry settings, original uploads, normalized observations, results, users, reviews and audit/request logs. Connection configuration is in ignored `backend/.env`. The pre-existing MySQL80 service is unchanged. Local working files and rotating operational logs live under `QBO_DATA_DIR` (default `backend/data/service/`).
 
-This is a local workspace with administrator/accountant roles. No QBO posting occurs. See [ADMIN_AND_DATABASE.md](ADMIN_AND_DATABASE.md) for database lifecycle, backups/migration notes and verified limits.
+This is a shared local workspace with Viewer, Reviewer, Manager and Developer roles. No QBO posting occurs. See [ADMIN_AND_DATABASE.md](ADMIN_AND_DATABASE.md) for database lifecycle, backups/migration notes and verified limits.

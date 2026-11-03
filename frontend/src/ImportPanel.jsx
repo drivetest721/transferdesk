@@ -1,3 +1,5 @@
+import CustomSelect from './CustomSelect.jsx';
+import SmartTable from './SmartTable.jsx';
 ﻿import React,{useEffect,useRef,useState} from 'react';
 import {request} from './api.js';
 
@@ -11,7 +13,7 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,initi
   const [uploading,setUploading]=useState(false);
   const [dragging,setDragging]=useState(false);
   const picker=useRef(null);
-  const companies=registry.companies.filter(c=>c.status==='active');
+  const companies=registry.companies.filter(c=>c.status==='active'&&c.customer_active!==false);
   const activeCodes=new Set(companies.map(c=>c.code));
   const accounts=registry.accounts.filter(a=>a.effective_active);
   useEffect(()=>{if(!activeCodes.has(focus))setFocus(companies[0]?.code||'');if(!activeCodes.has(company))setCompany(companies[0]?.code||'');},[registry]);
@@ -36,25 +38,25 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,initi
     } catch(e) {setError(e.message);}
     finally {setUploading(false);}
   }
-  if(!companies.length)return <section className="panel empty"><h2>No active companies</h2><p>{isAdmin?'Add a company and its bank accounts before importing.':'Ask your administrator to add or resume a company.'}</p>{isAdmin&&<button className="button primary" onClick={onAdmin}>Manage companies</button>}</section>;
+  if(!companies.length)return <section className="panel empty"><h2>No active companies</h2><p>{isAdmin?'Add a company and its bank accounts before importing.':'Ask your manager to add or resume a company.'}</p>{isAdmin&&<button className="button primary" onClick={onAdmin}>Manage companies</button>}</section>;
   return <section className="panel import-panel">
-    <div className="import-title"><h2>Your bank files</h2><label>Review company<select value={focus} disabled={busy||uploading} onChange={e=>{setFocus(e.target.value);setBatch(null);}}>{companies.map(c=><option key={c.id} value={c.code}>{c.name}</option>)}</select></label></div>
+    <div className="import-title"><h2>Your bank files</h2><label>Review company<CustomSelect value={focus} disabled={busy||uploading} onChange={e=>{setFocus(e.target.value);setBatch(null);}}>{companies.map(c=><option key={c.id} value={c.code}>{c.pseudoname||c.name}</option>)}</CustomSelect></label></div>
     <fieldset className="import-fields" disabled={uploading||busy}>
       <div className="import-setup">
-        <label>Files belong to<select value={company} onChange={e=>setCompany(e.target.value)}>{companies.map(c=><option key={c.id} value={c.code}>{c.name}</option>)}</select></label>
-        <label>File type<select value={role} onChange={e=>setRole(e.target.value)}><option value="raw">Raw transactions</option><option value="categorized">Categorized transactions</option><option value="coa">Chart of accounts</option></select></label>
+        <label>Files belong to<CustomSelect value={company} onChange={e=>setCompany(e.target.value)}>{companies.map(c=><option key={c.id} value={c.code}>{c.pseudoname||c.name}</option>)}</CustomSelect></label>
+        <label>File type<CustomSelect value={role} onChange={e=>setRole(e.target.value)}><option value="raw">Raw transactions</option><option value="categorized">Categorized transactions</option><option value="coa">Chart of accounts</option></CustomSelect></label>
       </div>
       <div className={`drop-area ${dragging?'dragging':''}`} onDragOver={e=>{e.preventDefault();if(!busy&&!uploading)setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);if(!busy&&!uploading)addFiles(e.dataTransfer.files);}}>
         <div className="upload-symbol" aria-hidden="true">+</div><h3>Drop your {company} files here</h3><p>Excel or CSV files</p>
         <button className="button" type="button" onClick={()=>picker.current.click()}>Browse files</button>
         <input ref={picker} type="file" hidden multiple accept=".csv,.xlsx,.xls" onChange={e=>{addFiles(e.target.files);e.target.value='';}}/>
       </div>
-      {files.length>0&&<div className="selected-files"><h3>{files.length} {files.length===1?'file':'files'} added</h3><div className="table-scroll"><table><thead><tr><th>File</th><th>Company</th><th>Contents</th><th>Bank account</th><th/></tr></thead><tbody>{files.map((f,i)=><tr key={i}>
+      {files.length>0&&<div className="selected-files"><h3>{files.length} {files.length===1?'file':'files'} added</h3><SmartTable label="Import files"><thead><tr><th>File</th><th>Company</th><th>Contents</th><th>Bank account</th><th/></tr></thead><tbody>{files.map((f,i)=><tr key={i}>
         <td><strong className="file-name">{f.file.name}</strong></td>
-        <td>{f.company}</td><td>{f.role==='coa'?'Chart of accounts':f.role==='categorized'?'Categorized':'Raw transactions'}</td><td>{f.role!=='coa'?<select className="registered-account" aria-label={`Bank account for ${f.file.name}`} value={f.bank_account_id||''} onChange={e=>update(i,'bank_account_id',e.target.value)}><option value="">Choose bank account</option>{accounts.filter(a=>a.company_code===f.company).map(a=><option key={a.id} value={a.id}>{a.name} ? {a.last_four}</option>)}</select>:<span className="muted">Not needed</span>}</td>
+        <td>{f.company}</td><td>{f.role==='coa'?'Chart of accounts':f.role==='categorized'?'Categorized':'Raw transactions'}</td><td>{f.role!=='coa'?<CustomSelect className="registered-account" aria-label={`Bank account for ${f.file.name}`} value={f.bank_account_id||''} onChange={e=>update(i,'bank_account_id',e.target.value)}><option value="">Choose bank account</option>{accounts.filter(a=>a.company_code===f.company).map(a=><option key={a.id} value={a.id}>{a.name} ? {a.last_four}</option>)}</CustomSelect>:<span className="muted">Not needed</span>}</td>
         <td><button className="link danger" onClick={()=>{setFiles(items=>items.filter((_,n)=>n!==i));setBatch(null);}}>Remove</button></td>
-      </tr>)}</tbody></table></div></div>}
-      <details className="file-guidance"><summary>Which files should I add?</summary><p>Add raw transactions for every company you want to check. Categorized transactions and the chart of accounts help verify the matching entries. Choose an account registered for the company. Paused companies and accounts cannot be used.</p><p>Up to 30 MB per file and 150 MB in total. Your administrator manages account ownership and currency in Administration.</p></details>
+      </tr>)}</tbody></SmartTable></div>}
+      <details className="file-guidance"><summary>Which files should I add?</summary><p>Add raw transactions for every company you want to check. Categorized transactions and the chart of accounts help verify the matching entries. Choose an account registered for the company. Paused companies and accounts cannot be used.</p><p>Up to 30 MB per file and 150 MB in total. Your administrator manages account ownership and currency in Settings.</p></details>
       {error&&<p className="error-message" role="alert">{error}</p>}
       {batch?.status==='invalid'&&<div className="validation-errors" role="alert"><h3>Some files need your attention</h3>{batch.errors.map((e,i)=><p key={i}><b>{e.filename} {e.row?`- Row ${e.row}`:''}</b> - {e.error}</p>)}</div>}
       <div className="import-actions"><span>{files.length?`${files.length} files ready to check`:'Add files to get started'}</span><button className="button primary" disabled={!files.length||uploading||busy||files.some(f=>!activeCodes.has(f.company)||(f.role!=='coa'&&!accounts.some(a=>a.id===f.bank_account_id&&a.company_code===f.company)))} onClick={findTransfers}>{uploading?'Checking your files...':'Find transfers'}</button></div>

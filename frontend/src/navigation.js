@@ -1,4 +1,24 @@
 import {useEffect,useState} from 'react';
-export const SETTINGS_TABS=['profile','team','companies','rules','notify'];
-export function parseRoute(hash){const [page,section]=hash.replace(/^#/,'').split('/');const view={transfers:'review',activity:'activity',setup:'settings',settings:'settings',import:'import',admin:'admin'}[page]||'review';return {view,section:SETTINGS_TABS.includes(section)?section:'profile'};}
-export function useNavigation(){const [route,setRoute]=useState(()=>parseRoute(window.location.hash));useEffect(()=>{const changed=()=>setRoute(parseRoute(window.location.hash));window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);function navigate(view,section='profile'){const page={review:'transfers',activity:'activity',settings:'setup',import:'import',admin:'admin'}[view]||'transfers';const hash='#'+page+(view==='settings'?'/'+section:'');setRoute({view,section});if(window.location.hash!==hash)window.location.hash=hash;window.scrollTo({top:0});}return {...route,navigate};}
+import {SETTINGS_SECTIONS} from './settingsNavigation.js';
+export const SETTINGS_TABS=SETTINGS_SECTIONS.map(s=>s.id);
+
+export function parseRoute(hash){
+ const [page,requested]=hash.replace(/^#/,'').split('/');
+ if(['settings','setup','admin'].includes(page)){
+  let section=requested||(page==='admin'?'companies':'profile');
+  if(page==='setup'&&section==='companies')section='intercompany';
+  if(section==='notify')section='notifications';
+  return {view:'settings',section:SETTINGS_TABS.includes(section)?section:'profile'};
+ }
+ return {view:{transfers:'review',activity:'activity',import:'import'}[page]||'review',section:'profile'};
+}
+export function routeHash(view,section='profile'){
+ if(view==='admin')return '#settings/'+(section==='profile'?'companies':section);
+ return view==='settings'?'#settings/'+section:'#'+({review:'transfers',activity:'activity',import:'import'}[view]||'transfers');
+}
+export function useNavigation(){
+ const [route,setRoute]=useState(()=>parseRoute(window.location.hash));
+ useEffect(()=>{function changed(){const next=parseRoute(window.location.hash);setRoute(next);const hash=routeHash(next.view,next.section);if(window.location.hash!==hash)window.history.replaceState(null,'',hash);}changed();window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
+ function navigate(view,section='profile'){const hash=routeHash(view,section);setRoute(parseRoute(hash));if(window.location.hash!==hash)window.location.hash=hash;window.scrollTo({top:0});}
+ return {...route,navigate};
+}

@@ -11,11 +11,11 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input, select, textarea { font: inherit; color: inherit; }
+button, input, :is(select,.custom-select), textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid #0077c5; outline-offset: 3px; }
-button, select, input { min-height: 42px; }
+button:focus-visible, a:focus-visible, input:focus-visible, :is(select,.custom-select):focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid #0077c5; outline-offset: 3px; }
+button, :is(select,.custom-select), input { min-height: 42px; }
 input[type=checkbox] { min-height: auto; width: 18px; height: 18px; accent-color: var(--green); }
 button[hidden], input[hidden] { display: none; }
 h1, h2, h3, p { margin-top: 0; }
@@ -69,9 +69,9 @@ main { padding: 32px; max-width: 1920px; margin: auto; }
 .guide { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 18px 20px; background: #eaf3fa; border: 1px solid #bfd6e9; border-radius: 6px; margin-bottom: 22px; font-size: 15px; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .filters { display: flex; align-items: center; gap: 12px; padding: 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-input:not([type=checkbox]), select, textarea { border: 1px solid #b6c0c9; border-radius: 5px; padding: 10px 12px; background: #fff; font-size: 16px; }
+input:not([type=checkbox]), textarea { border: 1px solid #b6c0c9; border-radius: 5px; padding: 10px 12px; background: #fff; font-size: 16px; }
 .filters input { flex: 1 1 280px; min-width: 180px; max-width: 450px; }
-.filters select { max-width: 220px; }
+.filters :is(select,.custom-select) { max-width: 220px; }
 .link { border: 0; background: none; color: #0077b9; padding: 8px 5px; font-weight: 600; font-size: 15px; white-space: nowrap; }
 .link:hover { text-decoration: underline; }
 .table-scroll { overflow: auto; }
@@ -132,7 +132,7 @@ dialog::backdrop { background: #1c29344d; }
 .pair-summary { padding: 16px; background: #f2f7f1; border: 1px solid #dce7d8; border-radius: 5px; margin-top: 18px; font-size: 15px; color: #52684b; text-align: center; }
 .candidate-picker { background: #fff8eb; border: 1px solid #ead7b2; border-radius: 5px; padding: 20px; margin-top: 24px; }
 .candidate-picker label { display: block; margin-bottom: 12px; font-weight: 600; font-size: 16px; }
-.candidate-picker select { width: 100%; }
+.candidate-picker :is(select,.custom-select) { width: 100%; }
 .candidate-picker small { display: block; margin-top: 12px; color: #87632f; font-size: 14px; }
 .source-provenance { font-size: 14px; color: #627380; margin-top: 22px; line-height: 1.7; overflow-wrap: anywhere; }
 .evidence { margin-top: 30px; }
@@ -154,7 +154,7 @@ dialog::backdrop { background: #1c29344d; }
 .import-title { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
 .import-title h2 { margin: 0; }
 .import-title label { display: flex; align-items: center; gap: 12px; color: #52616d; font-size: 15px; }
-.import-title select { min-width: 150px; }
+.import-title :is(select,.custom-select) { min-width: 150px; }
 .import-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
 .import-fields:disabled { opacity: .7; }
 .import-setup { display: flex; align-items: end; gap: 20px; flex-wrap: wrap; margin: 26px 0 22px; }
@@ -219,7 +219,7 @@ dialog::backdrop { background: #1c29344d; }
   .metric > b { font-size: 14px; }
   .filters { gap: 12px; padding: 16px; }
   .filters input { max-width: none; flex-basis: 100%; }
-  .filters select { max-width: none; min-width: 0; flex: 1; }
+  .filters :is(select,.custom-select) { max-width: none; min-width: 0; flex: 1; }
   .pagination { flex-wrap: wrap; padding: 17px; }
   .entry-pair { grid-template-columns: 1fr; }
   .drawer-header, .drawer-body { padding: 23px; }
@@ -230,7 +230,7 @@ dialog::backdrop { background: #1c29344d; }
   .import-title label { width: 100%; justify-content: space-between; }
   .import-setup { gap: 18px; }
   .import-setup label { width: 100%; min-width: 0; }
-  .import-setup select { width: 100%; }
+  .import-setup :is(select,.custom-select) { width: 100%; }
   .drop-area { padding: 27px 18px; }
   .import-actions { flex-direction: column; align-items: stretch; }
   .import-actions > .button { width: 100%; }

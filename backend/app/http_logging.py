@@ -6,6 +6,7 @@ from .audit import context,event
 from .auth import current_user
 from .database import request_logs
 from .storage import now
+from .permissions import permitted
 
 
 def install_http_logging(app,storage,auth_required,allowed_origins,logger):
@@ -25,7 +26,9 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
                 if not user:response=JSONResponse({'detail':'Please sign in'},status_code=401)
                 else:
                     context.set({**context.get(),'user_id':user['id'],'username':user['username']})
-                    response=await call_next(request)
+                    if not permitted(user['role'],request.method,request.url.path):
+                        response=JSONResponse({'detail':'Your role does not allow this action'},status_code=403)
+                    else:response=await call_next(request)
             else:
                 request.state.user=None
                 response=await call_next(request)

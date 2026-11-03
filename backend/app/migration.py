@@ -55,13 +55,15 @@ def import_legacy(storage,path):
         if db.sa.execute(select(func.count()).select_from(imports)).scalar_one():
             raise ValueError('Destination already contains imports. Use a fresh database for the one-time migration; nothing was overwritten.')
         company_ids={}
+        from .registry import resolve_customer
+        customer_id=resolve_customer(db)
         for code,banks in registry.items():
             existing=db.sa.execute(select(companies).where(companies.c.code==code)).mappings().first()
             identifier=existing['id'] if existing else uuid.uuid4().hex;company_ids[code]=identifier
             if not existing:
                 from .engine.models import EngineConfig
                 aliases=EngineConfig(code,storage.root).aliases.get(code,[])
-                db.sa.execute(companies.insert().values(id=identifier,code=code,name=code,legal_name=None,aliases=json.dumps(aliases),status='active',pause_reason=None,version=1,created=now(),updated=now()));counts['companies']+=1
+                db.sa.execute(companies.insert().values(id=identifier,code=code,name=code,customer_id=customer_id,legal_name=None,aliases=json.dumps(aliases),status='active',pause_reason=None,version=1,created=now(),updated=now()));counts['companies']+=1
             for suffix,details in banks.items():
                 exists=db.sa.execute(select(accounts.c.id).where(accounts.c.company_id==identifier,accounts.c.last_four==suffix)).first()
                 if not exists:

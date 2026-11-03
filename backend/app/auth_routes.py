@@ -35,7 +35,7 @@ def bootstrap(request:Request,body:Bootstrap):
         storage.lock_admin(db)
         if db.sa.execute(select(func.count()).select_from(users)).scalar_one():raise HTTPException(409,'Initial administrator setup is already complete')
         values={'id':uuid.uuid4().hex,'username':body.username.strip().casefold(),'display_name':body.display_name.strip(),
-                'password_hash':hash_password(body.password),'role':'admin','status':'active','version':1,'created':now(),'updated':now()}
+                'password_hash':hash_password(body.password),'role':'manager','status':'active','version':1,'created':now(),'updated':now()}
         db.sa.execute(users.insert().values(**values));event(db,'user.bootstrap','user',values['id'],after=public_user(values))
     return {'message':'Administrator created. Sign in to continue.'}
 

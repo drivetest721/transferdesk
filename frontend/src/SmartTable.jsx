@@ -1,0 +1,30 @@
+import CustomSelect from './CustomSelect.jsx';
+import React,{Children,isValidElement,useMemo,useState} from 'react';
+
+export function cellText(node){
+ if(node==null||typeof node==='boolean')return '';
+ if(Array.isArray(node))return node.map(cellText).join(' ');
+ if(!isValidElement(node))return String(node);
+ const p=node.props;
+ if(p['data-sort-value']!=null)return String(p['data-sort-value']);
+ if(p.value!=null)return String(p.value);
+ if(p.row)return String(p.row.score??'');
+ return cellText(p.children);
+}
+function cells(row){if(row?.type===React.Fragment)return cells(Children.toArray(row.props.children)[0]);return Children.toArray(row?.props?.children);}
+export default function SmartTable({children,label='Table',pageSize=25,searchable=true,collapsibleFilters=false,emptyMessage='No rows match these filters.',...props}){
+ const [query,setQuery]=useState(''),[column,setColumn]=useState(''),[term,setTerm]=useState(''),[sort,setSort]=useState({index:-1,direction:1}),[page,setPage]=useState(0);
+ const parts=Children.toArray(children),head=parts.find(p=>p.type==='thead'),body=parts.find(p=>p.type==='tbody');
+ const headers=Children.toArray(Children.toArray(head?.props.children)[0]?.props.children),rows=Children.toArray(body?.props.children);
+ const choices=column===''?[]:[...new Set(rows.map(r=>cellText(cells(r)[Number(column)])))].filter(Boolean).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+ const categorical=choices.length>0&&choices.length<=30&&choices.every(v=>v.length<=80)&&!['Details','Actions'].includes(cellText(headers[Number(column)]));
+ const processed=useMemo(()=>{
+  const result=rows.map((row,index)=>({row,index,values:cells(row).map(cellText)})).filter(r=>(!query||r.values.join(' ').toLowerCase().includes(query.toLowerCase()))&&(!term||column===''||(categorical?String(r.values[Number(column)]||'').toLowerCase()===term.toLowerCase():String(r.values[Number(column)]||'').toLowerCase().includes(term.toLowerCase()))));
+  if(sort.index>=0)result.sort((a,b)=>{const x=a.values[sort.index]||'',y=b.values[sort.index]||'';const numeric=v=>v.trim()!==''&&Number.isFinite(Number(v));return (numeric(x)&&numeric(y)?Number(x)-Number(y):x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'}))*sort.direction||a.index-b.index;});
+  return result;
+ },[rows,query,column,term,sort]);
+ const current=Math.min(page,Math.max(0,Math.ceil(processed.length/pageSize)-1));
+ function reset(fn){fn();setPage(0);}
+ const controls=(<div className="table-controls" role="search" aria-label={label+' controls'}>{searchable&&<input type="search" aria-label={'Search '+label} placeholder="Search this table" value={query} onChange={e=>reset(()=>setQuery(e.target.value))}/>}<CustomSelect disabled={!rows.length} aria-label={'Filter column for '+label} value={column} onChange={e=>reset(()=>{setColumn(e.target.value);setTerm('');})}><option value="">Filter by column</option>{headers.map((h,i)=>cellText(h)&&<option key={i} value={i}>{cellText(h)}</option>)}</CustomSelect>{categorical?<CustomSelect aria-label={'Filter value for '+label} value={term} onChange={e=>reset(()=>setTerm(e.target.value))}><option value="">All values</option>{choices.map(v=><option key={v} value={v}>{v}</option>)}</CustomSelect>:<input aria-label={'Filter value for '+label} placeholder="Filter value" disabled={column===''} value={term} onChange={e=>reset(()=>setTerm(e.target.value))}/>}<button type="button" className="link" onClick={()=>{setQuery('');setTerm('');setColumn('');setSort({index:-1,direction:1});setPage(0);}}>Reset table</button></div>);
+ return <div className="smart-table">{collapsibleFilters?<details className="table-filter-details"><summary>Column filters{(column!==''||query)&&<span className="table-filter-count">{Number(column!=='')+Number(!!query)}</span>}</summary>{controls}</details>:controls}<div className="table-scroll"><table {...props}><thead><tr>{headers.map((h,i)=>React.cloneElement(h,{key:h.key||i,'aria-sort':sort.index===i?(sort.direction===1?'ascending':'descending'):'none'},cellText(h)?<button type="button" className="table-sort" onClick={()=>reset(()=>setSort({index:i,direction:sort.index===i?-sort.direction:1}))}>{h.props.children}<span aria-hidden="true"> {sort.index===i?(sort.direction===1?'↑':'↓'):'↕'}</span></button>:h.props.children))}</tr></thead><tbody>{processed.length?processed.slice(current*pageSize,(current+1)*pageSize).map(r=>r.row):<tr className="table-empty-row"><td colSpan={Math.max(1,headers.length)}><p role="status">{emptyMessage}</p></td></tr>}</tbody></table></div>{processed.length>0&&<div className="pagination"><span>{processed.length} of {rows.length} rows</span><div><button type="button" disabled={current===0} onClick={()=>setPage(current-1)}>Previous</button><span>Page {current+1}</span><button type="button" disabled={(current+1)*pageSize>=processed.length} onClick={()=>setPage(current+1)}>Next</button></div></div>}</div>;
+}

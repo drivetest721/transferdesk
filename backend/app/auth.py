@@ -63,7 +63,7 @@ def sign_in(storage,username,password):
     return token,public_user(row)
 
 
-def create_user(storage,username,display_name,password,role='admin',actor='setup'):
+def create_user(storage,username,display_name,password,role='manager',actor='setup'):
     if len(password)<12:raise ValueError('Use a password of at least 12 characters')
     values={'id':uuid.uuid4().hex,'username':username.casefold().strip(),'display_name':display_name.strip(),
             'password_hash':hash_password(password),'role':role,'status':'active','version':1,'created':now(),'updated':now()}

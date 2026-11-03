@@ -118,3 +118,7 @@ Back up MySQL with a transactional database dump, including BLOB contents. Keep 
 - The notebook still uses the shared matching engine; its source/result audit checks the 1,716-row pre-extraction baseline.
 
 To run the MySQL test, explicitly set `QBO_TEST_DATABASE_URL` to a disposable database ending in `_test`; the test resets only that schema. `backend.tests.serve_admin --reset` and `frontend/admin-browser-check.cjs` are local QA helpers for the separate test database and ports 8001/5174, not the user's application database.
+
+## Latest administration update
+
+See [ADMIN_CHANGES.md](ADMIN_CHANGES.md) for customer/company selection, short names, detailed company and bank cards, protected full account numbers, collapsible sections, complete activity details and event-triggered HTML email. The latest verification passed 31 backend tests including real MySQL, four frontend tests and the production build. The existing workspace was copied from the isolated project MySQL instance on port 3307 into the configured MySQL server on port 3306 after verifying the destination was empty. Both copies remain; use the configured server for current work.

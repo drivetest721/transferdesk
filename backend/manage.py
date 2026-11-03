@@ -13,7 +13,7 @@ from .app.storage import Storage
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=['migrate','create-admin','import-legacy','schema'])
+    parser.add_argument('action',choices=['migrate','create-admin','create-developer','import-legacy','schema'])
     args=parser.parse_args()
     url=database_url()
     if args.action=='schema':
@@ -30,17 +30,17 @@ def main():
         parsed=make_url(url)
         if parsed.drivername!='mysql+pymysql':raise SystemExit('Use a mysql+pymysql URL')
         if not re.fullmatch(r'[A-Za-z0-9_]+',parsed.database or ''):raise SystemExit('Use a database name with letters, digits and underscores')
-        server=create_engine(parsed.set(database=None))
+        server=create_engine(parsed._replace(database=None))
         with server.begin() as db:db.execute(text(f'CREATE DATABASE IF NOT EXISTS `{parsed.database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'))
         config=Config(str(ROOT/'backend/alembic.ini'));config.attributes['database_url']=url
         command.upgrade(config,'head');print('MySQL database and migrations are ready.');return
     storage=Storage(ROOT/'backend/data/service',url);storage.initialize()
-    if args.action=='create-admin':
+    if args.action in ('create-admin','create-developer'):
         from .app.auth import create_user
         username=input('Admin username: ').strip();display_name=input('Display name: ').strip()
         password=getpass('Password (at least 12 characters): ')
         if password!=getpass('Confirm password: '):raise SystemExit('Passwords did not match')
-        create_user(storage,username,display_name,password);print('Administrator created.');return
+        create_user(storage,username,display_name,password,role='developer' if args.action=='create-developer' else 'manager');print('User created.');return
     if args.action=='import-legacy':
         from .app.migration import import_legacy
         print(import_legacy(storage,Path(input('Existing desk.sqlite3 path: ').strip())))

@@ -47,7 +47,7 @@ class BankDetails(BaseModel):
 
 def admin(request):
     user=getattr(request.state,'user',None)
-    if not user or user['role']!='admin':raise HTTPException(403,'Administrator access is required')
+    if not user or user['role'] not in ('manager','developer'):raise HTTPException(403,'Administrator access is required')
     return request.app.state.storage
 
 
@@ -109,7 +109,7 @@ class UserCreate(BaseModel):
     username:str=Field(min_length=3,max_length=80,pattern=r'^[a-zA-Z0-9_.@-]+$')
     display_name:str=Field(min_length=1,max_length=160)
     password:str=Field(min_length=12,max_length=200)
-    role:Literal['admin','accountant']='accountant'
+    role:Literal['viewer','reviewer','manager','developer']='reviewer'
 
 
 class CustomerBody(BaseModel):
@@ -183,11 +183,13 @@ def audit(request:Request,page:int=1,action:str='',entity_id:str='',outcome:str=
 
 
 @router.get('/admin/request-logs')
-def logs(request:Request,page:int=1):
+def logs(request:Request,page:int=1,before:str=''):
     storage=admin(request)
+    conditions=[request_logs.c.time<=before] if before else []
     with storage.connection() as db:
-        items=[dict(r) for r in db.sa.execute(select(request_logs).order_by(request_logs.c.time.desc()).offset((max(1,page)-1)*50).limit(50)).mappings()]
-    return {'items':items}
+        total=db.sa.execute(select(func.count()).select_from(request_logs).where(*conditions)).scalar_one()
+        items=[dict(r) for r in db.sa.execute(select(request_logs).where(*conditions).order_by(request_logs.c.time.desc(),request_logs.c.id.desc()).offset((max(1,page)-1)*50).limit(50)).mappings()]
+    return {'items':items,'total':total}
 
 
 @router.get('/admin/users')
@@ -199,21 +201,50 @@ def user_list(request:Request):
 @router.post('/admin/users',status_code=201)
 def user_create(request:Request,body:UserCreate):
     from sqlalchemy.exc import IntegrityError
+    admin(request)
+    if body.role=='developer' and request.state.user['role']!='developer':raise HTTPException(403,'Only a developer can assign developer access')
     try:return create_user(admin(request),body.username,body.display_name,body.password,body.role,request.state.user['username'])
     except IntegrityError:raise HTTPException(409,'Username already exists')
 
 
-@router.post('/admin/users/{identifier}/status')
-def user_status(identifier:str,request:Request,body:StatusChange):
+class RoleChange(BaseModel):
+    role:Literal['viewer','reviewer','manager','developer']
+    expected_version:int=Field(ge=1)
+
+
+@router.post('/admin/users/{identifier}/role')
+def user_role(identifier:str,request:Request,body:RoleChange):
     storage=admin(request)
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
         row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
         if not row:raise HTTPException(404,'User not found')
         if row['version']!=body.expected_version:raise HTTPException(409,'User changed. Refresh before saving.')
+        if identifier==request.state.user['id']:raise HTTPException(409,'Ask another manager to change your role')
+        if 'developer' in (body.role,row['role']) and request.state.user['role']!='developer':raise HTTPException(403,'Only a developer can change developer access')
+        if row['role'] in ('manager','developer') and row['status']=='active' and body.role not in ('manager','developer'):
+            count=db.sa.execute(select(func.count()).select_from(users).where(users.c.role.in_(['manager','developer']),users.c.status=='active')).scalar_one()
+            if count<=1:raise HTTPException(409,'At least one active manager is required')
+        changes={'role':body.role,'version':row['version']+1,'updated':now()}
+        db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
+        db.sa.execute(sessions.update().where(sessions.c.user_id==identifier).values(revoked=True))
+        record={**dict(row),**changes};event(db,'user.role_changed','user',identifier,before=public_user(row),after=public_user(record))
+    return public_user(record)
+
+
+@router.post('/admin/users/{identifier}/status')
+def user_status(identifier:str,request:Request,body:StatusChange):
+    storage=admin(request)
+    if body.status not in ('active','paused'):raise HTTPException(422,'Choose active or paused for a team member')
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
+        if not row:raise HTTPException(404,'User not found')
+        if row['role']=='developer' and request.state.user['role']!='developer':raise HTTPException(403,'Only a developer can change developer access')
+        if row['version']!=body.expected_version:raise HTTPException(409,'User changed. Refresh before saving.')
         if identifier==request.state.user['id'] and body.status=='paused':raise HTTPException(409,'You cannot pause your own sign-in')
-        if row['role']=='admin' and body.status=='paused':
-            active=db.sa.execute(select(func.count()).select_from(users).where(users.c.role=='admin',users.c.status=='active')).scalar_one()
+        if row['role'] in ('manager','developer') and body.status=='paused':
+            active=db.sa.execute(select(func.count()).select_from(users).where(users.c.role.in_(['manager','developer']),users.c.status=='active')).scalar_one()
             if active<=1:raise HTTPException(409,'At least one active administrator is required')
         changes={'status':body.status,'version':row['version']+1,'updated':now()}
         db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
