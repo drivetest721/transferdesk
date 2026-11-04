@@ -6,7 +6,7 @@ from backend.app.auth import create_user
 
 
 @pytest.mark.parametrize('role,write_status,admin_status,logs_status',[
-    ('viewer',403,403,403),('reviewer',404,403,403),('manager',404,200,403),('developer',404,200,200)])
+    ('viewer',403,200,403),('reviewer',404,403,403),('manager',404,200,403),('developer',404,200,200)])
 def test_role_permissions_enforced_on_api(admin,role,write_status,admin_status,logs_status):
     create_user(admin.app.state.storage,'person','Person',PASSWORD,role=role)
     admin.post('/api/auth/logout')
@@ -16,7 +16,7 @@ def test_role_permissions_enforced_on_api(admin,role,write_status,admin_status,l
     assert admin.get('/api/admin/request-logs').status_code==logs_status
     assert admin.post('/api/runs/nonexistent/reviews',json={'transaction_id':'t','candidate_id':'c','decision':'Reviewed','note':'','expected_version':0}).status_code==write_status
     assert admin.post('/api/runs',json={'import_id':'nonexistent'}).status_code==(403 if role=='viewer' else 404)
-    assert admin.post('/api/preferences/profile',json={'display_name':'Person updated','expected_version':0}).status_code==200
+    assert admin.post('/api/preferences/profile',json={'display_name':'Person updated','expected_version':0}).status_code==(403 if role=='viewer' else 200)
 
 
 def test_role_changes_revoke_sessions_are_audited_and_versioned(admin):

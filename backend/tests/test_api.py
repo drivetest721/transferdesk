@@ -48,6 +48,8 @@ def test_upload_run_detail_excel_review_persists_and_versions(client):
     assert groups['total']==1
     group=groups['items'][0];r=group['source'];assert r['otherAccount']=='0143'
     assert r['matchStatus']=='matched' and not r['postingApproved']
+    assert isinstance(r['existingMapped'],bool)
+    assert client.get(f'/api/runs/{run}').json()['summary']['timing']['processing_seconds']>=0
     assert client.get(f'/api/runs/{run}/transactions/{group["id"]}').status_code==200
     review={'transaction_id':group['id'],'candidate_id':r['id'],'decision':'Reviewed','note':'Checked against both bank exports','expected_version':0}
     response=client.post(f'/api/runs/{run}/reviews',json=review);assert response.status_code==200,response.text

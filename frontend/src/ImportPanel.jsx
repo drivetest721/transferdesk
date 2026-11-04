@@ -1,3 +1,4 @@
+import CompanyPeriod from './CompanyPeriod.jsx';
 import {uploadWarnings} from './uploadValidation.js';
 import WarningToast from './WarningToast.jsx';
 import FieldLabel from './FieldLabel.jsx';
@@ -10,6 +11,8 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,selec
   const company=selectedCompany||'';
   const focus=company;
   const [role,setRole]=useState('raw');
+  const [period,setPeriod]=useState(null);
+  const selected=registry.companies.find(c=>c.code===company);
   const [files,setFiles]=useState([]);
   const [batch,setBatch]=useState(null);
   const [error,setError]=useState('');
@@ -50,6 +53,7 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,selec
   if(!activeCodes.has(company))return <section className="panel empty"><h2>Select an active company</h2><p>Use the company selector in the header to choose an active company before adding files.</p></section>;
   return <section className="panel import-panel"><WarningToast messages={warnings} onClose={()=>setWarnings([])}/>
     <details className="import-guidance"><summary>Which files should I add?</summary><div><ul><li>The header company owns newly added files and is reviewed when you select Find transfers. Switch the header to add counterpart files; queued files keep their original company.</li><li>Files are virus-checked on the server before processing. Uploads are blocked if the scanner cannot complete.</li><li>Add <b>raw transactions</b> for every company you want to check.</li><li>Categorized transactions and the chart of accounts help verify the matching entries.</li><li>Choose an account registered for the company. <b>Paused companies and accounts cannot be used.</b></li><li><b>Up to 30 MB per file and 150 MB in total. Your administrator manages account ownership and currency in Settings.</b></li></ul></div></details>
+    <CompanyPeriod key={selected?.id} company={selected} compact onStatus={setPeriod}/>
     <fieldset className="import-fields" disabled={uploading||busy}>
       <div className="import-setup">
 
@@ -68,7 +72,7 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,selec
       
       {error&&<p className="error-message" role="alert">{error}</p>}
       {batch?.status==='invalid'&&<div className="validation-errors" role="alert"><h3>Some files need your attention</h3>{batch.errors.map((e,i)=><p key={i}><b>{e.filename} {e.row?`- Row ${e.row}`:''}</b> - {e.error}</p>)}</div>}
-      <div className="import-actions"><span>{files.length?`${files.length} files ready to check`:'Add files to get started'}</span><button className="button primary" disabled={!activeCodes.has(focus)||!files.length||uploading||busy||files.some(f=>!activeCodes.has(f.company)||(f.role!=='coa'&&!accounts.some(a=>a.id===f.bank_account_id&&a.company_code===f.company)))} onClick={findTransfers}>{uploading?'Uploading and scanning files...':'Find transfers'}</button></div>
+      <div className="import-actions"><span>{files.length?`${files.length} files ready to check`:'Add files to get started'}</span><button className="button primary" disabled={period?.matching_allowed===false||!activeCodes.has(focus)||!files.length||uploading||busy||files.some(f=>!activeCodes.has(f.company)||(f.role!=='coa'&&!accounts.some(a=>a.id===f.bank_account_id&&a.company_code===f.company)))} onClick={findTransfers}>{uploading?'Uploading and scanning files...':'Find transfers'}</button></div>
     </fieldset>
   </section>;
 }

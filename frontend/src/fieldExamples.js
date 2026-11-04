@@ -1,0 +1,32 @@
+export function fieldExample(label='',type='text'){
+ const text=label.toLowerCase();
+ if(type==='email'||/email|recipient/.test(text))return 'Example: alex@example.com';
+ if(type==='password'||/password/.test(text))return 'Example: a unique passphrase of 12+ characters';
+ if(/last four/.test(text))return 'Example: 5354';
+ if(/full bank account/.test(text))return 'Example: 1234565354';
+ if(/currency/.test(text))return 'Example: USD';
+ if(/swift|bic/.test(text))return 'Example: CHASUS33';
+ if(/code/.test(text))return 'Example: NGASW';
+ if(/country/.test(text))return 'Example: United States';
+ if(/branch/.test(text))return 'Example: Downtown branch';
+ if(/aliases/.test(text))return 'Example: NGASW, NGASW LLC';
+ if(/username/.test(text))return 'Example: alex.smith';
+ if(/manager|handled by|person|full name|^name$|account holder/.test(text))return 'Example: Alex Smith';
+ if(/customer-side handler/.test(text))return 'Example: Casey Lee (customer finance contact)';
+ if(/bank name/.test(text))return 'Example: Chase Bank';
+ if(/account name/.test(text))return 'Example: Operating checking';
+ if(/legal name/.test(text))return 'Example: NGASW Holdings LLC';
+ if(/company name/.test(text))return 'Example: NGASW';
+ if(/customer/.test(text))return 'Example: VBO';
+ if(/short name|pseudoname/.test(text))return 'Example: Operations';
+ if(/company type/.test(text))return 'Example: Limited liability company';
+ if(/job title/.test(text))return 'Example: Senior accountant';
+ if(/subject/.test(text))return 'Example: Transfer Desk: {rule}';
+ if(/rule name/.test(text))return 'Example: Matching completed alert';
+ if(/tool name/.test(text))return 'Example: QuickBooks Online';
+ if(/reason|note|description|purpose|summary/.test(text))return 'Example: Explain the purpose, responsibilities and instructions for the accounting team.';
+ if(/id/.test(text))return 'Example: 123456789';
+ if(type==='number'||/amount|threshold/.test(text))return 'Example: 5000';
+ if(/search/.test(text))return 'Example: NGASW or 5354';
+ return 'Example: '+(label||'Enter a value');
+}

@@ -1,0 +1,39 @@
+import {ownerMetrics,matchState} from './dashboard.js';
+
+export const PROCESS_SERIES=[
+ ['existing','Already mapped','#8796a4'],
+ ['approvedUnchanged','Approved without changes','#318b4b'],
+ ['approvedWithInput','Approved with human input','#298c91'],
+ ['enginePending','Engine match - check pending','#347fb1'],
+ ['manual','Manual work required','#cf7864'],
+ ['approvalUnknown','Approval details unavailable','#9472ad'],
+];
+export const isAlreadyMapped=row=>row.existingMapped===true||/^Existing QBO match corroborated/i.test(row.originalStatus||row.status||'');
+
+export function processingMetrics(groups,reviews={},unclassified=[],month='',history=[]){
+ const base=ownerMetrics(groups,reviews,month,history),seen=new Set(),entries=[];
+ for(const entry of base.entries){if(seen.has(entry.id))continue;seen.add(entry.id);
+  const approval=ownerMetrics([entry],reviews,'',history);
+  const bucket=isAlreadyMapped(entry.source)?'existing':entry.decision==='Reviewed'?(approval.approvedUnchanged?'approvedUnchanged':approval.approvedWithHumanInput?'approvedWithInput':'approvalUnknown'):entry.state==='matched'&&!entry.attention?'enginePending':'manual';
+  entries.push({...entry,bucket});
+ }
+ for(const row of unclassified){if(seen.has(row.id)||month&&!row.date?.startsWith(month))continue;seen.add(row.id);entries.push({id:row.id,source:{...row,kind:'Needs classification',matchStatus:'unresolved'},options:[],state:'missing',decision:'',bucket:'manual'});}
+ const counts=Object.fromEntries(PROCESS_SERIES.map(([key])=>[key,entries.filter(e=>e.bucket===key).length]));
+ const months=[...new Set(entries.map(e=>e.source.date?.slice(0,7)).filter(Boolean))].sort().map(month=>({month,total:entries.filter(e=>e.source.date?.startsWith(month)).length}));
+ const banks=[...new Set(entries.map(e=>String(e.source.account||'Unknown')))].sort().map(account=>({account,total:entries.filter(e=>String(e.source.account||'Unknown')===account).length}));
+ const workEntries=entries.filter(e=>e.bucket!=='existing');
+ const types=['Interbank','Intercompany','Needs classification'].map(kind=>{const selected=workEntries.filter(e=>e.source.kind===kind);return {key:kind,label:kind,total:selected.length,...Object.fromEntries(['matched','suggested','missing'].map(state=>[state,selected.filter(e=>matchState(e.source)===state).length]))};}).filter(g=>g.total);
+ return {entries,counts,total:entries.length,processed:entries.length-counts.existing,banks,months,types,workEntries};
+}
+
+export const percentage=(count,total)=>total?(count/total*100).toFixed(1).replace(/\.0$/,''):'0';
+
+export function timeEstimate(metrics,allMetrics,timing,manualSeconds,reviewSeconds){
+ const recorded=typeof timing?.processing_seconds==='number'&&Number.isFinite(timing.processing_seconds)&&timing.processing_seconds>=0;
+ const perEntry=recorded&&allMetrics.processed>0?timing.processing_seconds/allMetrics.processed:null;
+ const valid=Number.isFinite(manualSeconds)&&manualSeconds>0&&Number.isFinite(reviewSeconds)&&reviewSeconds>=0;
+ const credited=metrics.counts.approvedUnchanged;
+ const manualTotal=valid?credited*manualSeconds:null;
+ const saved=valid&&perEntry!=null&&credited>0?manualTotal-credited*reviewSeconds-perEntry*metrics.processed:null;
+ return {perEntry,assisted:valid&&perEntry!=null?perEntry+reviewSeconds:null,credited,manualTotal,saved,savedPercent:saved!=null?saved/manualTotal*100:null};
+}

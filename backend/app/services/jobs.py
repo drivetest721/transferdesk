@@ -6,13 +6,16 @@ from ..storage import now
 def enqueue(storage,request):
     from ..registry import validate_batch_active
     validate_batch_active(storage,storage.get_import(request.import_id))
+    from ..company_periods import ensure_period_access
+    batch=storage.get_import(request.import_id)
+    permissions=ensure_period_access(storage,[f['company'] for f in batch['files']])
     identifier=uuid.uuid4().hex
     config=request.model_dump(mode='json',exclude={'import_id'})
     with storage.connection(immediate=True) as db:
         db.execute('INSERT INTO runs(id,import_id,status,created,updated,config) VALUES(?,?,?,?,?,?)',
                    (identifier,request.import_id,'queued',now(),now(),json.dumps(config)))
         from ..audit import event
-        event(db,'run.queued','run',identifier,details={'import_id':request.import_id})
+        event(db,'run.queued','run',identifier,details={'import_id':request.import_id,'period_permissions':permissions})
     return storage.get_run(identifier)
 
 

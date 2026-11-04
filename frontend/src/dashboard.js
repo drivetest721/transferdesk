@@ -22,7 +22,7 @@ export function dashboardMetrics(groups,reviews={},month=''){
  return {counterparties:[...byCounterparty.values()].sort((a,b)=>b.attention-a.attention||a.company.localeCompare(b.company)),entries,total:entries.length,counts,reviewed,attention,conflicts,queue,accounts:[...byAccount.values()].sort((a,b)=>b.attention-a.attention||a.account.localeCompare(b.account)),months:[...byMonth.values()].sort((a,b)=>a.month.localeCompare(b.month)),types:['Interbank','Intercompany'].map(kind=>({kind,total:entries.filter(e=>e.source.kind===kind).length,...Object.fromEntries(STATUS_KEYS.map(state=>[state,entries.filter(e=>e.source.kind===kind&&e.state===state).length]))}))};
 }
 
-export function ownerMetrics(groups,reviews={},month=''){
+export function ownerMetrics(groups,reviews={},month='',history=[]){
  const base=dashboardMetrics(groups,reviews,month),banks=new Map();let ready=0,investigate=0;
  for(const entry of base.entries){
   const r=entry.source,account=String(r.account||'Unknown');
@@ -30,7 +30,16 @@ export function ownerMetrics(groups,reviews={},month=''){
   const bank=banks.get(account);bank.total++;const m=r.date?.slice(0,7);if(m)bank.months[m]=(bank.months[m]||0)+1;
   if(entry.decision!=='Reviewed'){bank.pending++;if(entry.state==='matched'&&!entry.attention)ready++;else investigate++;}
  }
- return {...base,pending:base.total-base.reviewed,ready,investigate,banks:[...banks.values()].sort((a,b)=>b.pending-a.pending||a.account.localeCompare(b.account))};
+ let approvedUnchanged=0,approvedWithHumanInput=0,approvalUnclassified=0;
+ for(const entry of base.entries){
+  if(entry.decision!=='Reviewed')continue;
+  const review=reviews[entry.id],accepted=entry.options.find(row=>row.matchStatus==='matched'&&row.counterpartId);
+  if(!review?.candidate_id&&!review?.counterpart_id){approvalUnclassified++;continue;}
+  const samePair=accepted&&(review.counterpart_id?review.counterpart_id===accepted.counterpartId:review.candidate_id===accepted.id);
+  const changedBefore=history.some(item=>item.source_id===entry.id&&(item.decision==='Candidate rejected'||(accepted&&item.counterpart_id&&item.counterpart_id!==accepted.counterpartId)));
+  if(samePair&&!changedBefore)approvedUnchanged++;else approvedWithHumanInput++;
+ }
+ return {...base,approvedUnchanged,approvedWithHumanInput,approvalUnclassified,pending:base.total-base.reviewed,ready,investigate,banks:[...banks.values()].sort((a,b)=>b.pending-a.pending||a.account.localeCompare(b.account))};
 }
 
 export function hasBankReference(row){return /(?:x{2,}|\*{2,}|ending\s+(?:in\s+)?)(\d{4})\b/i.test(row.description||'');}

@@ -83,6 +83,7 @@ class ReconciliationEngine(LoadersMixin, ReferencesMixin, MatchingMixin, Scoring
                        sourceId=source_id, counterpartId=other_id, kind=audit['sheet'],
                        matchStatus='matched' if audit['bank_pair_identified'] else 'suggested' if audit.get('is_suggestion')
                        else 'account_identified_missing_transaction' if audit.get('is_account_only') else 'unresolved',
+                       existingMapped=bool(audit.get('existing_recorded_match_id')),
                        postingApproved=False,
                        provenance={side:self.provenance(self.by_id[tid]) for side,tid in [('source',source_id),('counterpart',other_id)] if tid})
             rows.append(row)

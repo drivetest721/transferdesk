@@ -6,7 +6,7 @@ from pydantic import BaseModel,Field,ConfigDict,model_validator
 from typing import Literal
 from sqlalchemy import select,func
 from .database import notification_rules,notification_outbox,companies,customers
-from .admin_routes import admin
+from .admin_routes import admin,read_admin
 from .storage import now
 from .audit import event
 from .notifications import EVENTS,METRICS,smtp_status,render_email
@@ -22,6 +22,7 @@ class Condition(BaseModel):
 
 
 class RuleBody(BaseModel):
+    notes:str=Field(default='',max_length=5000)
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     name:str=Field(min_length=1,max_length=160,pattern=r'^[^\r\n]+$')
     active:bool=True
@@ -52,7 +53,7 @@ def public_rule(row):
 
 @router.get('')
 def rules(request:Request):
-    storage=admin(request)
+    storage=read_admin(request)
     with storage.connection() as db:items=[public_rule(r) for r in db.sa.execute(select(notification_rules).order_by(notification_rules.c.name)).mappings()]
     return {'items':items,'events':EVENTS,'metrics':METRICS,'delivery':smtp_status()}
 
@@ -94,7 +95,7 @@ def update(identifier:str,request:Request,body:RuleBody):return save_rule(admin(
 
 @router.get('/deliveries')
 def deliveries(request:Request,page:int=Query(1,ge=1)):
-    storage=admin(request)
+    storage=read_admin(request)
     with storage.connection() as db:
         total=db.sa.execute(select(func.count()).select_from(notification_outbox)).scalar_one()
         items=[dict(r) for r in db.sa.execute(select(notification_outbox).order_by(notification_outbox.c.created.desc()).offset((page-1)*50).limit(50)).mappings()]
@@ -104,7 +105,7 @@ def deliveries(request:Request,page:int=Query(1,ge=1)):
 
 @router.get('/deliveries/{identifier}/preview')
 def delivery_preview(identifier:str,request:Request):
-    storage=admin(request)
+    storage=read_admin(request)
     with storage.connection() as db:row=db.sa.execute(select(notification_outbox).where(notification_outbox.c.id==identifier)).mappings().first()
     if not row:raise HTTPException(404,'Notification not found')
     return {'subject':row['subject'],'html':row['html_body']}

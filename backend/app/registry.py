@@ -58,7 +58,7 @@ def reveal_account_number(storage,identifier):
 
 
 def company_public(row):
-    value=dict(row);value['aliases']=json.loads(value['aliases']);value['details']=json.loads(value.get('details') or '{}');value['display_name']=value.get('pseudoname') or value['name'];return value
+    value=dict(row);value['aliases']=json.loads(value['aliases']);value['details']=json.loads(value.get('details') or '{}');value['details'].setdefault('inhouse_manager',value['details'].get('manager',''));value['display_name']=value.get('pseudoname') or value['name'];return value
 
 
 def account_public(row,company):

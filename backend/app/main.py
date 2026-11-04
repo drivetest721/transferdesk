@@ -1,3 +1,6 @@
+from .company_periods import router as company_period_router
+from .bank_activity import router as bank_activity_router
+from .bank_exceptions import router as exception_router,flagged_result
 from .upload_security import scan_uploaded_file,UploadBodyLimitMiddleware
 from .inbox import router as inbox_router
 from contextlib import asynccontextmanager
@@ -71,6 +74,9 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(admin_router)
     app.include_router(auth_router)
     app.include_router(preferences_router)
+    app.include_router(exception_router)
+    app.include_router(company_period_router)
+    app.include_router(bank_activity_router)
     app.include_router(activity_router)
     app.include_router(notification_router)
     app.include_router(inbox_router)
@@ -192,7 +198,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     @app.get('/api/runs/{identifier}/transactions')
     def transactions(identifier:str,kind:Literal['Interbank','Intercompany']|None=None,status:Literal['all','matched','suggested','missing']|None=None,
                      query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=250)):
-        result=storage.result(run_or_404(identifier,True))
+        result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
         groups=transaction_groups(result,kind,status,query,account,month)
         from .registry import list_registry
         co=next((c for c in list_registry(storage)['companies'] if c['code']==result['focus_company']),{})
@@ -201,9 +207,10 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
 
     @app.get('/api/runs/{identifier}/transactions/{transaction_id}')
     def transaction(identifier:str,transaction_id:str):
-        result=storage.result(run_or_404(identifier,True))
+        result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
         match=next((g for g in transaction_groups(result) if g['id']==transaction_id),None)
         if not match:raise HTTPException(404,'Transaction not found')
+        
         return match
 
     @app.get('/api/runs/{identifier}/unclassified')
@@ -218,14 +225,15 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
 
     @app.post('/api/runs/{identifier}/reviews')
     def review(identifier:str,request:ReviewRequest):
-        try:return save_review(storage,run_or_404(identifier,True),request)
+        try:
+            return save_review(storage,run_or_404(identifier,True),request)
         except ReviewConflict as exc:raise HTTPException(409,str(exc))
         except ValueError as exc:raise HTTPException(422,str(exc))
 
     @app.get('/api/runs/{identifier}/export.xlsx')
     def export(identifier:str,kind:Literal['Interbank','Intercompany']|None=None,status:Literal['all','matched','suggested','missing']|None=None,
                query:str='',account:str|None=None,month:str|None=None,decisions_only:bool=False):
-        result=storage.result(run_or_404(identifier,True))
+        result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
         rows=[r for g in transaction_groups(result,kind,status,query,account,month) for r in g['options']]
         body=result_workbook(rows,storage.reviews(identifier),decisions_only)
         from .audit import event
@@ -237,3 +245,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
 
 
 app=create_app()
+
+
+# backend app - uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
+# cd frontend app - npm run dev -- --port 5173 --strictPort

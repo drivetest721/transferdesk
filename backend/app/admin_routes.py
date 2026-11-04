@@ -20,8 +20,14 @@ class ToolConnection(BaseModel):
 
 class CompanyDetails(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    notes:str=Field(default='',max_length=5000)
+    posting_start_date:str=Field(default='',max_length=10)
+    posting_end_date:str=Field(default='',max_length=10)
     company_type:str=Field(default='',max_length=80)
     summary:str=Field(default='',max_length=300)
+    inhouse_manager:str=Field(default='',max_length=160)
+    outhouse_manager:str=Field(default='',max_length=160)
+    customer_handler:str=Field(default='',max_length=160)
     manager:str=Field(default='',max_length=160)
     handled_by:str=Field(default='',max_length=160)
     contact_email:str=Field(default='',max_length=254)
@@ -29,6 +35,15 @@ class CompanyDetails(BaseModel):
     reporting_currency:str=Field(default='',pattern=r'^(?:[A-Z]{3})?$')
     qbo_realm_id:str=Field(default='',max_length=60)
     tools:list[ToolConnection]=Field(default_factory=list,max_length=30)
+
+    @model_validator(mode='after')
+    def posting_window(self):
+        from datetime import date
+        if bool(self.posting_start_date)!=bool(self.posting_end_date):raise ValueError('Provide both start and end posting dates, or leave both blank')
+        if self.posting_start_date:
+            date.fromisoformat(self.posting_start_date);date.fromisoformat(self.posting_end_date)
+            if self.posting_start_date>self.posting_end_date:raise ValueError('Start posting date must not be after end posting date')
+        return self
 
 
 class BankDetails(BaseModel):
@@ -43,7 +58,13 @@ class BankDetails(BaseModel):
     qbo_account_id:str=Field(default='',max_length=80)
     opened_date:str=Field(default='',max_length=10)
     closed_date:str=Field(default='',max_length=10)
-    notes:str=Field(default='',max_length=1000)
+    notes:str=Field(default='',max_length=5000)
+
+
+def read_admin(request):
+    user=getattr(request.state,'user',None)
+    if not user or user['role'] not in ('viewer','manager','developer'):raise HTTPException(403,'Settings read access is required')
+    return request.app.state.storage
 
 
 def admin(request):
@@ -117,6 +138,7 @@ class UserCreate(BaseModel):
 
 
 class CustomerBody(BaseModel):
+    notes:str=Field(default='',max_length=5000)
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     name:str=Field(min_length=1,max_length=160)
     pseudoname:str=Field(default='',max_length=80)
@@ -173,7 +195,7 @@ def account_status(identifier:str,request:Request,body:StatusChange):return regi
 
 @router.get('/admin/audit')
 def audit(request:Request,page:int=1,action:str='',entity_id:str='',outcome:str=''):
-    storage=admin(request);page=max(1,page)
+    storage=read_admin(request);page=max(1,page)
     conditions=[]
     if action:conditions.append(audit_events.c.action==action)
     if entity_id:conditions.append(audit_events.c.entity_id==entity_id)
@@ -198,7 +220,7 @@ def logs(request:Request,page:int=1,before:str=''):
 
 @router.get('/admin/users')
 def user_list(request:Request):
-    storage=admin(request)
+    storage=read_admin(request)
     with storage.connection() as db:
         last=dict(db.sa.execute(select(audit_events.c.actor_id,func.max(audit_events.c.time)).where(audit_events.c.action=='auth.login').group_by(audit_events.c.actor_id)).all())
         items=[{**public_user(r),'last_sign_in':last.get(r['id'])} for r in db.sa.execute(select(users)).mappings()]
@@ -237,6 +259,7 @@ def user_details(identifier:str,request:Request,body:UserDetails):
 
 
 class RoleChange(BaseModel):
+    notes:str=Field(default='',max_length=5000)
     role:Literal['viewer','reviewer','manager','developer']
     expected_version:int=Field(ge=1)
 
@@ -258,7 +281,7 @@ def user_role(identifier:str,request:Request,body:RoleChange):
             changes['team_details']=json.dumps(details)
         db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
         db.sa.execute(sessions.update().where(sessions.c.user_id==identifier).values(revoked=True))
-        record={**dict(row),**changes};event(db,'user.role_changed','user',identifier,before=public_user(row),after=public_user(record))
+        record={**dict(row),**changes};event(db,'user.role_changed','user',identifier,before=public_user(row),after=public_user(record),details={'notes':body.notes})
     return public_user(record)
 
 

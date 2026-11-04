@@ -10,6 +10,8 @@ def process_run(storage,run):
     from ..registry import validate_batch_active,validate_loaded_accounts,list_registry
     validate_batch_active(storage,batch)
     storage.restore_files(batch)
+    from ..company_periods import ensure_period_access
+    ensure_period_access(storage,[f['company'] for f in batch['files']])
     config=json.loads(run['config'])
     folder=storage.root/'runs'/run['id']
     folder.mkdir(parents=True,exist_ok=True)
@@ -24,9 +26,13 @@ def process_run(storage,run):
         aliases={c['code']:[x for x in [c['code'],c['name'],c.get('legal_name'),*c['aliases']] if x] for c in batch['registry_snapshot']['companies']}
     registered=[{'company':a['company_code'],'account':a['last_four'],'account_type':a['account_type'],
                  'ownership_verified':a['ownership_verified']} for a in batch.get('registry_snapshot',{}).get('accounts',[]) if a['effective_active']]
+    from time import perf_counter
+    processing_started=perf_counter()
     engine=ReconciliationEngine(EngineConfig(batch['focus_company'],folder,**config,registered_accounts=registered,**({'aliases':aliases} if aliases else {})),engine_inputs(batch)).load()
     validate_loaded_accounts(storage,batch,engine)
+    ensure_period_access(storage,[t['company'] for t in engine.transactions],[(t['company'],t['date']) for t in engine.transactions])
     result=engine.match().result()
+    result.summary['timing']={'processing_seconds':round(perf_counter()-processing_started,6),'basis':'File loading, evidence checks and matching; excludes upload, virus scanning, queue wait and human review.'}
     result.summary['maximum_amount']=max((abs(t['cents']) for t in engine.focus),default=0)/100
     payload={'rows':result.rows,'summary':result.summary,'unclassified':result.unclassified,
              'source':'Uploaded bank exports','focus_company':batch['focus_company'],

@@ -77,6 +77,7 @@ def read_personal(storage,user):
 
 def save_personal(request,section,values,version,user_version=None):
     storage=request.app.state.storage;user=request.state.user
+    if user['role']=='viewer':raise HTTPException(403,'Viewer settings are read-only')
     with storage.connection(immediate=True) as db:
         current=db.sa.execute(select(users).where(users.c.id==user['id']).with_for_update()).mappings().one()
         if user_version is not None and current['version']!=user_version:raise HTTPException(409,'Your profile changed. Reload before saving.')
@@ -133,16 +134,30 @@ def set_policy(request:Request,body:Policy):return save_workspace(request,'posti
 
 
 @router.get('/settings/intercompany-accounts')
-def get_mappings(request:Request):return workspace(request.app.state.storage,'intercompany_accounts',[])
+def get_mappings(request:Request):
+    storage=request.app.state.storage
+    saved=workspace(storage,'intercompany_accounts',[])
+    with storage.connection() as db:
+        records=db.sa.execute(select(companies).order_by(companies.c.code)).mappings().all()
+    pairs=[]
+    for i,a in enumerate(records):
+        for b in records[i+1:]:
+            if a['customer_id']!=b['customer_id']:continue
+            prior=next((p for p in saved['value'] if {p['company_a'],p['company_b']}=={a['id'],b['id']}),None)
+            pairs.append({'company_a':a['id'],'company_b':b['id'],'account_a':(prior['account_a'] if prior['company_a']==a['id'] else prior['account_b']) if prior else '',
+                          'account_b':(prior['account_b'] if prior['company_a']==a['id'] else prior['account_a']) if prior else ''})
+    return {**saved,'value':pairs,'automatically_generated':True}
+
 
 
 @router.post('/settings/intercompany-accounts')
 def set_mappings(request:Request,body:Mappings):
     require_admin(request)
-    with request.app.state.storage.connection() as db:ids=set(db.sa.execute(select(companies.c.id)).scalars())
+    with request.app.state.storage.connection() as db:company_customers=dict(db.sa.execute(select(companies.c.id,companies.c.customer_id)).all());ids=set(company_customers)
     seen=set()
     for pair in body.pairs:
         if pair.company_a==pair.company_b or pair.company_a not in ids or pair.company_b not in ids:raise HTTPException(422,'Choose two different registered companies')
+        if company_customers[pair.company_a]!=company_customers[pair.company_b]:raise HTTPException(422,'Company relationships must belong to the same customer')
         key=frozenset((pair.company_a,pair.company_b))
         if key in seen:raise HTTPException(422,'Each company pair can be configured only once')
         seen.add(key)

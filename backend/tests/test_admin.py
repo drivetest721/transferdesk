@@ -135,3 +135,18 @@ def test_legacy_batch_cannot_bypass_registry_pause_gates(admin):
     from backend.app.registry import validate_batch_active
     with pytest.raises(ValueError,match='Reimport older files'):
         validate_batch_active(admin.app.state.storage,{'registry_enforced':False})
+def test_record_notes_preserve_long_descriptions(admin):
+    note=' '.join(['Accounting workflow instructions']*60)
+    response=admin.post('/api/admin/customers',json={'name':'Notes customer','notes':note})
+    assert response.status_code==201,response.text
+    customer=response.json()
+    company_response=admin.post('/api/admin/companies',json={'code':'NOTES_CO','name':'Notes company','customer_id':customer['id'],'details':{'notes':note}})
+    assert company_response.status_code==201,company_response.text
+    co=company_response.json()
+    bank_response=admin.post(f'/api/admin/companies/{co["id"]}/accounts',json={'name':'Operating','bank_name':'Example bank','last_four':'1234','details':{'notes':note}})
+    assert bank_response.status_code==201,bank_response.text
+    data=admin.get('/api/registry').json()
+    assert next(c for c in data['customers'] if c['id']==customer['id'])['notes']==note
+    assert next(c for c in data['companies'] if c['id']==co['id'])['details']['notes']==note
+    assert next(b for b in data['accounts'] if b['id']==bank_response.json()['id'])['details']['notes']==note
+

@@ -117,6 +117,30 @@ const actions={
  Hide:'Mask the account number on screen again.',
  };
 export const fieldHelp={
+ 'Manual matching benchmark (seconds)':'Your measured or assumed time to complete one source transaction match manually. It is a benchmark, not an automatically recorded staff time. Example: 120 seconds.',
+ 'Review benchmark with the tool (seconds)':'Your estimate of human review time for a tool match accepted unchanged. It is included in assisted time and deducted from savings. Example: 20 seconds.',
+
+ 'Start posting date':'First transaction date allowed for this company, inclusive. Set an end date too. Closed periods require a Manager permission before matching or approval.',
+ 'End posting date':'Last allowed transaction date, inclusive. After this date the algorithm is locked until a Manager grants a reasoned permission lasting 10 Monday-Friday business days.',
+ 'Reason for period permission':'Explain why this company period needs an exception. The Manager, reason and 10-business-day expiry are recorded in the audit history.',
+ 'Action when triggered':'Choose whether a rule shows a warning, requires an explanation, requires Manager approval, or blocks approval completely.',
+ 'Apply exception when':'Apply a rule to every transfer, only amounts above or below a threshold, or descriptions containing particular text.',
+ 'Transfer direction':'Check only the selected sending-to-receiving direction, or check transfers in both directions.',
+ 'Exception amount threshold':'Compare the absolute source amount with this threshold. Source units are used; no currency conversion is applied.',
+ 'Description text to check':'Case-insensitive text to find in either side of the candidate bank transfer. Example: loan repayment.',
+ 'Notification folder':'Inbox contains active notices. Archived contains notices removed from the inbox. Both show only the current and previous calendar month.',
+ 'Read status':'Show all, read or unread notifications within the selected folder and two-month portal window.',
+
+ 'In-house manager':'Person in your accounting team responsible for managing this company. Existing Company manager values are retained here.',
+ 'Out-of-house manager':'External manager or outsourced provider responsible for this company, when applicable.',
+ 'Customer-side handler':'Company contact on the customer side who supplies information and handles accounting queries.',
+ 'Monthly average transactions':'Raw entries from the latest completed import snapshot containing this bank, divided by calendar months between its first and last raw entry. Includes empty intervening and partial months. Reruns are not added together.',
+ 'Sending bank':'The bank whose money-out entry is the source of the restricted transfer. The reverse direction is a separate rule.',
+ 'Receiving bank':'The bank whose money-in entry receives the restricted transfer. Both banks must belong to the same customer.',
+ 'Exception status':'Active rules flag transactions immediately, including previously imported results. Paused rules do not flag current views.',
+ 'Exception name':'A short explanation of the bank pair restriction. A permanent unique EXC code is assigned when saved.',
+
+ 'Description / notes':'Optional context saved with this record. Explain its purpose, responsibilities and accounting instructions. You can write 50 words or more, up to 5,000 characters.',
  'Matching run':'Completed matching snapshot to analyse. Latest is selected by default; choose a previous run to inspect earlier imports and its saved reviews.',
  'Transaction month':'Filter all dashboard KPIs, charts and the priority queue by source bank transaction month. This does not change the source files.',
  'Company name':'Full company name used in the registry and source-file ownership checks.',

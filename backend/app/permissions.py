@@ -6,6 +6,8 @@ REVIEWERS={'reviewer',*MANAGERS}
 def permitted(role,method,path):
     if path.startswith('/api/admin/request-logs'):
         return role=='developer'
+    if role=='viewer' and method=='GET' and (path in ('/api/admin/users','/api/admin/audit','/api/admin/notifications','/api/admin/notifications/deliveries') or path.startswith('/api/admin/notifications/deliveries/')):
+        return True
     if path.startswith('/api/admin/'):
         return role in MANAGERS
     if path.startswith('/api/notifications'):
@@ -14,6 +16,8 @@ def permitted(role,method,path):
         return role in {'viewer',*REVIEWERS}
     if path.startswith('/api/settings/'):
         return role in MANAGERS
-    if path.startswith('/api/preferences/') or path=='/api/auth/logout':
+    if path.startswith('/api/preferences/'):
+        return role!='viewer'
+    if path=='/api/auth/logout':
         return True
     return role in REVIEWERS

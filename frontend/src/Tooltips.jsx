@@ -1,3 +1,4 @@
+import ExampleText from './ExampleText.jsx';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {controlHelp} from './help.js';
@@ -40,5 +41,5 @@ export default function Tooltips(){
   return()=>{if(previous)target.setAttribute('aria-describedby',previous);else target.removeAttribute('aria-describedby');};
  },[active]);
  if(!active||!active.target.isConnected)return null;
- return createPortal(<div id="app-help-tooltip" role="tooltip" ref={popup} className="app-help-tooltip" style={{...position,visibility:position?'visible':'hidden'}}>{active.chart?<><strong className="chart-tooltip-title">{active.chart.title}</strong><dl className="chart-tooltip-values">{active.chart.rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{typeof value==='number'?value.toLocaleString('en-US'):value}</dd></div>)}</dl><p className="chart-tooltip-hint">{active.chart.hint}</p></>:active.text}</div>,active.target.closest('dialog[open]')||document.body);
+ return createPortal(<div id="app-help-tooltip" role="tooltip" ref={popup} className="app-help-tooltip" style={{...position,visibility:position?'visible':'hidden'}}>{active.chart?<><strong className="chart-tooltip-title">{active.chart.title}</strong><dl className="chart-tooltip-values">{active.chart.rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{typeof value==='number'?value.toLocaleString('en-US'):value}</dd></div>)}</dl><p className="chart-tooltip-hint">{active.chart.hint}</p></>:<ExampleText>{active.text}</ExampleText>}</div>,active.target.closest('dialog[open]')||document.body);
 }

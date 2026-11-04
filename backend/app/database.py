@@ -8,7 +8,7 @@ longtext=Text().with_variant(LONGTEXT(),'mysql')
 blob=LargeBinary().with_variant(LONGBLOB(),'mysql')
 stamp=lambda name:Column(name,String(40),nullable=False)
 application_state=Table('application_state',metadata,Column('id',Integer,primary_key=True),Column('version',Integer,nullable=False))
-customers=Table('customers',metadata,
+customers=Table('customers',metadata,Column('notes',Text),
     Column('id',String(32),primary_key=True),Column('name',String(160),nullable=False),
     Column('pseudoname',String(80),nullable=False,server_default=''),Column('contact_name',String(160)),
     Column('email',String(254)),Column('status',String(16),nullable=False),Column('pause_reason',String(500)),Column('version',Integer,nullable=False),stamp('created'),stamp('updated'))
@@ -85,7 +85,7 @@ user_preferences=Table('user_preferences',metadata,
 workspace_preferences=Table('workspace_preferences',metadata,
     Column('key',String(60),primary_key=True),Column('data',longtext,nullable=False),
     Column('version',Integer,nullable=False),stamp('updated'))
-notification_rules=Table('notification_rules',metadata,
+notification_rules=Table('notification_rules',metadata,Column('notes',Text),
     Column('id',String(32),primary_key=True),Column('name',String(160),nullable=False),Column('active',Boolean,nullable=False),
     Column('customer_id',String(32),ForeignKey('customers.id')),Column('company_id',String(32),ForeignKey('companies.id')),
     Column('event_type',String(80),nullable=False),Column('condition',longtext,nullable=False),Column('recipients',Text,nullable=False),
@@ -101,4 +101,4 @@ notification_outbox=Table('notification_outbox',metadata,
 
 notification_reads=Table('notification_reads',metadata,
     Column('user_id',String(32),ForeignKey('users.id'),primary_key=True),
-    Column('notification_id',String(32),ForeignKey('notification_outbox.id'),primary_key=True),stamp('read_at'))
+    Column('notification_id',String(32),ForeignKey('notification_outbox.id'),primary_key=True),stamp('read_at'),Column('archived_at',String(40)))

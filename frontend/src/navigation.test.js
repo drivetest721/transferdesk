@@ -19,7 +19,8 @@ test('the single Settings navigation exposes each section once for the correct r
  assert.equal(manager.length,new Set(manager).size);
  assert.deepEqual(manager,['profile','companies','team','intercompany','rules','notifications','audit']);
  assert.deepEqual(developer,['profile','companies','team','intercompany','rules','notifications','audit','logs']);
- for(const role of ['viewer','reviewer'])assert.deepEqual(settingsSections(role).map(s=>s.id),['profile','intercompany','rules','notifications']);
+ assert.deepEqual(settingsSections('viewer').map(s=>s.id),manager);
+ assert.deepEqual(settingsSections('reviewer').map(s=>s.id),['profile','intercompany','rules','notifications']);
 });
 test('role controls distinguish viewers, reviewers, managers and developers',()=>{
  assert.deepEqual(roleOptions,['viewer','reviewer','manager','developer']);

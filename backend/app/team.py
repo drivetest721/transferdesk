@@ -15,6 +15,7 @@ class TeamDetails(BaseModel):
     posting_mode:Literal['none','unlimited','limited']='none'
     posting_limit_cents:int|None=Field(default=None,ge=1,le=100000000000)
     posting_currency:str=Field(default='USD',pattern=r'^[A-Z]{3}$')
+    notes:str=Field(default='',max_length=5000)
     job_title:str=Field(default='',max_length=160)
 
     @model_validator(mode='after')
