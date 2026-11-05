@@ -1,4 +1,9 @@
 const columns={
+ Rows:'Number of non-empty transaction rows accepted by the server after virus and format checks. Headers and blank rows are excluded. The count is unavailable until upload and validation complete.',
+ Format:'File extension: CSV, XLSX or XLS. All files in this import contain raw bank transactions.',
+ Size:'File size in MB and exact bytes. Upload limits are 30 MB per file and 150 MB per check.',
+ 'File check':'Server validation and virus-scan status. Only a validated batch can be used to find transfers.',
+
  'Matching check':'Evidence or conflict reported by the matching engine for this source entry. A candidate match still needs accountant verification.',
  'Review status':'Latest saved accountant decision, or the engine matching state when no decision has been saved.',
  'Transfer type':'Interbank means the same company; Intercompany means different companies.',
@@ -117,6 +122,8 @@ const actions={
  Hide:'Mask the account number on screen again.',
  };
 export const fieldHelp={
+ 'Bank account for upload':'Select the source bank that owns the raw transactions before adding a file. Account numbers in descriptions may refer to the counterpart bank. Only one file per bank is allowed in this check.',
+
  'Manual matching benchmark (seconds)':'Your measured or assumed time to complete one source transaction match manually. It is a benchmark, not an automatically recorded staff time. Example: 120 seconds.',
  'Review benchmark with the tool (seconds)':'Your estimate of human review time for a tool match accepted unchanged. It is included in assisted time and deducted from savings. Example: 20 seconds.',
 

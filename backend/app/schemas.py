@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class FileMetadata(BaseModel):
     model_config = ConfigDict(extra='forbid')
     company: str = Field(min_length=1,max_length=80,pattern=r'^[A-Za-z0-9][A-Za-z0-9 ._-]*$')
-    role: Literal['raw','categorized','coa']
+    role: Literal['raw'] = 'raw'
     bank_account_id: str | None = Field(default=None,min_length=32,max_length=32)
     account: str | None = Field(default=None,pattern=r'^\d{4}$')
     account_type: Literal['Bank','Card','Unknown'] = 'Bank'
@@ -27,6 +27,11 @@ class ImportManifest(BaseModel):
 
     @model_validator(mode='after')
     def companies_have_raw(self):
+        seen=set()
+        for item in self.files:
+            key=('id',item.bank_account_id) if item.bank_account_id else ('account',item.company,item.account) if item.account else None
+            if key and key in seen:raise ValueError('Only one file per bank account is allowed in a check. Combine the required months into one file first.')
+            if key:seen.add(key)
         raw={f.company for f in self.files if f.role=='raw'}
         if self.focus_company not in raw:
             raise ValueError('The focus company needs at least one raw transaction file')

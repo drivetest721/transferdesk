@@ -1,3 +1,4 @@
+from .import_templates import router as import_template_router
 from .company_periods import router as company_period_router
 from .bank_activity import router as bank_activity_router
 from .bank_exceptions import router as exception_router,flagged_result
@@ -77,6 +78,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(exception_router)
     app.include_router(company_period_router)
     app.include_router(bank_activity_router)
+    app.include_router(import_template_router)
     app.include_router(activity_router)
     app.include_router(notification_router)
     app.include_router(inbox_router)

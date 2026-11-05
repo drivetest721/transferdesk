@@ -35,7 +35,7 @@ class ExcelMixin:
                     c.fill = PatternFill('solid', fgColor=audit['colour'])
                     c.alignment = Alignment(vertical='top', wrap_text=c.column in (5, 10, 13, 14))
                 for col in (1, 9):
-                    s.cell(rn, col).number_format = 'mm/dd/yyyy'
+                    s.cell(rn, col).number_format = 'mm/dd/yyyy - ddd'
                 for col in (4, 8):
                     s.cell(rn, col).number_format = '@'
                 for col in (6, 11):

@@ -40,6 +40,13 @@ def validate_batch(batch,root,storage=None):
     if storage:
         from ..registry import validate_loaded_accounts
         validate_loaded_accounts(storage,batch,engine)
+    for item in batch['files']:
+        transactions=[t for t in engine.transactions if t.get('origin')=='Raw' and t['file']==item['path']]
+        inventory=next((r for r in engine.source_inventory if r['file']==item['path']),{})
+        item.update(row_count=inventory.get('included_rows',len(transactions)),extension=Path(item['filename']).suffix.lower(),
+                    first_date=str(min(t['date'] for t in transactions)) if transactions else None,
+                    last_date=str(max(t['date'] for t in transactions)) if transactions else None,
+                    validation_status='validated')
     summary=engine.import_summary()
     summary['files']=len(batch['files'])
     summary['warnings'] += ['No COA supplied. Ownership is unverified unless explicitly confirmed in upload metadata.'] if not any(f['role']=='coa' for f in batch['files']) else []

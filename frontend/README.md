@@ -118,3 +118,11 @@ The header bell opens a compact recent-notification panel, with View all notific
 Company and bank cards receive distinct generated accent colours. Action groups are right-aligned; header utilities and popup close controls retain their standard positions. Exception rules now support every-transfer, amount-above/below and description-text conditions, in one or both directions. Actions are warning only, require explanation, require Manager approval, or block approval. Multiple conditions can belong to one bank pair; triggered codes and actions appear in reviews.
 
 Current action placement is right aligned. Explanatory Example sentences are rendered bold in guidance, toggles, tooltips and dashboard methodology; input placeholders remain plain text.
+
+Import Bank Files accepts raw transactions only. Choose the source bank before browsing or dropping one CSV/XLSX/XLS file. One file per bank is allowed in each check; combine that bank's months into one file first. The header remains the company selector; changing it allows adding related-company files without changing the ownership of files already queued.
+
+Upload & check files performs server-side virus and format validation and leaves the file list visible. Validated files show extension, MB/bytes, transaction-row count, date range and scan status. Find transfers uses that validated batch; adding/removing files or changing the focus company requires checking again. The Account column, when present, must match the selected source bank. Numbers inside descriptions may be counterpart accounts and are not used to identify file ownership.
+
+Sample CSV and Excel template downloads use the selected bank's last four digits and recorded currency. The Excel template has one raw-data sheet, preserves leading zeroes and can be uploaded after replacing the example rows. Required columns are Date, Description and signed Amount; Account and Currency are recommended for verification.
+
+All application SmartTable views now show Sr no. Numbers follow the current filtered/sorted order and continue across pages. Expandable detail rows span the additional column. This is a view position, not a transaction ID or an extra CSV input field.

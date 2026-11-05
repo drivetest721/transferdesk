@@ -1,4 +1,4 @@
-import {dateTime} from './time.js';
+import {dateTime,dateValue} from './time.js';
 import ModalCard from './ModalCard.jsx';
 import TeamPanel from './TeamPanel.jsx';
 import React,{useEffect,useState} from 'react';
@@ -7,7 +7,7 @@ import CompanyAdministration from './CompanyAdministration.jsx';
 import NotificationCenter from './NotificationCenter.jsx';
 import CollapsiblePanel from './CollapsiblePanel.jsx';
 import SmartTable from './SmartTable.jsx';
-function ChangeDetails({value}){if(value==null)return <span>Not specified</span>;if(typeof value!=='object')return <span>{typeof value==='boolean'?(value?'Yes':'No'):String(value)}</span>;if(Array.isArray(value))return <div>{value.map((item,i)=><div key={i}><ChangeDetails value={item}/></div>)}</div>;return <dl>{Object.entries(value).filter(([key])=>!['id','version','created','updated','company_id','run_id','candidate_id','source_id','counterpart_id'].includes(key)).map(([key,item])=><React.Fragment key={key}><dt>{key.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase())}</dt><dd><ChangeDetails value={item}/></dd></React.Fragment>)}</dl>;}
+function ChangeDetails({value}){if(value==null)return <span>Not specified</span>;if(typeof value!=='object')return <span>{typeof value==='boolean'?(value?'Yes':'No'):String(dateValue(value))}</span>;if(Array.isArray(value))return <div>{value.map((item,i)=><div key={i}><ChangeDetails value={item}/></div>)}</div>;return <dl>{Object.entries(value).filter(([key])=>!['id','version','created','updated','company_id','run_id','candidate_id','source_id','counterpart_id'].includes(key)).map(([key,item])=><React.Fragment key={key}><dt>{key.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase())}</dt><dd><ChangeDetails value={item}/></dd></React.Fragment>)}</dl>;}
 
 export default function AdminPanel({registry,onRefresh,user,section='companies',customerId,companyId,onSelectCustomer,onSelectCompany,onUserUpdated,readOnly=false}){
  const [audit,setAudit]=useState([]),[logs,setLogs]=useState([]),[error,setError]=useState(''),[selectedAudit,setSelectedAudit]=useState(null);

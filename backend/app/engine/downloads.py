@@ -32,11 +32,11 @@ def result_workbook(rows,reviews=None,decisions_only=False):
                 if cell.data_type=='f':cell.data_type='s'
                 cell.fill=PatternFill('solid',fgColor=colour)
                 cell.alignment=Alignment(vertical='top',wrap_text=True)
-            for col in (1,9):sheet.cell(sheet.max_row,col).number_format='mm/dd/yyyy'
+            for col in (1,9):sheet.cell(sheet.max_row,col).number_format='mm/dd/yyyy - ddd'
             for col in (4,8):sheet.cell(sheet.max_row,col).number_format='@'
             for col in (6,11):sheet.cell(sheet.max_row,col).number_format='#,##0.00;(#,##0.00)'
             sheet.cell(sheet.max_row,12).number_format='0%'
-            sheet.cell(sheet.max_row,19).number_format='mm/dd/yyyy hh:mm'
+            sheet.cell(sheet.max_row,19).number_format='mm/dd/yyyy - ddd hh:mm AM/PM'
         for cell in sheet[1]:
             cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='256D1B');cell.alignment=Alignment(wrap_text=True)
         for i,header in enumerate(HEADERS,1):

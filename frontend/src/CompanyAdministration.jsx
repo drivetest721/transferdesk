@@ -1,3 +1,4 @@
+import {dateOnly} from './time.js';
 import CompanyPeriod from './CompanyPeriod.jsx';
 import {cardAccent} from './cardAccent.js';
 import DescriptionNote from './DescriptionNote.jsx';
@@ -13,7 +14,7 @@ import {companyLabel,customerLabel} from './workspace.jsx';
 
 const companyFields=[['company_type','Company type'],['summary','One-line description'],['inhouse_manager','In-house manager'],['outhouse_manager','Out-of-house manager'],['customer_handler','Customer-side handler'],['handled_by','Handled by / accountant'],['contact_email','Company contact email'],['country','Country'],['reporting_currency','Reporting currency'],['qbo_realm_id','QBO realm / company ID'],['notes','Description / notes']];
 const bankFields=[['account_holder','Account holder'],['manager','Managed by'],['purpose','Account purpose'],['branch','Branch'],['swift_code','SWIFT / BIC'],['qbo_account_id','QBO bank account ID'],['opened_date','Opened date'],['closed_date','Closed date'],['notes','Notes']];
-function Fields({details,definitions}){return <dl className="metadata-grid">{definitions.map(([key,label])=><div key={key}><dt className="detail-label">{label}<InfoButton label={label} text={fieldHelp[label]||'Recorded '+label.toLowerCase()+' for this company or bank account. Edit the record to update this information.'}/></dt><dd>{details?.[key]||'Not specified'}</dd></div>)}</dl>;}
+function Fields({details,definitions}){return <dl className="metadata-grid">{definitions.map(([key,label])=><div key={key}><dt className="detail-label">{label}<InfoButton label={label} text={fieldHelp[label]||'Recorded '+label.toLowerCase()+' for this company or bank account. Edit the record to update this information.'}/></dt><dd>{details?.[key]?(key.endsWith('_date')?dateOnly(details[key]):details[key]):'Not specified'}</dd></div>)}</dl>;}
 function State({active,label}){return <span className={'badge '+(active?'matched':'missing')}>{label||(active?'Active':'Inactive')}</span>;}
 
 export default function CompanyAdministration({registry,onRefresh,customerId,companyId,onSelectCustomer,onSelectCompany,readOnly=false}){

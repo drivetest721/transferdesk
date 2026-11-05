@@ -171,11 +171,15 @@ def prepare_manifest(storage,manifest):
         if co['status']!='active' or not co['customer_active']:raise HTTPException(409,f'Company {code} or its customer is inactive')
     focus_customer=by_code[manifest.focus_company]['customer_id']
     if any(by_code[f.company]['customer_id']!=focus_customer for f in manifest.files):raise HTTPException(422,'Do not mix companies from different customers in one import')
+    seen_banks=set()
     for f in manifest.files:
+        if f.bank_account_id in seen_banks:raise HTTPException(422,'Only one raw transaction file per bank account is allowed in a check')
+        seen_banks.add(f.bank_account_id)
         if f.role=='coa':continue
         if not f.bank_account_id:raise HTTPException(422,'Choose a registered bank account for each transaction file')
         account=by_id.get(f.bank_account_id)
         if not account or account['company_code']!=f.company:raise HTTPException(422,'The bank account does not belong to the selected company')
+        if account['account_type']!='Bank':raise HTTPException(422,'Choose a bank account, not a credit card, for raw bank imports')
         if not account['effective_active']:raise HTTPException(409,f'Bank account {account["last_four"]} is paused')
         f.account=account['last_four'];f.account_type=account['account_type']
         f.currency=account['currency'] or '';f.ownership_verified=account['ownership_verified']
