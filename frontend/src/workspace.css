@@ -121,7 +121,7 @@ dialog.review-modal-card{inset:0;margin:auto;width:min(1000px,calc(100vw - 32px)
 .drop-area .upload-symbol{margin:0;flex-shrink:0}.upload-copy{flex:1;min-width:0}.drop-area .upload-copy h3{margin:0 0 5px}.drop-area .upload-copy p{margin:0}.drop-area>.button{flex-shrink:0}
 @media(max-width:800px){.import-panel{padding:16px}.import-panel .drop-area{flex-wrap:wrap;padding:18px;gap:12px}.upload-copy h3{font-size:18px}.import-panel .drop-area>.button{width:100%}.import-title label{align-items:flex-start;flex-direction:column;gap:8px}.import-title label>.custom-select{width:100%}}
 
-.import-setup>label{flex:0 1 360px}.import-setup{justify-content:flex-start}
+.import-setup>label{flex:0 1 360px}.import-setup{justify-content:flex-start}.import-setup>.admin-actions{margin-left:auto;margin-bottom:2px}
 
 .warning-toast{position:fixed;right:24px;bottom:24px;z-index:6000;display:flex;align-items:flex-start;gap:16px;width:min(520px,calc(100vw - 32px));max-height:60dvh;overflow:auto;padding:18px 20px;border:1px solid #dfbf72;border-left:5px solid #bb8724;border-radius:8px;background:#fff8e7;color:#694e18;box-shadow:0 10px 32px #273a4426;font-size:15px;line-height:1.6}.warning-toast strong{font-size:16px}.warning-toast ul{padding-left:20px;margin:8px 0 0}.warning-toast .close{flex-shrink:0;color:#694e18}.warning-toast li{overflow-wrap:anywhere}
 .company-admin-detailed .company-accordion-card{border-left:4px solid #2b8544}
@@ -163,7 +163,7 @@ dialog.review-modal-card{inset:0;margin:auto;width:min(1000px,calc(100vw - 32px)
 .pagination{justify-content:flex-start;flex-wrap:wrap;gap:18px}.pagination>div{justify-content:flex-start}
 .import-panel .import-actions{flex-direction:column;align-items:flex-start}.drop-area .button{align-self:flex-start;justify-self:start}
 
-.import-panel .drop-area{display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:start}.import-panel .drop-area>.button{grid-column:1/-1;justify-self:start;align-self:start}
+.import-panel .drop-area{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;justify-items:start}.import-panel .drop-area>.button{grid-column:auto;justify-self:end;align-self:center}
 
 /* Current action placement: right aligned throughout content cards and forms. */
 .settings-workspace .admin-section-head,.settings-workspace .admin-form-actions,.settings-workspace .admin-actions,.settings-workspace .bank-list-actions,.settings-workspace .team-row-actions,.import-panel .import-actions,.modal-card .admin-form-actions,.admin-dialog .admin-form-actions,.admin-actions,.admin-form-actions,.bank-list-actions,.notification-reader .admin-actions,.notification-reader-nav{justify-content:flex-end}
@@ -172,6 +172,7 @@ dialog.review-modal-card{inset:0;margin:auto;width:min(1000px,calc(100vw - 32px)
 .company-admin-detailed .company-information-head{justify-content:flex-end}.company-admin-detailed .company-information-head>.muted{margin-right:auto;flex-basis:auto}.company-admin-detailed .bank-card-body>.admin-actions{justify-content:flex-end}.settings-workspace .customer-card .admin-actions{justify-content:flex-end;justify-self:end}
 .page-head{flex-direction:row;align-items:center;justify-content:space-between}.page-head>.button{align-self:center;margin-left:auto}.dashboard-demo-banner{flex-direction:row;align-items:center;justify-content:space-between}.dashboard-demo-banner>.button{margin-left:auto}.dashboard-toolbar{flex-direction:row;align-items:center;justify-content:space-between}.dashboard-tools{justify-content:flex-end}.dashboard-empty.dashboard-empty-state{align-items:flex-start}.dashboard-empty-actions{align-self:flex-end;justify-content:flex-end}
 .pagination{justify-content:space-between}.pagination>div{justify-content:flex-end}.import-panel .import-actions{flex-direction:row;align-items:center;justify-content:space-between}.import-panel .drop-area>.button{justify-self:end;align-self:center}.notification-inbox-filters>.button{margin-left:auto}.notification-popover>.button{display:block;margin-left:auto}.company-period-note>.link{display:block;margin-left:auto}.notification-reader-nav span{margin-right:auto;order:-1}
+@media(max-width:800px){.import-panel .drop-area>.button{grid-column:1/-1;justify-self:stretch}}
 @media(max-width:700px){.page-head{flex-wrap:wrap}.page-head>.button{margin-left:auto}.dashboard-demo-banner{flex-wrap:wrap}.dashboard-tools{width:100%}.settings-workspace .admin-section-head .admin-actions{margin-left:auto}}
 
 .settings-workspace .form-section>button,.settings-workspace .collapsible-content>button{display:block;margin-left:auto}
