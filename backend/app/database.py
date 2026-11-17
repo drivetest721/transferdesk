@@ -8,6 +8,44 @@ longtext=Text().with_variant(LONGTEXT(),'mysql')
 blob=LargeBinary().with_variant(LONGBLOB(),'mysql')
 stamp=lambda name:Column(name,String(40),nullable=False)
 application_state=Table('application_state',metadata,Column('id',Integer,primary_key=True),Column('version',Integer,nullable=False))
+
+# Observed pending-feed data is deliberately separate from qbo_fetches/book legs.
+pending_mappings=Table('pending_bank_mappings',metadata,
+    Column('id',String(32),primary_key=True),Column('company_id',String(32),ForeignKey('companies.id'),nullable=False),
+    Column('bank_account_id',String(32),ForeignKey('bank_accounts.id'),nullable=False,unique=True),
+    Column('realm_id',String(40),nullable=False),Column('qbo_bank_account_id',String(80),nullable=False),
+    stamp('created'),UniqueConstraint('realm_id','qbo_bank_account_id',name='uq_pending_realm_bank'))
+pending_tokens=Table('pending_bridge_tokens',metadata,
+    Column('hash',String(64),primary_key=True),Column('user_id',String(32),ForeignKey('users.id'),nullable=False),
+    Column('session_hash',String(64),ForeignKey('sessions.token_hash'),nullable=False),
+    Column('kind',String(12),nullable=False),Column('scope',longtext,nullable=False),
+    Column('consumed',Boolean,nullable=False),stamp('expires'),stamp('created'))
+pending_batches=Table('pending_observation_batches',metadata,
+    Column('id',String(64),primary_key=True),Column('mapping_id',String(32),ForeignKey('pending_bank_mappings.id'),nullable=False),
+    Column('payload_hash',String(64),nullable=False),Column('data',longtext,nullable=False),stamp('created'))
+pending_observations=Table('pending_observations',metadata,
+    Column('id',String(64),primary_key=True),Column('mapping_id',String(32),ForeignKey('pending_bank_mappings.id'),nullable=False),
+    Column('source_pending_id',String(128),nullable=False),Column('observation_hash',String(64),nullable=False),
+    Column('data',longtext,nullable=False),stamp('first_seen_at'),stamp('last_seen_at'))
+
+qbo_connections=Table('qbo_connections',metadata,
+    Column('company_id',String(32),ForeignKey('companies.id'),primary_key=True),Column('environment',String(16),nullable=False),
+    Column('realm_id',String(40),nullable=False),Column('status',String(24),nullable=False),Column('tokens_encrypted',longtext),
+    Column('expires_at',String(40)),Column('company_info',longtext,nullable=False),stamp('created'),stamp('updated'),
+    UniqueConstraint('environment','realm_id',name='uq_qbo_realm'))
+qbo_oauth_states=Table('qbo_oauth_states',metadata,
+    Column('state_hash',String(64),primary_key=True),Column('company_id',String(32),ForeignKey('companies.id'),nullable=False),
+    Column('user_id',String(32),ForeignKey('users.id'),nullable=False),Column('session_hash',String(64),nullable=False),
+    Column('environment',String(16),nullable=False),stamp('expires'),Column('consumed',Boolean,nullable=False))
+qbo_bank_links=Table('qbo_bank_links',metadata,
+    Column('company_id',String(32),ForeignKey('companies.id'),primary_key=True),Column('qbo_account_id',String(40),primary_key=True),
+    Column('bank_account_id',String(32),ForeignKey('bank_accounts.id'),nullable=False),stamp('updated'),
+    UniqueConstraint('company_id','bank_account_id',name='uq_qbo_local_bank'))
+qbo_fetches=Table('qbo_fetches',metadata,
+    Column('id',String(32),primary_key=True),Column('company_id',String(32),ForeignKey('companies.id'),nullable=False),
+    Column('realm_id',String(40),nullable=False),Column('environment',String(16),nullable=False),stamp('created'),
+    Column('status',String(24),nullable=False),Column('start_date',String(10),nullable=False),Column('end_date',String(10),nullable=False),
+    Column('bank_count',Integer,nullable=False),Column('row_count',Integer,nullable=False),Column('details',longtext,nullable=False))
 customers=Table('customers',metadata,Column('notes',Text),
     Column('id',String(32),primary_key=True),Column('name',String(160),nullable=False),
     Column('pseudoname',String(80),nullable=False,server_default=''),Column('contact_name',String(160)),

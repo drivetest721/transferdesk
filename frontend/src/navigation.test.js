@@ -4,6 +4,11 @@ import {parseRoute,routeHash} from './navigation.js';
 import {canManage,canReview,roleOptions} from './roles.js';
 import {settingsSections} from './settingsNavigation.js';
 
+test('QBO fetching has a dedicated page route',()=>{
+ assert.equal(parseRoute('#qbo').view,'qbo');
+ assert.equal(routeHash('qbo'),'#qbo');
+});
+
 test('legacy Settings and Administration links merge without losing their destination',()=>{
  assert.deepEqual(parseRoute('#setup/team'),{view:'settings',section:'team'});
  assert.deepEqual(parseRoute('#setup/notify'),{view:'settings',section:'notifications'});

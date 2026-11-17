@@ -1,0 +1,38 @@
+{
+  "realmId": "fixture-realm-a",
+  "accountId": "567",
+  "totalTransactionsCount": 559,
+  "transactions": [
+    {
+      "id": "9448:ofx",
+      "txnDate": "2026-06-10",
+      "amount": "0.96",
+      "currency": "USD",
+      "origDescription": "SYNTHETIC interest example",
+      "acceptType": "ADD",
+      "categorySource": "Rule",
+      "ruleName": "Synthetic rule",
+      "suggestionConfidence": "ReadyToGo",
+      "assessmentStatus": "NEEDS_REVIEW"
+    },
+    {
+      "id": "9449:ofx",
+      "txnDate": "2026-06-10",
+      "amount": "44.33",
+      "currency": "USD",
+      "origDescription": "SYNTHETIC interest example",
+      "acceptType": "ADD",
+      "assessmentStatus": "NEEDS_REVIEW"
+    },
+    {
+      "id": "9450:ofx",
+      "txnDate": "2026-06-10",
+      "amount": "-320.69",
+      "currency": "USD",
+      "origDescription": "SYNTHETIC purchase",
+      "acceptType": "ADD",
+      "txnPostStatus": "Purchase",
+      "assessmentStatus": "NEEDS_REVIEW"
+    }
+  ]
+}

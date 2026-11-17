@@ -7,31 +7,43 @@ from .auth import current_user
 from .database import request_logs
 from .storage import now
 from .permissions import permitted
+from fastapi import HTTPException
 
 
 def install_http_logging(app,storage,auth_required,allowed_origins,logger):
     public={'/api/health','/api/auth/setup-status','/api/auth/bootstrap','/api/auth/login','/openapi.json','/docs','/docs/oauth2-redirect','/redoc'}
+    public.add('/api/qbo/pending-observations/exchange')
 
     @app.middleware('http')
     async def requests(request,call_next):
+        # The OAuth authorization code must not reach Uvicorn's URL access log.
+        if request.url.path=='/api/qbo/callback':
+            request.state.qbo_callback_params=dict(request.query_params)
+            request.scope['query_string']=b''
         identifier=uuid.uuid4().hex;started=time.monotonic();user=None
         token=context.set({'request_id':identifier,'ip':request.client.host if request.client else None})
         try:
             origin=request.headers.get('origin')
-            if request.method not in ('GET','HEAD','OPTIONS') and origin and origin not in allowed_origins:
+            from .pending_sync import PREFIX,origins,bridge_user
+            bridge_origin=request.url.path.startswith(PREFIX) and origin in origins()
+            if request.method not in ('GET','HEAD','OPTIONS') and origin and origin not in allowed_origins and not bridge_origin:
                 response=JSONResponse({'detail':'Request origin is not allowed'},status_code=403)
             elif auth_required and request.method!='OPTIONS' and request.url.path not in public:
-                user=await run_in_threadpool(current_user,storage,request)
+                user=await run_in_threadpool(bridge_user if request.headers.get('authorization','').startswith('Bearer ') and request.url.path.startswith(PREFIX) else current_user,storage,request)
                 request.state.user=user
                 if not user:response=JSONResponse({'detail':'Please sign in'},status_code=401)
                 else:
                     context.set({**context.get(),'user_id':user['id'],'username':user['username'],'role':user['role']})
+                    from .pending_sync import authorized_ids
+                    context.set({**context.get(),'pending_company_scope':authorized_ids(user)})
                     if not permitted(user['role'],request.method,request.url.path):
                         response=JSONResponse({'detail':'Your role does not allow this action'},status_code=403)
                     else:response=await call_next(request)
             else:
                 request.state.user=None
                 response=await call_next(request)
+        except HTTPException as exc:
+            response=JSONResponse({'detail':exc.detail},status_code=exc.status_code)
         except Exception:
             logger.error('request.failed',extra={'request_id':identifier})
             response=JSONResponse({'detail':'The request could not be completed. Give the administrator the request reference.','request_id':identifier},status_code=500)

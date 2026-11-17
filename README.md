@@ -1,6 +1,12 @@
-﻿# QBO Transfer Desk
+# QBO Transfer Desk
 
-A React review interface backed by FastAPI and a shared Python matching engine. Upload raw transactions by company, add categorized/COA evidence, run matching, review both bank entries, and download Excel. No QBO posting occurs.
+For a business-readable explanation of every dashboard tile, file selection, saved counterpart sources, matching and new-company/bank onboarding, open **How this works** in the application sidebar, or read [How Transfer Desk works](APPLICATION_FLOW_EXPLAINED.md).
+
+A React review interface backed by FastAPI and a shared Python matching engine. Upload raw transactions by registered company/bank, run matching, review both bank entries, and download Excel. Internal notebook/reference workflows also support categorized/COA evidence. No QBO posting occurs.
+
+The production interface now uses real saved data only. The supplied dataset has been loaded into MySQL: four companies, 40 COA-confirmed bank accounts, 37 bank snapshots and 16,656 raw bank rows, with a completed matching run for each company. New uploads reuse saved counterpart banks within the same customer. See [Real-data workflow and company-wise bank inventory](REAL_DATA_WORKFLOW.md) for source coverage, database storage, replacement rules and verification.
+
+An optional **offline pending JSON bridge** is available under Import bank files. Its unpacked Chrome extension transports user-selected, authorized JSON to local pending-observation staging and the existing matcher. It does not collect live QBO data or post to QBO. See [Pending bridge installation, Windows CMD commands and security limits](QBO_PENDING_SYNC_SETUP.md).
 
 ## Administration and database
 
@@ -35,15 +41,17 @@ The frontend expects the backend at `http://127.0.0.1:8000`. To change it, copy 
 
 ## Use the app
 
-1. Sign in. In **Settings > Companies & banks**, add or resume companies and register their accounts. Then open **Import bank files** and choose the company to review.
-2. Choose the company and contents for each group of files: Raw transactions, Categorized transactions, or Chart of accounts. Select CSV/XLSX/XLS files. Each selected company needs raw inputs.
-3. Choose an active registered bank account for each transaction file. Your manager manages account ownership and currency. Leading zeros are preserved, and no currency is assumed.
-4. Click **Find transfers**. Files are checked and matching starts automatically when they are valid. Any file/row errors appear next to the upload. Invalid imports cannot be matched.
-5. Review the results under **Interbank** and **Intercompany**. Use the status filters to focus on matches, suggestions or missing entries. Open **Imported files and account coverage** when you need coverage details. The run is stored and can be recovered after refreshing the browser.
-6. Open **Review** to compare source/counterpart details and all qualifying suggestions. Record a note and choose Mark reviewed, Keep for review, or Reject candidate. Incompatible reviewed pairs and stale edits are blocked. Reviewing does not change the algorithm's original result or post anything.
-7. Click **Download Excel** for the current filtered view, or **Download review Excel** from Review decisions. Both use Interbank and Intercompany sheets with separate source/counterpart columns, scores, colours, explanations, coding flags and review notes.
+1. Sign in. In Settings, Companies & banks, add or resume companies and register their banks. Confirm ownership and currency where known.
+2. Open Import bank files. The header company is the company to review. Select the bank that owns the file and add one raw CSV/XLSX/XLS per bank. A supplied Account column must agree with that selection.
+3. To include related-company transactions, switch the header company and add that company's bank files. Existing queued files retain their original company/bank. Return to your review company before starting.
+4. Click **Find transfers**. Upload, virus scan, format validation, worker matching and navigation to Transfers happen in one cycle. Optional **Upload & check files** lets you inspect validated row counts first. Invalid files stay on Import with correction messages.
+5. Review Interbank and Intercompany results. A run containing only intercompany results opens that populated tab. Company-period permission and bank-pair exception checks still apply.
+6. Open Review to compare Money out / Money in, all candidate suggestions, collapsible evidence and the proposed accounting entry. Save Mark reviewed, Keep for review or Reject candidate. Incompatible reviewed pairs and stale edits are blocked; no QBO entries are posted.
+7. Download Excel for the filtered result view. The workbook contains Interbank and Intercompany sheets with source/counterpart fields, scores, explanations and saved reviews.
 
-Transfers whose company/account classification is still unknown are retained in a separate section below the table. They are not forced into either Excel sheet. A known account with a missing bank entry is shown without inventing transaction details.
+Unclassified transfer-related entries remain visible below the table. Missing counterparts are shown without invented transaction details. Ordinary non-transfer payments are not forced into transfer pairs.
+
+See [MATCHING_CYCLE_VERIFICATION.md](MATCHING_CYCLE_VERIFICATION.md) for the completed cycle, regression checks and existing-data audit.
 
 ## Run checks
 

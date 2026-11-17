@@ -5,7 +5,7 @@ from .database import audit_events
 from .storage import now
 
 context=ContextVar('audit_context',default={})
-SENSITIVE={'password','password_hash','token','token_hash','content','data','result_data','config','database_url','account_number','account_number_encrypted','smtp_password'}
+SENSITIVE={'password','password_hash','token','token_hash','content','data','result_data','config','database_url','account_number','account_number_encrypted','smtp_password','access_token','refresh_token','tokens_encrypted','client_secret','authorization_code','state_hash','session_hash'}
 
 
 def clean(value):

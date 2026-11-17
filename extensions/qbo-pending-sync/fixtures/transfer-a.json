@@ -1,0 +1,16 @@
+{
+  "realmId": "fixture-realm-a",
+  "accountId": "567",
+  "totalTransactionsCount": 1,
+  "transactions": [
+    {
+      "id": "synthetic-transfer-a",
+      "txnDate": "2026-06-10",
+      "amount": "-15000.00",
+      "currency": "USD",
+      "origDescription": "Transfer to CHECKING xxx0143",
+      "acceptType": "TRANSFER",
+      "assessmentStatus": "NEEDS_REVIEW"
+    }
+  ]
+}

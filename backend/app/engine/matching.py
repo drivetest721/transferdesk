@@ -177,7 +177,7 @@ class MatchingMixin:
                 continue
             refs, bad = self.bank_transfer_references(a['description'], a['cents'])
             historical_accounts, historical_companies = self.historical_targets(a)
-            if not self.transfer_evidence(a) and (not refs):
+            if not self.transfer_evidence(a) and not refs and not nodes[a['id']]:
                 continue
             if a['id'] in resolved:
                 b, p = resolved[a['id']]

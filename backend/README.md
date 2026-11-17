@@ -96,3 +96,7 @@ Dashboard measurement: candidate responses include existingMapped when an existi
 Raw bank import contract: FileMetadata.role is raw only (default raw). ImportManifest rejects repeated bank_account_id values within a batch; registered bank ownership, activity and Bank type are enforced server-side. Public templates are GET /api/import-template.csv and /api/import-template.xlsx, with optional bank_account_id. Templates have Date, Account, Description, Amount and Currency columns and preserve four-digit source accounts.
 
 Successful upload validation enriches each public file record with row_count, extension, first_date, last_date and validation_status alongside bytes and the security_scan receipt. Row counts are accepted non-empty raw transaction rows, excluding headers. The existing loader rejects Account-column values that disagree with selected bank metadata; description references are allowed to name counterpart banks. Existing internal notebook reference loaders and historical results remain readable.
+
+## Live QuickBooks connection
+
+See [QBO_LIVE_CONNECTION_GUIDE.md](../QBO_LIVE_CONNECTION_GUIDE.md) for developer-app registration, production OAuth credentials, callback URLs, encrypted tokens, company confirmation, bank mapping and supported recorded-transaction reads. Apply migration `0009_qbo_connections` before using the QBO page. Pending Banking > For review items and bank-rule provenance are not exposed by the Accounting API. Reads are staged separately from raw matching; no QBO ledger writes are implemented.

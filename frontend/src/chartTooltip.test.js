@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bankTooltip,outcomeTooltip,share} from './chartTooltip.js';
-import {demoDashboard} from './dashboardDemo.js';
+import {demoDashboard} from '../test-fixtures/dashboardDemo.js';
 import {ownerMetrics} from './dashboard.js';
 
 test('bank hover values reconcile to selected bank and month',()=>{

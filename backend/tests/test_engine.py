@@ -72,3 +72,30 @@ def test_engine_state_is_isolated():
     b=synthetic([tx('b','5354',30000,'Transfer from CHECKING xxx0143')])
     assert a.by_id.keys()!=b.by_id.keys()
     assert rows(a,'5354',20000)[0]['Source Amount']==200
+
+
+def test_referenced_bank_with_plain_counterpart_is_a_visible_suggestion():
+    source=tx('source','5354',-90000,'Transfer to CHECKING xxx5504')
+    receipt=tx('receipt','5504',90000,'Deposit')
+    result=rows(synthetic([source,receipt]),'5354',-90000)
+    assert len(result)==1
+    assert result[0]['Counterpart Account']=='5504' and result[0]['Counterpart Amount']==900
+    assert result[0]['Mapping Status'].startswith('Suggested')
+    assert result[0]['Evidence Score']<=.85
+
+
+def test_counterpart_reference_also_includes_plain_focus_transaction():
+    receipt=tx('receipt','5354',90000,'Deposit')
+    payment=tx('payment','5504',-90000,'Transfer to CHECKING xxx5354')
+    result=rows(synthetic([receipt,payment]),'5354',90000)
+    assert len(result)==1 and result[0]['Counterpart Account']=='5504'
+    assert result[0]['Mapping Status'].startswith('Suggested')
+
+
+def test_no_reference_transfer_candidates_are_suggestions_without_inventing_identity():
+    payment=tx('payment','5354',-90000,'Funds Transfer')
+    receipt=tx('receipt','5504',90000,'Deposit')
+    result=rows(synthetic([payment,receipt]),'5354',-90000)
+    assert len(result)==1 and result[0]['Counterpart Amount']==900
+    assert result[0]['Mapping Status'].startswith('Suggested') and result[0]['Evidence Score']<=.49
+    assert not synthetic([tx('x','5354',-90000,'Grocery purchase'),tx('y','5504',90000,'Sales deposit')]).all_pairs

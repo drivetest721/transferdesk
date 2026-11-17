@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {processingMetrics,timeEstimate,isAlreadyMapped} from './processingMetrics.js';
-import {demoDashboard} from './dashboardDemo.js';
+import {demoDashboard} from '../test-fixtures/dashboardDemo.js';
 const group=(id,state='matched',extra={})=>{const source={id:id+'-candidate',sourceId:id,counterpartId:id+'-other',kind:'Interbank',date:'2026-06-10',account:'5354',matchStatus:state,...extra};return {id,source,options:[source]};};
 
 test('processing buckets reconcile and separate existing mappings, approvals and outstanding manual work',()=>{

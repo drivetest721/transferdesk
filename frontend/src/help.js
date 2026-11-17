@@ -1,4 +1,7 @@
 const columns={
+ 'QBO type':'Accounting entity returned by QuickBooks, such as Transfer, Purchase or JournalEntry. These are recorded book entries, not pending bank-feed items.',
+ 'QBO transaction ID':'The recorded transaction identity within this QBO company. The entity type and bank leg also form part of its identity; an ID alone is not globally unique.',
+ 'Bank legs':'Bank-side accounting movements extracted from the supported entities. One transfer can yield two bank legs; this count is not a pending bank-feed count.',
  Rows:'Number of non-empty transaction rows accepted by the server after virus and format checks. Headers and blank rows are excluded. The count is unavailable until upload and validation complete.',
  Format:'File extension: CSV, XLSX or XLS. All files in this import contain raw bank transactions.',
  Size:'File size in MB and exact bytes. Upload limits are 30 MB per file and 150 MB per check.',
@@ -122,6 +125,9 @@ const actions={
  Hide:'Mask the account number on screen again.',
  };
 export const fieldHelp={
+ 'Fetch start date':'First transaction date to include in the QBO read. This filters TxnDate, not creation time. Example: November 1 includes recorded transactions dated November 1.',
+ 'Fetch end date':'Last transaction date to include, inclusive. Use up to 93 calendar days per fetch. Example: November 1 through November 30 includes the full month.',
+ 'Local bank account':'Select the registered bank that is the same real bank as this QBO Account ID. QBO chart-of-accounts numbers are not guaranteed bank account numbers. Verify the company, currency and bank identity before saving.',
  'Bank account for upload':'Select the source bank that owns the raw transactions before adding a file. Account numbers in descriptions may refer to the counterpart bank. Only one file per bank is allowed in this check.',
 
  'Manual matching benchmark (seconds)':'Your measured or assumed time to complete one source transaction match manually. It is a benchmark, not an automatically recorded staff time. Example: 120 seconds.',

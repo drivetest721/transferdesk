@@ -126,3 +126,7 @@ Upload & check files performs server-side virus and format validation and leaves
 Sample CSV and Excel template downloads use the selected bank's last four digits and recorded currency. The Excel template has one raw-data sheet, preserves leading zeroes and can be uploaded after replacing the example rows. Required columns are Date, Description and signed Amount; Account and Currency are recommended for verification.
 
 All application SmartTable views now show Sr no. Numbers follow the current filtered/sorted order and continue across pages. Expandable detail rows span the additional column. This is a view position, not a transaction ID or an extra CSV input field.
+
+## Fetch from QBO
+
+The `#qbo` page uses live backend connection status. There is no demo authorization or fictional transaction generator. Follow [QBO_LIVE_CONNECTION_GUIDE.md](../QBO_LIVE_CONNECTION_GUIDE.md) to configure the Intuit app first. Keep frontend API and callback hostnames consistent, and sign in again after the OAuth session-cookie update.

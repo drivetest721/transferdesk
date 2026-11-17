@@ -37,6 +37,13 @@ class Alerts(BaseModel):
     expected_version:int=Field(ge=0)
 
 
+class DashboardBenchmarks(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    manualSeconds:float|None=Field(default=None,gt=0,le=86400)
+    reviewSeconds:float|None=Field(default=None,ge=0,le=86400)
+    expected_version:int=Field(ge=0)
+
+
 class Policy(BaseModel):
     model_config=ConfigDict(extra='forbid')
     review_threshold:int=Field(ge=50,le=100)
@@ -72,7 +79,7 @@ def read_personal(storage,user):
         user=db.sa.execute(select(users).where(users.c.id==user['id'])).mappings().one()
     data=json.loads(row['data']) if row else {}
     return {'profile':{**DEFAULT_PROFILE,**data.get('profile',{}),'email':user['email'],'display_name':user['display_name'],'role':user['role'],'user_version':user['version']},
-            'alerts':{**DEFAULT_ALERTS,**data.get('alerts',{})},'version':row['version'] if row else 0,'email_delivery_enabled':False}
+            'alerts':{**DEFAULT_ALERTS,**data.get('alerts',{})},'dashboard_benchmarks':data.get('dashboard_benchmarks',{}),'version':row['version'] if row else 0,'email_delivery_enabled':False}
 
 
 def save_personal(request,section,values,version,user_version=None):
@@ -105,6 +112,10 @@ def profile(request:Request,body:Profile):return save_personal(request,'profile'
 
 @router.post('/preferences/alerts')
 def alerts(request:Request,body:Alerts):return save_personal(request,'alerts',body.model_dump(exclude={'expected_version'}),body.expected_version)
+
+
+@router.post('/preferences/dashboard-benchmarks')
+def dashboard_benchmarks(request:Request,body:DashboardBenchmarks):return save_personal(request,'dashboard_benchmarks',body.model_dump(exclude={'expected_version'}),body.expected_version)
 
 
 def workspace(storage,key,default):

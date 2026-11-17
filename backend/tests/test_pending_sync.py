@@ -1,0 +1,173 @@
+import json
+import uuid
+from datetime import datetime,timedelta,timezone
+from concurrent.futures import ThreadPoolExecutor
+import pytest
+from sqlalchemy import select,func
+from backend.tests.test_admin import admin,company,account
+from backend.app.database import pending_observations,pending_batches,observations,qbo_fetches,runs
+from backend.app.pending_sync import PREFIX
+
+ORIGIN='chrome-extension://'+'a'*32
+
+@pytest.fixture(autouse=True)
+def extension_origin(monkeypatch):monkeypatch.setenv('QBO_PENDING_EXTENSION_ORIGINS',ORIGIN)
+
+def mapping(client,co,bank,realm='realm-a',external='567'):
+    result=client.post(PREFIX+'/mapping',json={'company_id':co['id'],'bank_account_id':bank['id'],'realm_id':realm,'qbo_bank_account_id':external,'ownership_confirmed':True})
+    assert result.status_code==200,result.text
+    return result.json()
+
+def setup(client):
+    a,b=company(client,'NGASW'),company(client,'JSB')
+    ba,bb=account(client,a,'5354'),account(client,b,'0143')
+    mapping(client,a,ba);mapping(client,b,bb,'realm-b','567')
+    return a,b,ba,bb
+
+def payload(co,realm='realm-a',external='567',amount='-15000.00',suffix='0143',identifier='9448:ofx'):
+    return {'batch_id':uuid.uuid4().hex,'company_id':co['id'],'realm_id':realm,'qbo_bank_account_id':external,'source_file_digest':'a'*64,'captured_at':datetime.now(timezone.utc).isoformat(),'capture_method':'USER_SUPPLIED_QBO_JSON','declared_total':1,'observed_item_count':1,'rows':[{'source_pending_id':identifier,'txn_date':'2026-06-10','amount':amount,'currency':'USD','orig_description':f'Transfer to CHECKING xxx{suffix}' if amount.startswith('-') else f'Transfer from CHECKING xxx{suffix}','accept_type':'ADD','category_source':'Rule','suggestion_confidence':'ReadyToGo','assessment_status':'NEEDS_REVIEW'}]}
+
+def ingest(client,body,**kwargs):return client.post(PREFIX+'/import',json=body,**kwargs)
+
+def test_idempotent_distinct_observations_changes_and_no_posting(admin):
+    a,b,_,_=setup(admin);body=payload(a);body['declared_total']=559
+    result=ingest(admin,body);assert result.status_code==200,result.text
+    assert result.json()['inserted']==1 and not result.json()['complete']
+    retry=ingest(admin,body).json();assert retry['unchanged']==1 and retry['inserted']==0
+    changed=json.loads(json.dumps(body));changed['batch_id']=uuid.uuid4().hex;changed['captured_at']=datetime.now(timezone.utc).isoformat();changed['rows'][0].update(category_id='77',assessment_status='NEEDS_REVIEW')
+    assert ingest(admin,changed).json()['updated']==1
+    distinct=payload(a,identifier='9449:ofx');assert ingest(admin,distinct).json()['inserted']==1
+    other=payload(b,'realm-b',amount='15000.00',suffix='5354');assert ingest(admin,other).json()['inserted']==1
+    storage=admin.app.state.storage
+    with storage.connection() as db:
+        assert db.sa.execute(select(func.count()).select_from(pending_observations)).scalar_one()==3
+        assert db.sa.execute(select(func.count()).select_from(qbo_fetches)).scalar_one()==0
+        data=[json.loads(v) for v in db.sa.execute(select(pending_observations.c.data)).scalars()]
+    assert all(r['book_status']=='unknown' and not r['posting_instruction'] for r in data)
+    assert any(r['accept_type']=='ADD' and r['assessment_status']=='NEEDS_REVIEW' for r in data)
+
+def test_cross_company_match_uses_existing_engine_and_reuses_run(admin):
+    a,b,_,_=setup(admin)
+    for co,realm,amount,suffix in [(a,'realm-a','-15000.00','0143'),(b,'realm-b','15000.00','5354')]:assert ingest(admin,payload(co,realm,amount=amount,suffix=suffix)).status_code==200
+    response=admin.post(PREFIX+'/match',json={'company_id':a['id']});assert response.status_code==200,response.text
+    identifier=response.json()['run_id']
+    from backend.app.services.jobs import claim
+    from backend.app.services.reconciliation import process_run
+    storage=admin.app.state.storage;run=claim(storage);process_run(storage,run)
+    result=admin.get(f'/api/runs/{identifier}/transactions').json()
+    assert result['focus_company']=='NGASW' and result['total']==1
+    row=result['items'][0]['source'];assert row['kind']=='Intercompany' and row['otherAmount']==15000
+    assert row['pendingObservation']['source_pending_id']=='9448:ofx' and row['postingApproved'] is False
+    assert row['pendingObservation']['book_status']=='unknown'
+    assert admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()=={'run_id':identifier,'reused':True}
+    assert admin.get(PREFIX+'/status',params={'company_id':a['id']}).json()['items'][0]['match_run_id']==identifier
+    with storage.connection() as db:assert db.sa.execute(select(func.count()).select_from(runs)).scalar_one()==1
+
+def test_unknown_zero_partial_gaps_and_stale(admin):
+    a,_,_,_=setup(admin)
+    status=lambda:admin.get(PREFIX+'/status',params={'company_id':a['id']}).json()['items'][0]
+    assert status()['observed'] is None and status()['complete'] is None
+    body=payload(a);body.update(declared_total=559,page_start=300,has_more=True,pagination_gaps=True)
+    assert not ingest(admin,body).json()['complete']
+    assert status()['observed']==1 and status()['declared']==559
+    old=payload(a,identifier='older');old['captured_at']=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat();assert ingest(admin,old).status_code==200
+    # Latest source is selected by capture time, never import-arrival order.
+    assert not status()['stale']
+    zero=payload(a);zero.update(rows=[],observed_item_count=0,declared_total=0)
+    assert ingest(admin,zero).json()['complete']
+    assert status()['observed']==0 and status()['rows']==[] and status()['retained_observations']==2
+    assert admin.post(PREFIX+'/match',json={'company_id':a['id']}).status_code==409
+
+def test_invalid_payloads_scoping_and_secret_redaction(admin):
+    a,b,ba,bb=setup(admin)
+    body=payload(a)
+    assert ingest(admin,{**body,'realm_id':'wrong'}).status_code==403
+    assert ingest(admin,{**body,'qbo_bank_account_id':'unknown'}).status_code==403
+    assert ingest(admin,{**body,'company_id':b['id']}).status_code==403
+    assert ingest(admin,{**body,'realm_id':''}).status_code==422
+    assert admin.post(PREFIX+'/import',content='{bad',headers={'Content-Type':'application/json'}).status_code==422
+    oversized=admin.post(PREFIX+'/import',content=b' '* (1024*1024+1),headers={'Content-Type':'application/json'});assert oversized.status_code==413
+    malicious={**body,'authorization':'do-not-reflect-this-secret'};response=ingest(admin,malicious)
+    assert response.status_code==422 and 'do-not-reflect' not in response.text
+    assert ingest(admin,{**body,'rows':[dict(body['rows'][0],qbo_bank_account_id='564')]}).status_code==422
+    assert ingest(admin,{**body,'rows':[body['rows'][0],body['rows'][0]],'observed_item_count':2,'declared_total':2}).status_code==422
+    assert ingest(admin,{**body,'rows':[dict(body['rows'][0],amount='NaN')]}).status_code==422
+
+def test_pair_scope_one_time_expiry_and_revocation(admin):
+    a,b,_,_=setup(admin)
+    code=admin.post(PREFIX+'/pair',json={'company_ids':[a['id']]}).json()['pairing_code']
+    assert admin.post(PREFIX+'/exchange',json={'code':code}).status_code==403
+    exchanged=admin.post(PREFIX+'/exchange',json={'code':code},headers={'Origin':ORIGIN});assert exchanged.status_code==200,exchanged.text
+    token=exchanged.json()['access_token'];headers={'Origin':ORIGIN,'Authorization':'Bearer '+token}
+    assert admin.post(PREFIX+'/exchange',json={'code':code},headers={'Origin':ORIGIN}).status_code==401
+    result=admin.get(PREFIX+'/status',headers=headers);assert result.status_code==200
+    assert admin.get(PREFIX+'/status',headers={'Authorization':'Bearer '+token,'X-Transfer-Desk-Extension':ORIGIN}).status_code==200
+    assert {r['company_id'] for r in result.json()['items']}=={a['id']}
+    assert ingest(admin,payload(b,'realm-b'),headers=headers).status_code==403
+    assert admin.post(PREFIX+'/pair',json={'company_ids':[b['id']]},headers=headers).status_code==403
+    assert admin.get('/api/registry',headers=headers).status_code==200  # Cookie, not bearer, authenticates legacy route.
+    admin.post('/api/auth/logout')
+    assert admin.get(PREFIX+'/status',headers=headers).status_code==401
+    assert admin.get('/api/registry',headers=headers).status_code==401
+    assert ingest(admin,payload(a)).status_code==401
+
+def test_concurrent_same_batch_inserts_once(admin):
+    a,_,_,_=setup(admin);body=payload(a)
+    with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(lambda _:ingest(admin,body),range(2)))
+    assert all(r.status_code==200 for r in results),[r.text for r in results]
+    assert sum(r.json()['inserted'] for r in results)==1
+
+def test_selected_company_assignments_and_viewer_cannot_ingest(admin):
+    a,b,_,_=setup(admin)
+    from backend.app.auth import create_user
+    storage=admin.app.state.storage
+    create_user(storage,'scoped','Scoped reviewer','A-long-scoped-password-123',role='reviewer',team={'assignment_mode':'selected','company_ids':[a['id']]})
+    admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'scoped','password':'A-long-scoped-password-123'})
+    assert {r['company_id'] for r in admin.get(PREFIX+'/status').json()['items']}=={a['id']}
+    assert ingest(admin,payload(b,'realm-b')).status_code==403
+    assert admin.post(PREFIX+'/mapping',json={'company_id':a['id'],'bank_account_id':'0'*32,'realm_id':'x','qbo_bank_account_id':'1','ownership_confirmed':True}).status_code==403
+    create_user(storage,'view','Viewer','A-long-viewer-password-123',role='viewer')
+    admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'view','password':'A-long-viewer-password-123'})
+    assert ingest(admin,payload(a)).status_code==403
+    assert admin.post(PREFIX+'/pair',json={'company_ids':[a['id']]}).status_code==403
+
+def test_duplicate_amount_ids_stay_ambiguous_and_old_capture_not_overwrite(admin):
+    a,b,_,_=setup(admin);left=payload(a);left['rows'].append({**left['rows'][0],'source_pending_id':'duplicate-economic-looking'});left.update(observed_item_count=2,declared_total=2)
+    assert ingest(admin,left).json()['inserted']==2
+    assert ingest(admin,payload(b,'realm-b',amount='15000.00',suffix='5354')).status_code==200
+    older=payload(a);older['captured_at']=(datetime.now(timezone.utc)-timedelta(days=1)).isoformat();older['rows'][0]['amount']='-1.00'
+    assert ingest(admin,older).json()['rejected']==1
+    identifier=admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()['run_id']
+    from backend.app.services.jobs import claim
+    from backend.app.services.reconciliation import process_run
+    process_run(admin.app.state.storage,claim(admin.app.state.storage))
+    groups=admin.get(f'/api/runs/{identifier}/transactions').json()['items']
+    assert len(groups)==2 and all(g['source']['matchStatus']=='suggested' for g in groups)
+
+
+def test_extension_cors_expiry_and_stale_captures(admin):
+    a,_,_,_=setup(admin)
+    response=admin.options(PREFIX+'/exchange',headers={'Origin':ORIGIN,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'})
+    assert response.status_code==204 and response.headers['access-control-allow-origin']==ORIGIN
+    assert admin.options('/api/runs',headers={'Origin':ORIGIN,'Access-Control-Request-Method':'POST'}).status_code==400
+    assert admin.get(PREFIX+'/status',headers={'Origin':'chrome-extension://'+'b'*32}).status_code==403
+    body=payload(a);body['captured_at']=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat();assert ingest(admin,body).status_code==200
+    assert admin.get(PREFIX+'/status',params={'company_id':a['id']}).json()['items'][0]['stale']
+    assert admin.post(PREFIX+'/match',json={'company_id':a['id']}).status_code==409
+    code=admin.post(PREFIX+'/pair',json={'company_ids':[a['id']]}).json()['pairing_code']
+    from backend.app.database import pending_tokens
+    with admin.app.state.storage.connection() as db:db.sa.execute(pending_tokens.update().values(expires=(datetime.now(timezone.utc)-timedelta(minutes=1)).isoformat()))
+    assert admin.post(PREFIX+'/exchange',json={'code':code},headers={'Origin':ORIGIN}).status_code==401
+
+
+def test_pending_runs_and_import_blobs_protected_on_legacy_routes(admin):
+    a,b,_,_=setup(admin)
+    ingest(admin,payload(a));ingest(admin,payload(b,'realm-b',amount='15000.00',suffix='5354'))
+    run_id=admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()['run_id']
+    import_id=admin.app.state.storage.get_run(run_id)['import_id']
+    from backend.app.auth import create_user
+    create_user(admin.app.state.storage,'limited','Limited reviewer','A-long-limited-password-123',role='reviewer',team={'assignment_mode':'selected','company_ids':[a['id']]})
+    admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'limited','password':'A-long-limited-password-123'})
+    assert admin.get('/api/runs/'+run_id).status_code==403
+    assert admin.get('/api/imports/'+import_id).status_code==403
+    assert admin.get('/api/runs').json()['items']==[]

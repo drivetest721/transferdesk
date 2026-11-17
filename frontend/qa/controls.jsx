@@ -1,3 +1,4 @@
+import QboFetchPage from '../src/QboFetchPage.jsx';
 import KeyboardAccess from '../src/KeyboardAccess.jsx';
 import {useNavigation} from '../src/navigation.js';
 import ImportPanel from '../src/ImportPanel.jsx';
@@ -52,4 +53,26 @@ function ImportFixture(){
  return <main style={{padding:24}}><ImportPanel selectedCompany="QA" registry={{companies:[{id:'company-qa',code:'QA',status:'active'}],accounts:[{id:'bank-qa',company_code:'QA',last_four:'0143',name:'Checking',bank_name:'QA bank',account_type:'Bank',effective_active:true}]}} onStart={()=>{}}/></main>;
 }
 function ShortcutFixture(){const route=useNavigation();return <><KeyboardAccess/><main><h1>{route.view}</h1><input placeholder="Example input"/><button onClick={()=>document.getElementById('shortcut-protected').showModal()}>Edit record</button><dialog id="shortcut-protected"><button onClick={()=>document.getElementById('shortcut-protected').close()}>Close edit</button></dialog></main></>;}
-createRoot(document.getElementById('root')).render(<><Tooltips/>{new URLSearchParams(location.search).get('view')==='shortcuts'?<ShortcutFixture/>:new URLSearchParams(location.search).get('view')==='import'?<ImportFixture/>:new URLSearchParams(location.search).get('view')==='date-tables'?<DateTablesFixture/>:new URLSearchParams(location.search).get('view')==='notifications'?<NotificationFixture/>:new URLSearchParams(location.search).get('view')==='dashboard'?<main style={{padding:24}}><Dashboard company={{id:'demo',code:'NGASW',name:'NGASW'}} customerId="demo" registry={{accounts:[]}} profile={{timezone:'Asia/Kolkata'}} canImport={false} onReview={()=>{throw new Error('Demo must not open a real review');}} onImport={()=>{}}/></main>:<Fixture/>}</>);
+function QboFixture(){
+ const [code,setCode]=useState('A');
+ const companies=[{id:'a',code:'A',name:'Company A',customer_id:'c',status:'active'},{id:'b',code:'B',name:'Company B',customer_id:'c',status:'active'}];
+ const registry={companies,customers:[{id:'c',name:'Customer'}],accounts:[{id:'bank-a',company_id:'a',name:'Local Checking A',last_four:'0143',account_type:'Bank',effective_active:true,currency:'USD'},{id:'bank-b',company_id:'b',name:'Local Checking B',last_four:'8899',account_type:'Bank',effective_active:true}]};
+ if(!window.qboTest){
+  window.qboTest={phase:'setup',mappings:[],history:[]};
+  window.fetch=async(raw,options={})=>{
+   const path=new URL(raw).pathname,state=window.qboTest;
+   let data={};
+   const co=path.includes('/companies/a')?'a':'b';
+   const connection=state.phase==='pending'||state.phase==='connected'?{company_id:co,realm_id:'123456789',environment:'production',status:state.phase==='pending'?'awaiting_confirmation':'connected',company_info:{CompanyName:'Verified Company '+co.toUpperCase(),LegalName:'Verified LLC'}}:null;
+   if(path.endsWith('/a')||path.endsWith('/b'))data={setup:{ready:state.phase!=='setup',missing:state.phase==='setup'?['client_id','client_secret','key']:[],problems:[],environment:'production'},connection,mappings:state.mappings,history:state.history};
+   if(path.endsWith('/confirm')){state.phase='connected';data={status:'connected'};}
+   if(path.endsWith('/banks'))data={items:[{Id:'31',Name:'QBO Checking A',FullyQualifiedName:'Bank:QBO Checking A',Active:true,CurrencyRef:{value:'USD'}},{Id:'32',Name:'Closed bank',Active:false}]};
+   if(path.endsWith('/bank-mapping')){const body=JSON.parse(options.body);state.mappings=[{...body,company_id:co}];data={status:'mapped'};}
+   if(path.endsWith('/fetch')){data={id:'fetch-1',created:'2026-11-17T07:00:00Z',realm_id:'123456789',environment:'production',status:'completed',row_count:1,bank_count:1,start_date:'2026-11-01',end_date:'2026-11-17',entity_counts:{Transfer:1},rows:[{id:'leg-1',date:'2026-11-04',bank_name:'Local Checking A',account:'0143',entity_type:'Transfer',qbo_transaction_id:'82',qbo_line_id:'from',description:'Recorded transfer',amount:'-100',currency:'USD'}]};state.history=[data];}
+   if(path.endsWith('/disconnect')){state.phase='setup';state.mappings=[];data={status:'disconnected'};}
+   return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
+  };
+ }
+ return <main style={{padding:20}}><button id="qa-company" onClick={()=>{window.qboTest.phase='setup';setCode(code==='A'?'B':'A');}}>Switch company</button><QboFetchPage company={companies.find(c=>c.code===code)} registry={registry} user={{role:'manager'}} onImport={()=>{}}/></main>;
+}
+createRoot(document.getElementById('root')).render(<><Tooltips/>{new URLSearchParams(location.search).get('view')==='qbo'?<QboFixture/>:new URLSearchParams(location.search).get('view')==='shortcuts'?<ShortcutFixture/>:new URLSearchParams(location.search).get('view')==='import'?<ImportFixture/>:new URLSearchParams(location.search).get('view')==='date-tables'?<DateTablesFixture/>:new URLSearchParams(location.search).get('view')==='notifications'?<NotificationFixture/>:new URLSearchParams(location.search).get('view')==='dashboard'?<main style={{padding:24}}><Dashboard company={{id:'demo',code:'NGASW',name:'NGASW'}} customerId="demo" registry={{accounts:[]}} profile={{timezone:'Asia/Kolkata'}} canImport={false} onReview={()=>{throw new Error('Demo must not open a real review');}} onImport={()=>{}}/></main>:<Fixture/>}</>);

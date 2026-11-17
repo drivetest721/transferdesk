@@ -27,3 +27,15 @@ def bank_activity(storage):
 
 @router.get('/bank-activity')
 def get_bank_activity(request:Request):return bank_activity(request.app.state.storage)
+
+
+@router.get('/statements')
+def saved_statements(request:Request,company:str):
+    from fastapi import HTTPException
+    from .registry import list_registry
+    from .services.statement_sources import freeze_sources
+    storage=request.app.state.storage
+    if not any(c['code']==company for c in list_registry(storage)['companies']):
+        raise HTTPException(404,'Company not found')
+    snapshot=freeze_sources(storage,{'id':'inventory','focus_company':company,'registry_enforced':True,'files':[]})
+    return {'items':[{k:f.get(k) for k in ('company','account','bank_account_id','filename','bytes','row_count','first_date','last_date','source_import_id')} for f in snapshot['files']], 'policy':snapshot['source_policy']}

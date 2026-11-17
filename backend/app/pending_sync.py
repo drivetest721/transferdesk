@@ -1,0 +1,393 @@
+"""Offline pending-feed bridge. No QBO transport, cookies or accounting writes."""
+import csv
+import hashlib
+import io
+import json
+import os
+import secrets
+import uuid
+from datetime import date,datetime,timedelta,timezone
+from decimal import Decimal
+from pathlib import Path
+from fastapi import APIRouter,HTTPException,Request
+from pydantic import BaseModel,ConfigDict,Field,field_validator
+from sqlalchemy import select
+from .database import (pending_mappings as mappings,pending_tokens as tokens,pending_batches as batches,
+    pending_observations as observations,companies,accounts,users,sessions,qbo_connections,runs,imports)
+from .auth import COOKIE,public_user
+from .audit import event
+from .storage import now
+
+PREFIX='/api/qbo/pending-observations'
+router=APIRouter(prefix=PREFIX)
+MAX_BYTES=1024*1024
+def digest(value):return hashlib.sha256(value.encode()).hexdigest()
+def encoded(value):return json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=True)
+def origins():return {s.strip() for s in os.environ.get('QBO_PENDING_EXTENSION_ORIGINS','').split(',') if s.strip()}
+def extension_origin(request):
+    # Chrome host-permission requests can omit Origin on GET. This explicit
+    # identifier is an allowlist check, not a replacement for the paired secret.
+    return request.headers.get('origin') or request.headers.get('x-transfer-desk-extension')
+def utc():return datetime.now(timezone.utc)
+
+
+class PendingBoundaryMiddleware:
+    """Bound before JSON parsing; extension CORS is restricted to bridge routes."""
+    def __init__(self,app):self.app=app
+    async def __call__(self,scope,receive,send):
+        if scope['type']!='http' or not scope['path'].startswith(PREFIX):return await self.app(scope,receive,send)
+        from starlette.responses import JSONResponse,Response
+        headers=dict(scope['headers']);origin=headers.get(b'origin',b'').decode()
+        extension=origin.startswith('chrome-extension://')
+        if extension and origin not in origins():return await JSONResponse({'detail':'Extension origin is not registered'},403)(scope,receive,send)
+        cors={'Access-Control-Allow-Origin':origin,'Vary':'Origin'} if extension else {}
+        if extension and scope['method']=='OPTIONS':return await Response(status_code=204,headers={**cors,'Access-Control-Allow-Methods':'GET, POST','Access-Control-Allow-Headers':'Authorization, Content-Type, X-Transfer-Desk-Extension'})(scope,receive,send)
+        body=b''
+        if scope['method']=='POST':
+            try:declared=int(headers.get(b'content-length',b'0'))
+            except ValueError:declared=MAX_BYTES+1
+            if declared>MAX_BYTES:return await JSONResponse({'detail':'Pending import exceeds 1 MB'},413,headers=cors)(scope,receive,send)
+            while True:
+                message=await receive()
+                if message['type']=='http.disconnect':return
+                body+=message.get('body',b'')
+                if len(body)>MAX_BYTES:return await JSONResponse({'detail':'Pending import exceeds 1 MB'},413,headers=cors)(scope,receive,send)
+                if not message.get('more_body'):break
+            delivered=False
+            async def buffered():
+                nonlocal delivered
+                if not delivered:delivered=True;return {'type':'http.request','body':body,'more_body':False}
+                return await receive()
+        async def outgoing(message):
+            if message['type']=='http.response.start' and extension:
+                message['headers']=[(k,v) for k,v in message['headers'] if k.lower() not in (b'access-control-allow-origin',b'access-control-allow-credentials')]+[(k.encode(),v.encode()) for k,v in cors.items()]
+            await send(message)
+        await self.app(scope,buffered if scope['method']=='POST' else receive,outgoing)
+
+
+def authorized_ids(user):
+    if not user:return set()
+    details=json.loads(user.get('team_details') or '{}')
+    return None if details.get('assignment_mode','all')=='all' else set(details.get('company_ids',[]))
+
+
+def enforce_pending_scope(batch):
+    # Existing CSV access is unchanged; new pending runs must not expose related
+    # company observations through the older run/export/review endpoints.
+    from .audit import context
+    allowed=context.get().get('pending_company_scope')
+    if batch.get('source_kind')=='pending_observations' and allowed is not None:
+        if any(f['company_id'] not in allowed for f in batch['files']):
+            raise HTTPException(403,'Pending run contains a company outside your assigned access')
+
+
+def check_company(storage,user,company_id):
+    allowed=authorized_ids(user)
+    scope=user.get('_pending_scope') if user else []
+    if not user or allowed is not None and company_id not in allowed or scope is not None and company_id not in scope:
+        raise HTTPException(403,'This company is outside your pending-sync access')
+    from .qbo_routes import local_company
+    return local_company(storage,company_id,active=True)
+
+
+def bridge_user(storage,request):
+    """A bridge bearer can authenticate only this narrow route family."""
+    if not request.url.path.startswith(PREFIX):return None
+    auth=request.headers.get('authorization','')
+    if not auth.startswith('Bearer '):return None
+    if extension_origin(request) not in origins():raise HTTPException(403,'Register this extension origin first')
+    with storage.connection() as db:
+        row=db.sa.execute(select(tokens).where(tokens.c.hash==digest(auth[7:]),tokens.c.kind=='access',tokens.c.consumed==False,tokens.c.expires>now())).mappings().first()
+        if not row:return None
+        session=db.sa.execute(select(sessions).where(sessions.c.token_hash==row['session_hash'],sessions.c.revoked==False,sessions.c.expires>now())).mappings().first()
+        user=db.sa.execute(select(users).where(users.c.id==row['user_id'],users.c.status=='active')).mappings().first()
+        if not session or not user or user['role']=='viewer':return None
+        return {**dict(user),'_pending_scope':json.loads(row['scope'])}
+
+
+class Strict(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+class Pair(Strict):
+    company_ids:list[str]=Field(min_length=1,max_length=20)
+class Exchange(Strict):
+    code:str=Field(min_length=32,max_length=100)
+class MappingBody(Strict):
+    company_id:str=Field(min_length=32,max_length=32)
+    bank_account_id:str=Field(min_length=32,max_length=32)
+    realm_id:str=Field(pattern=r'^[A-Za-z0-9_-]{1,40}$')
+    qbo_bank_account_id:str=Field(pattern=r'^[A-Za-z0-9:_-]{1,80}$')
+    ownership_confirmed:bool
+class PendingRow(Strict):
+    source_pending_id:str=Field(min_length=1,max_length=128,pattern=r'^[A-Za-z0-9:_.-]+$')
+    olb_txn_id:str=Field(default='',max_length=128)
+    olb_account_id:str=Field(default='',max_length=128)
+    qbo_bank_account_id:str=Field(default='',max_length=80)
+    txn_date:date
+    amount:Decimal=Field(max_digits=16,decimal_places=2,allow_inf_nan=False)
+    currency:str=Field(default='',pattern=r'^(?:[A-Z]{3})?$')
+    orig_description:str=Field(min_length=1,max_length=2000)
+    display_description:str=Field(default='',max_length=2000)
+    accept_type:str=Field(default='',max_length=40)
+    transfer_flag:bool=False
+    credit_card_payment:bool=False
+    category_id:str=Field(default='',max_length=128)
+    rule_id:str=Field(default='',max_length=128)
+    rule_name:str=Field(default='',max_length=200)
+    category_source:str=Field(default='',max_length=80)
+    suggestion_confidence:str=Field(default='',max_length=80)
+    txn_post_status:str=Field(default='',max_length=80)
+    assessment_status:str=Field(default='',max_length=80)
+    linked_txns:list[str]=Field(default_factory=list,max_length=50)
+    @field_validator('linked_txns')
+    @classmethod
+    def linked_lengths(cls,value):
+        if any(len(v)>128 for v in value):raise ValueError('Linked identifier exceeds 128 characters')
+        return value
+    @field_validator('amount')
+    @classmethod
+    def nonzero(cls,value):
+        if not value:raise ValueError('A pending bank movement must have a nonzero signed amount')
+        return value
+class ImportBody(Strict):
+    batch_id:str=Field(pattern=r'^[A-Za-z0-9_-]{1,64}$')
+    captured_at:datetime
+    capture_method:str=Field(pattern=r'^USER_SUPPLIED_QBO_JSON$')
+    company_id:str=Field(min_length=32,max_length=32)
+    realm_id:str=Field(pattern=r'^[A-Za-z0-9_-]{1,40}$')
+    qbo_bank_account_id:str=Field(pattern=r'^[A-Za-z0-9:_-]{1,80}$')
+    source_file_digest:str=Field(pattern=r'^[a-f0-9]{64}$')
+    declared_total:int|None=Field(default=None,ge=0,le=1000000)
+    observed_item_count:int=Field(ge=0,le=2000)
+    page_start:int=Field(default=0,ge=0)
+    has_more:bool=False
+    pagination_gaps:bool=False
+    rows:list[PendingRow]=Field(max_length=2000)
+    @field_validator('captured_at')
+    @classmethod
+    def capture_time(cls,value):
+        if value.tzinfo is None or value>utc()+timedelta(minutes=5):raise ValueError('Use a timezone-qualified capture timestamp, not a future time')
+        return value.astimezone(timezone.utc)
+
+
+def mapping_for(storage,user,company_id,realm,bank):
+    check_company(storage,user,company_id)
+    with storage.connection() as db:
+        m=db.sa.execute(select(mappings).where(mappings.c.company_id==company_id,mappings.c.realm_id==realm,mappings.c.qbo_bank_account_id==bank)).mappings().first()
+        a=db.sa.execute(select(accounts).where(accounts.c.id==m['bank_account_id'])).mappings().first() if m else None
+    if not m or m['realm_id']!=realm or m['qbo_bank_account_id']!=bank or not a or a['status']!='active' or a['company_id']!=company_id or a['account_type']!='Bank':
+        raise HTTPException(403,'A Manager must explicitly map this realm and bank to an active local bank')
+    return dict(m),dict(a)
+
+
+@router.post('/pair')
+def pair(request:Request,body:Pair):
+    if request.state.user.get('_pending_scope') is not None:
+        raise HTTPException(403,'Pair from the signed-in application, not an extension token')
+    storage=request.app.state.storage
+    for identifier in body.company_ids:check_company(storage,request.state.user,identifier)
+    code=secrets.token_urlsafe(32)
+    session_hash=digest(request.cookies.get(COOKIE,''))
+    with storage.connection() as db:
+        db.sa.execute(tokens.insert().values(hash=digest(code),kind='pair',user_id=request.state.user['id'],session_hash=session_hash,scope=encoded(sorted(set(body.company_ids))),consumed=False,created=now(),expires=(utc()+timedelta(minutes=5)).isoformat()))
+        event(db,'pending_bridge.pair_created','user',request.state.user['id'],details={'company_ids':body.company_ids})
+    return {'pairing_code':code,'expires_in_seconds':300,'scope':body.company_ids}
+
+
+@router.post('/exchange')
+def exchange(request:Request,body:Exchange):
+    if extension_origin(request) not in origins():raise HTTPException(403,'Register the unpacked extension origin on the backend first')
+    storage=request.app.state.storage
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        row=db.sa.execute(select(tokens).where(tokens.c.hash==digest(body.code),tokens.c.kind=='pair',tokens.c.consumed==False,tokens.c.expires>now()).with_for_update()).mappings().first()
+        if not row:raise HTTPException(401,'Pairing code expired or was already used')
+        session=db.sa.execute(select(sessions).where(sessions.c.token_hash==row['session_hash'],sessions.c.revoked==False,sessions.c.expires>now())).mappings().first()
+        user=db.sa.execute(select(users).where(users.c.id==row['user_id'],users.c.status=='active')).mappings().first()
+        if not session or not user or user['role']=='viewer':raise HTTPException(401,'Sign in again before pairing')
+        token=secrets.token_urlsafe(40)
+        db.sa.execute(tokens.update().where(tokens.c.hash==row['hash']).values(consumed=True))
+        expiry=min(datetime.fromisoformat(session['expires']),utc()+timedelta(minutes=30)).isoformat()
+        db.sa.execute(tokens.insert().values(hash=digest(token),kind='access',user_id=user['id'],session_hash=row['session_hash'],scope=row['scope'],consumed=False,created=now(),expires=expiry))
+        event(db,'pending_bridge.paired','user',user['id'])
+    return {'access_token':token,'expires_at':expiry,'user':{k:user[k] for k in ('display_name','role')}}
+
+
+@router.post('/mapping')
+def save_mapping(request:Request,body:MappingBody):
+    user=request.state.user
+    if user['role'] not in ('manager','developer') or user.get('_pending_scope') is not None:raise HTTPException(403,'A signed-in Manager must map pending sources')
+    storage=request.app.state.storage;co=check_company(storage,user,body.company_id)
+    if not body.ownership_confirmed:raise HTTPException(422,'Confirm the realm and bank ownership')
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        bank=db.sa.execute(select(accounts).where(accounts.c.id==body.bank_account_id)).mappings().first()
+        if not bank or bank['company_id']!=co['id'] or bank['account_type']!='Bank' or bank['status']!='active':raise HTTPException(422,'Choose an active bank belonging to this company')
+        connection=db.sa.execute(select(qbo_connections).where(qbo_connections.c.company_id==co['id'])).mappings().first()
+        configured=json.loads(co.get('details') or '{}').get('qbo_realm_id')
+        if configured and configured!=body.realm_id or connection and connection['realm_id']!=body.realm_id:raise HTTPException(409,'Realm conflicts with this company configuration')
+        existing=list(db.sa.execute(select(mappings)).mappings())
+        for m in existing:
+            if m['realm_id']==body.realm_id and m['company_id']!=co['id'] or m['company_id']==co['id'] and m['realm_id']!=body.realm_id:raise HTTPException(409,'A realm must identify exactly one local company')
+            if m['bank_account_id']==bank['id'] or (m['realm_id'],m['qbo_bank_account_id'])==(body.realm_id,body.qbo_bank_account_id):
+                if (m['company_id'],m['bank_account_id'],m['realm_id'],m['qbo_bank_account_id'])==(body.company_id,body.bank_account_id,body.realm_id,body.qbo_bank_account_id):return dict(m)
+                raise HTTPException(409,'This bank identity is already mapped; existing provenance cannot be silently reassigned')
+        value={'id':uuid.uuid4().hex,**body.model_dump(exclude={'ownership_confirmed'}),'created':now()}
+        db.sa.execute(mappings.insert().values(**value));event(db,'pending_bridge.bank_mapped','bank_account',bank['id'],after=value)
+    return value
+
+
+@router.post('/disconnect')
+def disconnect(request:Request):
+    token=request.headers.get('authorization','')
+    if not token.startswith('Bearer '):raise HTTPException(422,'Disconnect this extension using its paired credential')
+    with request.app.state.storage.connection() as db:
+        db.sa.execute(tokens.update().where(tokens.c.hash==digest(token[7:])).values(consumed=True))
+        event(db,'pending_bridge.disconnected','user',request.state.user['id'])
+    return {'disconnected':True}
+
+
+def coverage(body):
+    complete=(body.declared_total is not None and body.observed_item_count==len(body.rows)==body.declared_total and body.page_start==0 and not body.has_more and not body.pagination_gaps)
+    return complete, 'Declared coverage supplied; user-provided evidence, not independently verified QBO completeness.' if complete else 'Partial or unknown coverage: declared total, observed rows or pagination do not establish a complete snapshot.'
+
+
+@router.post('/import')
+def import_pending(request:Request,body:ImportBody):
+    storage=request.app.state.storage;user=request.state.user
+    m,bank=mapping_for(storage,user,body.company_id,body.realm_id,body.qbo_bank_account_id)
+    if body.observed_item_count!=len(body.rows):raise HTTPException(422,'Observed item count must equal supplied rows')
+    if len({r.source_pending_id for r in body.rows})!=len(body.rows):raise HTTPException(422,'Repeated source IDs in one batch are ambiguous; supply each observed ID once')
+    if body.declared_total is not None and len(body.rows)>body.declared_total:raise HTTPException(422,'Supplied rows exceed the declared total')
+    if bank['currency'] and any(r.currency and r.currency!=bank['currency'] for r in body.rows):raise HTTPException(422,'Observed currency conflicts with the registered bank')
+    for row in body.rows:
+        if row.qbo_bank_account_id and row.qbo_bank_account_id!=body.qbo_bank_account_id:raise HTTPException(422,'An observed row names a different bank account')
+    data=body.model_dump(mode='json');payload_hash=digest(encoded(data));complete,reason=coverage(body)
+    counts=dict(inserted=0,unchanged=0,updated=0,rejected=0,ambiguous=0)
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        old=db.sa.execute(select(batches).where(batches.c.id==body.batch_id)).mappings().first()
+        if old:
+            if old['mapping_id']!=m['id'] or old['payload_hash']!=payload_hash:raise HTTPException(409,'Batch ID already identifies different source content')
+            return {**json.loads(old['data'])['result'],'inserted':0,'updated':0,'unchanged':len(body.rows),'retry':True}
+        for row in body.rows:
+            value=row.model_dump(mode='json');identity=digest(encoded([body.realm_id,body.qbo_bank_account_id,row.source_pending_id]));row_hash=digest(encoded(value))
+            previous=db.sa.execute(select(observations).where(observations.c.id==identity)).mappings().first()
+            stored={**value,'realm_id':body.realm_id,'qbo_bank_account_id':body.qbo_bank_account_id,'capture_method':body.capture_method,'captured_at':body.captured_at.isoformat(),'batch_id':body.batch_id,'source_file_digest':body.source_file_digest,'source_kind':'pending_bank_feed_observation','book_status':'unknown','posting_instruction':False}
+            if previous and datetime.fromisoformat(json.loads(previous['data'])['captured_at'])>body.captured_at:
+                counts['rejected']+=1;continue
+            if previous:
+                changed=previous['observation_hash']!=row_hash;counts['updated' if changed else 'unchanged']+=1
+                db.sa.execute(observations.update().where(observations.c.id==identity).values(observation_hash=row_hash,data=encoded(stored),last_seen_at=now()))
+                if changed:event(db,'pending_observation.changed','pending_observation',identity,before=json.loads(previous['data']),after=stored)
+            else:
+                counts['inserted']+=1
+                db.sa.execute(observations.insert().values(id=identity,mapping_id=m['id'],source_pending_id=row.source_pending_id,observation_hash=row_hash,data=encoded(stored),first_seen_at=now(),last_seen_at=now()))
+        result={**counts,'batch_id':body.batch_id,'complete':complete and not counts['rejected'],'reason':reason if not counts['rejected'] else 'Older observations were rejected; this batch is not complete.','observed':len(body.rows),'declared':body.declared_total,'match_run_id':None}
+        db.sa.execute(batches.insert().values(id=body.batch_id,mapping_id=m['id'],payload_hash=payload_hash,data=encoded({**data,'result':result}),created=now()))
+        event(db,'pending_observations.imported','pending_batch',body.batch_id,details={**result,'company_id':body.company_id,'capture_method':body.capture_method})
+    return result
+
+
+@router.get('/status')
+def status(request:Request,company_id:str|None=None,accept_type:str=''):
+    storage=request.app.state.storage;user=request.state.user
+    if company_id:check_company(storage,user,company_id)
+    items=[]
+    with storage.connection() as db:
+        rows=list(db.sa.execute(select(mappings)).mappings())
+        for m in rows:
+            if company_id and m['company_id']!=company_id:continue
+            try:co=check_company(storage,user,m['company_id'])
+            except HTTPException:continue
+            bank=db.sa.execute(select(accounts).where(accounts.c.id==m['bank_account_id'])).mappings().first()
+            if not bank or bank['status']!='active':continue
+            recent=list(db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==m['id']).order_by(batches.c.created.desc())).scalars())
+            latest=max((json.loads(v) for v in recent),key=lambda v:v['captured_at'],default=None)
+            staged=[json.loads(v) for v in db.sa.execute(select(observations.c.data).where(observations.c.mapping_id==m['id'])).scalars()]
+            counts={key:sum(r['accept_type']==key for r in staged) for key in ('ADD','MATCH','TRANSFER') if any(r['accept_type']==key for r in staged)}
+            visible=latest['rows'] if latest else []
+            counts={key:sum(r['accept_type']==key for r in visible) for key in ('ADD','MATCH','TRANSFER') if any(r['accept_type']==key for r in visible)}
+            filtered=[r for r in visible if not accept_type or r['accept_type']==accept_type]
+            stale=bool(latest and datetime.fromisoformat(latest['captured_at'])<utc()-timedelta(hours=24))
+            items.append({**dict(m),'company':co['code'],'bank':bank['name'],'account':bank['last_four'],'source':'Captured pending observations','as_of':latest['captured_at'] if latest else None,'observed':latest['observed_item_count'] if latest else None,'declared':latest['declared_total'] if latest else None,'complete':latest['result']['complete'] if latest else None,'coverage':latest['result']['reason'] if latest else 'Unknown / Not synced','stale':stale,'retained_observations':len(staged),'accept_types':counts,'rows':filtered[:100],'error_count':latest['result']['rejected'] if latest else None,'match_run_id':latest['result'].get('match_run_id') if latest else None})
+    return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'live_capture_enabled':False,'qbo_write_back':False}
+
+
+class MatchBody(Strict):
+    company_id:str
+
+
+def link_run(db,files,run_id):
+    for batch_id in {r['batch_id'] for f in files for r in f['pending_rows']}:
+        stored=db.sa.execute(select(batches).where(batches.c.id==batch_id)).mappings().one()
+        data=json.loads(stored['data']);data['result']['match_run_id']=run_id
+        db.sa.execute(batches.update().where(batches.c.id==batch_id).values(data=encoded(data)))
+
+
+@router.post('/match')
+def match_pending(request:Request,body:MatchBody):
+    """Materialize only pending observations to the existing raw-file contract."""
+    storage=request.app.state.storage;user=request.state.user
+    focus=check_company(storage,user,body.company_id)
+    from .registry import list_registry
+    from .company_periods import ensure_period_access
+    registry=list_registry(storage)
+    eligible={c['id']:c for c in registry['companies'] if c['customer_id']==focus['customer_id'] and c['status']=='active' and c['customer_active']}
+    eligible={key:co for key,co in eligible.items() if (authorized_ids(user) is None or key in authorized_ids(user)) and (user.get('_pending_scope') is None or key in user['_pending_scope'])}
+    registry={**registry,'companies':list(eligible.values()),'accounts':[a for a in registry['accounts'] if a['company_id'] in eligible]}
+    files=[];all_rows=[]
+    with storage.connection() as db:
+        for m in db.sa.execute(select(mappings).order_by(mappings.c.id)).mappings():
+            if m['company_id'] not in eligible:continue
+            bank=next((a for a in registry['accounts'] if a['id']==m['bank_account_id'] and a['effective_active']),None)
+            if not bank:continue
+            captures=[json.loads(v) for v in db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==m['id']).order_by(batches.c.created.desc())).scalars()]
+            latest=max(captures,key=lambda v:v['captured_at'],default=None)
+            if not latest or datetime.fromisoformat(latest['captured_at'])<utc()-timedelta(hours=24):continue
+            latest_ids={r['source_pending_id'] for r in latest['rows']}
+            rows=[]
+            for record in db.sa.execute(select(observations).where(observations.c.mapping_id==m['id']).order_by(observations.c.source_pending_id)).mappings():
+                row=json.loads(record['data'])
+                if row['source_pending_id'] not in latest_ids:continue
+                if datetime.fromisoformat(row['captured_at'])<utc()-timedelta(hours=24):continue
+                rows.append(row)
+            if not rows:continue
+            co=eligible[m['company_id']]
+            # Currency must not be collapsed across rows: the current engine has
+            # file-level metadata, so refuse mixed known currencies for one bank.
+            currencies={r['currency'] for r in rows}
+            if len(currencies)>1:raise HTTPException(409,'Mixed currencies in a pending bank; resolve before matching')
+            currency=next(iter(currencies),'')
+            all_rows.extend((co['code'],r['txn_date']) for r in rows)
+            output=io.StringIO(newline='');writer=csv.writer(output);writer.writerow(['Date','Description','Amount','Currency'])
+            writer.writerows((r['txn_date'],r['orig_description'],r['amount'],r['currency']) for r in rows)
+            content=output.getvalue().encode('utf-8')
+            files.append({'company':co['code'],'company_id':co['id'],'company_version':co['version'],'bank_account_id':bank['id'],'account_version':bank['version'],'account':bank['last_four'],'account_type':'Bank','currency':currency,'ownership_verified':bank['ownership_verified'],'role':'raw','filename':f"Pending_{co['code']}_{bank['last_four']}.csv",'bytes':len(content),'sha256':hashlib.sha256(content).hexdigest(),'pending_rows':rows,'_content':content})
+    if not any(f['company_id']==focus['id'] for f in files):raise HTTPException(409,'No recent pending observations for this company; import a current fixture first')
+    try:ensure_period_access(storage,[co for co,_ in all_rows],all_rows)
+    except ValueError as exc:raise HTTPException(409,str(exc))
+    fingerprint=digest(encoded([focus['id'],[(f['company_id'],f['bank_account_id'],f['company_version'],f['account_version'],f['sha256'],[(r['source_pending_id'],digest(encoded({k:v for k,v in r.items() if k not in ('captured_at','batch_id','source_file_digest')}))) for r in f['pending_rows']]) for f in files]]))
+    # Serialize materialization, preventing concurrent duplicate run/review sets.
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        for run in db.sa.execute(select(runs).where(runs.c.status.in_(['queued','running','completed']))).mappings():
+            config=json.loads(run['config'])
+            if config.get('_source_snapshot',{}).get('pending_fingerprint')==fingerprint:
+                link_run(db,files,run['id'])
+                return {'run_id':run['id'],'reused':True}
+        identifier=uuid.uuid4().hex;folder=storage.root/'imports'/identifier;folder.mkdir(parents=True)
+        for f in files:
+            path=folder/f['filename'];path.write_bytes(f.pop('_content'));f['path']=str(path)
+        batch={'id':identifier,'created':now(),'focus_company':focus['code'],'files':files,'registry_enforced':True,'registry_snapshot':registry,'status':'validated','errors':[],'source_kind':'pending_observations','source':'Captured pending observations (user-supplied JSON; not QBO book entries)','pending_fingerprint':fingerprint}
+        from .services.imports import validate_batch
+        batch['summary']=validate_batch(batch,folder/'validation',storage)
+        # Save original synthetic CSV bytes using the existing import/blob tables
+        # in this same transaction; never represent them as antivirus-scanned uploads.
+        from .database import uploaded_files
+        db.sa.execute(imports.insert().values(id=identifier,created=batch['created'],data=encoded(batch)))
+        for f in files:db.sa.execute(uploaded_files.insert().values(id=uuid.uuid4().hex,import_id=identifier,company_id=f['company_id'],bank_account_id=f['bank_account_id'],filename=f['filename'],role='raw',sha256=f['sha256'],byte_count=f['bytes'],content=Path(f['path']).read_bytes(),details=encoded(f)))
+        run_id=uuid.uuid4().hex;config={'date_from':None,'date_to':None,'supplement_categorized':False,'_source_snapshot':batch}
+        db.sa.execute(runs.insert().values(id=run_id,import_id=identifier,status='queued',created=now(),updated=now(),config=encoded(config)))
+        link_run(db,files,run_id)
+        event(db,'pending_observations.match_queued','run',run_id,details={'import_id':identifier,'company_id':focus['id'],'source_kind':'pending_observations'})
+    return {'run_id':run_id,'reused':False}

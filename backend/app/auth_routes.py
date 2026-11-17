@@ -43,7 +43,8 @@ def bootstrap(request:Request,body:Bootstrap):
 @router.post('/login')
 def login(request:Request,response:Response,body:Login):
     token,user=sign_in(request.app.state.storage,body.username.strip(),body.password)
-    response.set_cookie(COOKIE,token,httponly=True,secure=request.url.scheme=='https',samesite='strict',max_age=12*60*60)
+    # Intuit returns via a top-level GET. OAuth state is bound to this session.
+    response.set_cookie(COOKIE,token,httponly=True,secure=request.url.scheme=='https',samesite='lax',max_age=12*60*60)
     return user
 
 

@@ -4,6 +4,9 @@ REVIEWERS={'reviewer',*MANAGERS}
 
 
 def permitted(role,method,path):
+    if path.startswith('/api/qbo/') and method=='POST':
+        if path.endswith(('/authorize','/confirm','/disconnect','/bank-mapping')):return role in MANAGERS
+        return role in REVIEWERS
     if path.startswith('/api/admin/request-logs'):
         return role=='developer'
     if role=='viewer' and method=='GET' and (path in ('/api/admin/users','/api/admin/audit','/api/admin/notifications','/api/admin/notifications/deliveries') or path.startswith('/api/admin/notifications/deliveries/')):

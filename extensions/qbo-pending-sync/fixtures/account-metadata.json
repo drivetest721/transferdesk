@@ -1,0 +1,13 @@
+{
+  "realmId": "fixture-realm-a",
+  "accounts": [
+    {
+      "id": "564",
+      "numTxnToReview": 434
+    },
+    {
+      "id": "567",
+      "numTxnToReview": 559
+    }
+  ]
+}

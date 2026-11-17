@@ -41,6 +41,8 @@ class ScoringMixin:
         if not unique:
             score = min(score, 60)
             reasons.append('Competing counterpart transactions')
+        if not self.transfer_evidence(a) or not self.transfer_evidence(b):
+            reasons.append('Transfer evidence is present on one bank only; compare the other bank description manually')
         if any((t['duplicate_count'] > 1 for t in (a, b))):
             score = min(score, 49)
             reasons.append('Repeated source observations')

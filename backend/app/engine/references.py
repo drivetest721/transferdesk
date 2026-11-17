@@ -210,7 +210,10 @@ class ReferencesMixin:
     def current_evidence_allows_pair(self, a, b):
         ar, _ = self.bank_transfer_references(a['description'], a['cents'])
         br, _ = self.bank_transfer_references(b['description'], b['cents'])
-        return (self.historical_pair_allowed(a, b) or bool(ar or br)) and self.transfer_evidence(a) and self.transfer_evidence(b)
+        # A receiving bank can legitimately say only "Deposit". Either bank's
+        # reference/transfer evidence may admit a candidate; strict identity
+        # checks below still decide whether it can be identified or suggested.
+        return (self.historical_pair_allowed(a, b) or bool(ar or br)) and bool(ar or br or self.transfer_evidence(a) or self.transfer_evidence(b))
 
     def bank_identity_support(self, a, b):
         """Identity decision, independent of score, formatting, posting approval and currency completeness."""

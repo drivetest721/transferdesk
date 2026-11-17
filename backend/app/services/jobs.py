@@ -8,9 +8,12 @@ def enqueue(storage,request):
     validate_batch_active(storage,storage.get_import(request.import_id))
     from ..company_periods import ensure_period_access
     batch=storage.get_import(request.import_id)
+    from .statement_sources import freeze_sources
+    batch=freeze_sources(storage,batch)
     permissions=ensure_period_access(storage,[f['company'] for f in batch['files']])
     identifier=uuid.uuid4().hex
     config=request.model_dump(mode='json',exclude={'import_id'})
+    config['_source_snapshot']=batch
     with storage.connection(immediate=True) as db:
         db.execute('INSERT INTO runs(id,import_id,status,created,updated,config) VALUES(?,?,?,?,?,?)',
                    (identifier,request.import_id,'queued',now(),now(),json.dumps(config)))

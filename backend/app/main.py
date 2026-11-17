@@ -1,4 +1,6 @@
 from .import_templates import router as import_template_router
+from .qbo_routes import router as qbo_router
+from .pending_sync import router as pending_router,PendingBoundaryMiddleware
 from .company_periods import router as company_period_router
 from .bank_activity import router as bank_activity_router
 from .bank_exceptions import router as exception_router,flagged_result
@@ -72,6 +74,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.add_middleware(UploadBodyLimitMiddleware)
     app.add_middleware(CORSMiddleware,allow_origins=os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),
                        allow_methods=['GET','POST'],allow_headers=['Content-Type'],allow_credentials=True,expose_headers=['Content-Disposition','X-Request-ID'])
+    app.add_middleware(PendingBoundaryMiddleware)
     app.include_router(admin_router)
     app.include_router(auth_router)
     app.include_router(preferences_router)
@@ -82,17 +85,31 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(activity_router)
     app.include_router(notification_router)
     app.include_router(inbox_router)
+    app.include_router(qbo_router)
+    app.include_router(pending_router)
+    from fastapi.exceptions import RequestValidationError
+    from fastapi.exception_handlers import request_validation_exception_handler
+    from fastapi.responses import JSONResponse
+    @app.exception_handler(RequestValidationError)
+    async def safe_pending_validation(request,exc):
+        if request.url.path.startswith('/api/qbo/pending-observations'):
+            return JSONResponse({'detail':[{'loc':list(e['loc']),'msg':e['msg'],'type':e['type']} for e in exc.errors()]},422)
+        return await request_validation_exception_handler(request,exc)
     storage.root.mkdir(parents=True,exist_ok=True)
     install_http_logging(app,storage,auth_required,os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),configure_logging(storage.root))
 
     def batch_or_404(identifier):
         batch=storage.get_import(identifier)
         if not batch:raise HTTPException(404,'Import not found')
+        from .pending_sync import enforce_pending_scope
+        enforce_pending_scope(batch)
         return batch
 
     def run_or_404(identifier,completed=False):
         run=storage.get_run(identifier)
         if not run:raise HTTPException(404,'Run not found')
+        from .pending_sync import enforce_pending_scope
+        enforce_pending_scope(json.loads(run['config']).get('_source_snapshot',{}))
         if completed and run['status']!='completed':raise HTTPException(409,'Matching has not completed')
         return run
 
@@ -186,14 +203,18 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         from .registry import list_registry
         company_lookup={c['code']:c for c in list_registry(storage)['companies']}
         with storage.connection() as db:
-            records=db.sa.execute(select(run_table.c.id,run_table.c.status,run_table.c.created,import_table.c.data).join(import_table,import_table.c.id==run_table.c.import_id).order_by(run_table.c.created.desc())).mappings()
+            records=db.sa.execute(select(run_table.c.id,run_table.c.status,run_table.c.created,run_table.c.config,import_table.c.data).join(import_table,import_table.c.id==run_table.c.import_id).order_by(run_table.c.created.desc())).mappings()
             items=[]
             for r in records:
                 if status and r['status']!=status:continue
                 batch=json.loads(r['data']);co=company_lookup.get(batch['focus_company'],{})
                 if company and batch['focus_company']!=company:continue
                 if customer_id and co.get('customer_id')!=customer_id:continue
-                items.append({'id':r['id'],'status':r['status'],'created':r['created'],'company':batch['focus_company'],'customer_id':co.get('customer_id'),'file_count':len(batch.get('files',[]))})
+                sources=json.loads(r['config']).get('_source_snapshot',batch)
+                from .pending_sync import enforce_pending_scope
+                try:enforce_pending_scope(sources)
+                except HTTPException:continue
+                items.append({'id':r['id'],'status':r['status'],'created':r['created'],'company':batch['focus_company'],'customer_id':co.get('customer_id'),'file_count':len(sources.get('files',[]))})
                 if len(items)>=50:break
         return {'items':items}
 

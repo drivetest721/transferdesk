@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pending import</title><link rel="stylesheet" href="popup.css"></head><body>
+<h1>Transfer Desk</h1><p class="notice"><b>Fixture/import mode — live QBO capture disabled</b></p>
+<label for="backend">Local backend URL</label><input id="backend" value="http://127.0.0.1:8000" placeholder="http://127.0.0.1:8000">
+<p class="muted" id="origin"></p><label for="code">One-time pairing code from the application</label><input id="code" type="password" autocomplete="off" placeholder="Paste the five-minute pairing code">
+<div class="actions"><button id="pair">Pair extension</button><button id="check">Check connection</button><button id="disconnect">Disconnect</button></div><p id="user">Not paired</p>
+<label id="company-label">Company / realm</label><div id="company" class="select"></div><label id="bank-label">Mapped bank account</label><div id="bank" class="select"></div>
+<label for="fixture">Pending transactions JSON (maximum 1 MB)</label><input id="fixture" type="file" accept=".json,application/json">
+<label for="metadata">Optional account metadata JSON (maximum 1 MB)</label><input id="metadata" type="file" accept=".json,application/json">
+<p class="muted">Only selected JSON fields are sent to your local application. No QBO page, login, cookie or network response is accessed. Repeated clicks on the same selection retry the same batch.</p>
+<div class="actions"><button id="sync" class="primary" disabled>Sync Pending Transactions</button></div><p id="result" role="status" aria-live="polite"></p>
+<script type="module" src="popup.mjs"></script></body></html>

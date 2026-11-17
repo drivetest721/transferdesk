@@ -1,4 +1,4 @@
-import {demoDashboard} from './dashboardDemo.js';
+import {demoDashboard} from '../test-fixtures/dashboardDemo.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dashboardMetrics,ownerMetrics,referenceOutcomes} from './dashboard.js';

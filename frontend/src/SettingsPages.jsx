@@ -16,7 +16,12 @@ import SmartTable from './SmartTable.jsx';
 import CollapsiblePanel from './CollapsiblePanel.jsx';
 
 
-function SaveBar({dirty,busy,onDiscard}){return <div className="settings-save"><span>{dirty?'Unsaved changes':'All changes saved'}</span><div><button className="button" type="button" onClick={onDiscard} disabled={!dirty||busy}>Discard</button><button className="button primary" disabled={!dirty||busy}>{busy?'Saving…':'Save changes'}</button></div></div>;}
+function SaveBar({dirty,busy,onDiscard}){return <div className="settings-save">
+<span>{dirty?'Unsaved changes':'All changes saved'}</span>
+<div>
+<button className="button" type="button" onClick={onDiscard} disabled={!dirty||busy}>Discard</button><button className="button primary" disabled={!dirty||busy}>{busy?'Saving…':'Save changes'}</button>
+</div>
+    </div>;}
 
 export default function SettingsPages({section,onSection,user,onUserUpdated,registry,onRegistryRefresh,onPolicyUpdated,customerId,companyId,onSelectCustomer,onSelectCompany}){
  const [saved,setSaved]=useState(null),[draft,setDraft]=useState(null),[policy,setPolicy]=useState(null),[policySaved,setPolicySaved]=useState(null),[mappings,setMappings]=useState(null),[pairDraft,setPairDraft]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
