@@ -1,7 +1,7 @@
 export const SETTINGS_SECTIONS=[
  {id:'profile',label:'My profile',group:'Personal'},
  {id:'companies',label:'Companies & banks',group:'Workspace',manager:true},
- {id:'team',label:'Team access',group:'Workspace',manager:true},
+ {id:'team',label:'Team access',group:'Workspace'},
  {id:'intercompany',label:'Intercompany accounts',group:'Workspace'},
  {id:'rules',label:'Matching preferences',group:'Workspace'},
  {id:'notifications',label:'Notifications',group:'Workspace'},

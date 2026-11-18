@@ -4,9 +4,11 @@ import React,{useId,useLayoutEffect,useRef,useState} from 'react';
 function useChartWidth(minimum,active=true){const ref=useRef(null),[width,setWidth]=useState(minimum);useLayoutEffect(()=>{if(!ref.current)return;const measure=()=>setWidth(Math.max(minimum,Math.round(ref.current.clientWidth)));measure();const observer=new ResizeObserver(measure);observer.observe(ref.current);return()=>observer.disconnect();},[minimum,active]);return [ref,width];}
 const monthName=value=>new Date(value+'-01T12:00:00').toLocaleDateString('en-US',{month:'short',year:'numeric'});
 
+function EmptyChart({label,height=260}){return <div className="empty-chart-plot"><svg viewBox={`0 0 620 ${height}`} role="img" aria-label={label+' - no data'}>{Array.from({length:5},(_,i)=><line key={i} x1="42" x2="604" y1={26+i*(height-80)/4} y2={26+i*(height-80)/4} stroke="#e5ecef"/>)}<line x1="42" x2="42" y1="26" y2={height-54} stroke="#d6e1e7"/></svg></div>;}
+
 export function BankMonthChart({banks,months,bankLabel,entries=[]}){
  const [plotRef,available]=useChartWidth(620,!!banks.length&&!!months.length),prefix=useId().replace(/:/g,'');
- if(!banks.length||!months.length)return <p className="empty">No bank transactions in this selection.</p>;
+ if(!banks.length||!months.length)return <EmptyChart label="Monthly activity by bank" height={340}/>;
  const width=Math.max(available,months.length*banks.length*48+80),height=340,left=44,right=16,top=26,bottom=72,plotHeight=height-top-bottom,plotWidth=width-left-right;
  const values=months.map(m=>banks.map(bank=>{const selected=entries.filter(e=>String(e.source.account||'Unknown')===bank.account&&e.source.date?.startsWith(m.month));return {bank,selected,total:selected.length,counts:Object.fromEntries(PROCESS_SERIES.map(([key])=>[key,selected.filter(e=>e.bucket===key).length]))};}));
  const maximum=Math.max(1,...values.flat().map(value=>value.total)),step=Math.max(1,Math.ceil(maximum/4)),ceiling=step*4,groupWidth=plotWidth/months.length,barWidth=Math.min(40,(groupWidth-24)/banks.length);
@@ -23,9 +25,9 @@ export function BankMonthChart({banks,months,bankLabel,entries=[]}){
 }
 
 export function MatchingOutcomeChart({groups,label}){
- const [plotRef,available]=useChartWidth(470);
+ const [plotRef,available]=useChartWidth(470,groups.some(group=>group.total>0));
  const keys=['matched','suggested','missing'],names={matched:'Engine matched',suggested:'Suggested',missing:'Counterpart missing / classification needed'},palette={matched:'#368d54',suggested:'#d6a53c',missing:'#ca7770'};
- if(!groups.length)return <p className="empty">No new matching work in this selection.</p>;
+ if(!groups.some(group=>group.total>0))return <EmptyChart label={label}/>;
  const width=available,height=260,left=40,top=30,bottom=58,plotHeight=height-top-bottom,step=Math.max(1,Math.ceil(Math.max(1,...groups.map(g=>g.total))/4)),maximum=step*4,spacing=(width-left-20)/groups.length;
  return <><div className="owner-bank-legend">{keys.map(key=><span key={key}><i style={{background:palette[key]}}/>{names[key]}</span>)}</div><div ref={plotRef} className="owner-insight-chart-scroll"><svg className="owner-insight-columns" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>{Array.from({length:5},(_,i)=>{const y=top+plotHeight-i*step/maximum*plotHeight;return <g key={i}><line x1={left} x2={width-20} y1={y} y2={y} stroke="#e4ebee"/><text x={left-9} y={y+4} textAnchor="end">{i*step}</text></g>;})}{groups.map((group,i)=>{const x=left+spacing*(i+.5);let previous=0;return <g key={group.key}><text x={x} y={top+plotHeight-group.total/maximum*plotHeight-9} textAnchor="middle" className="owner-insight-value">{group.total}</text>{keys.map(key=>{const h=group[key]/maximum*plotHeight,y=top+plotHeight-(previous+group[key])/maximum*plotHeight;previous+=group[key];return <g key={key} className="static-chart-column" data-chart-tooltip={JSON.stringify(outcomeTooltip(group,key,names,groups.reduce((total,g)=>total+g.total,0)))} tabIndex={group[key]?0:-1} aria-label={`${group.label}: ${group[key]} ${names[key]}`}><rect x={x-34} y={y} width="68" height={h} fill={palette[key]}/>{h>25&&<text x={x} y={y+h/2+5} textAnchor="middle" style={{fill:'#fff',fontWeight:600}}>{group[key]}</text>}</g>;})}<text x={x} y={height-22} textAnchor="middle">{group.label}</text></g>;})}</svg></div></>;
  /* Drill-down is intentionally disabled for now:
