@@ -229,6 +229,14 @@ class MatchingMixin:
             row = [a['date'], 'Money out' if a['cents'] < 0 else 'Money in', a['account'], a['description'], a['cents'] / 100, mapped]
             frames[sheet].append(row)
             audit.append({'sheet': sheet, 'excel_row': len(frames[sheet]) + 1, 'focus_id': a['id'], 'account': a['account'], 'date': str(a['date']), 'description_references': sorted(refs), 'identified_companies': sorted(companies), 'counterpart_ids': candidate_ids, 'unique_supported_match': unique, 'confidence': score, 'colour': self.confidence_colour(score), 'reasons': reason, 'source_file': a['file'], 'source_row': a['source_row'], 'comment': 'Evidence score, NOT measured match probability. No automatic approval.\nFocus source: ' + a['file'] + ':' + str(a['source_row']) + '\nFocus historical actions: ' + ' | '.join((r['action'] for r in self.categorized_evidence.get(a['id'], []))) + '\n' + '\n'.join(('Counterpart source: ' + self.by_id[tid]['file'] + ':' + str(self.by_id[tid]['source_row']) + '\nHistorical actions: ' + ' | '.join((r['action'] for r in self.categorized_evidence.get(tid, []))) for tid in candidate_ids))})
+        # Keep the engine's selected identity intact, but retain lower-ranked
+        # eligible pairs for the accountant to compare. Never relax pair checks.
+        for record in audit:
+            source = self.by_id[record['focus_id']]
+            selected_ids = set(record['counterpart_ids'])
+            alternatives = sorted(nodes[source['id']], key=lambda x: (-x[0], x[2]['gap'], x[1]['id']))
+            record['alternative_ids'] = list(dict.fromkeys(b['id'] for _, b, p in alternatives
+                if b['id'] not in selected_ids and p['stage'] == record['sheet']))[:3]
         self.__dict__['export_row_audit'] = audit
         return ({name: pd.DataFrame(values, columns=columns) for name, values in frames.items()}, omitted)
 
@@ -253,7 +261,11 @@ class MatchingMixin:
                 source_record['mapped_counterpart_ids'] = [options[0]['id']] if strong else []
                 source_record['proposal_id'] = options[0]['id'] if options else None
                 source_record['mapping_status'] = 'Suggestions available - not confirmed' if options and (not strong) else 'Not mapped - no valid counterpart'
+                primary_strong = strong
+                primary_id = options[0]['id'] if options else None
+                options.extend(self.by_id[tid] for tid in base.get('alternative_ids', []))
                 for option_index, b in enumerate(options or [None], 1):
+                    strong = bool(primary_strong and b and b['id'] == primary_id)
                     suggestion = bool(b and (not strong))
                     existing = bool(strong and self.existing_qbo_match_corroborated(a, b))
                     currencies = bool(b and a['currency'] and b['currency'] and (a['currency'] == b['currency']))

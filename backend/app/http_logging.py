@@ -37,6 +37,8 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
                 if not user:response=JSONResponse({'detail':'Please sign in'},status_code=401)
                 else:
                     context.set({**context.get(),'user_id':user['id'],'username':user['username'],'role':user['role']})
+                    from .access import build
+                    context.set({**context.get(),'customer_scope':await run_in_threadpool(build,storage,user)})
                     from .pending_sync import authorized_ids
                     context.set({**context.get(),'pending_company_scope':authorized_ids(user)})
                     if user.get('must_change_password') and request.url.path not in ('/api/auth/me','/api/auth/logout','/api/auth/password'):
@@ -49,8 +51,11 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
                 response=await call_next(request)
         except HTTPException as exc:
             response=JSONResponse({'detail':exc.detail},status_code=exc.status_code)
-        except Exception:
-            logger.error('request.failed',extra={'request_id':identifier})
+        except Exception as error:
+            import traceback
+            from pathlib import Path
+            logger.error('request.failed',extra={'request_id':identifier,'error_type':type(error).__name__,
+                         'error_frames':[{'file':Path(frame.filename).name,'function':frame.name,'line':frame.lineno} for frame in traceback.extract_tb(error.__traceback__)]})
             response=JSONResponse({'detail':'The request could not be completed. Give the administrator the request reference.','request_id':identifier},status_code=500)
         try:
             with storage.connection() as db:
@@ -63,5 +68,7 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
                           outcome='failure',details={'route':route,'status':response.status_code,'resource':request.path_params})
         except Exception:logger.error('request_log.unavailable',extra={'request_id':identifier})
         response.headers['X-Request-ID']=identifier
+        response.headers['Cache-Control']='no-store'
+        response.headers['X-Content-Type-Options']='nosniff'
         context.reset(token)
         return response

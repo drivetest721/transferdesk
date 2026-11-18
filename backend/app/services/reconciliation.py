@@ -7,7 +7,20 @@ from .imports import engine_inputs
 
 def process_run(storage,run):
     config=json.loads(run['config'])
+    requester=config.pop('_requested_by',None)
     batch=config.pop('_source_snapshot',None) or storage.get_import(run['import_id'])
+    if requester:
+        from sqlalchemy import select
+        from ..database import users
+        from ..access import build
+        with storage.connection() as db:user=db.sa.execute(select(users).where(users.c.id==requester)).mappings().first()
+        if not user or user['status']!='active':raise ValueError('The requesting user no longer has an active account.')
+        access=build(storage,dict(user))
+        if access is not None and any(f.get('company') not in access['codes'] for f in batch['files']):
+            raise ValueError('The requesting user no longer has access to this customer. Ask an administrator to assign access and run matching again.')
+        details=json.loads(user.get('team_details') or '{}')
+        if access is not None and batch.get('source_kind')=='pending_observations' and details.get('assignment_mode')=='selected' and any(f['company_id'] not in details.get('company_ids',[]) for f in batch['files']):
+            raise ValueError('Pending-company access changed before matching started.')
     from ..registry import validate_batch_active,validate_loaded_accounts,list_registry
     validate_batch_active(storage,batch)
     from .statement_sources import restore_sources

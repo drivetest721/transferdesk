@@ -11,7 +11,7 @@ export async function allPages(path){path+=(path.includes('?')?'&':'?')+'before=
 export async function downloadFile(path,name){const response=await fetch(BASE+path,{credentials:'include'});if(!response.ok)throw new Error('The template file could not be downloaded.');const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export async function downloadRun(runId,filters,decisionsOnly){
  const params=new URLSearchParams(decisionsOnly?{decisions_only:'true'}:Object.fromEntries(Object.entries(filters).filter(([,v])=>v)));
- const response=await fetch(`${BASE}/api/runs/${runId}/export.xlsx?${params}`,{credentials:'include'});
+ const response=await fetch(`${BASE}${runId.startsWith('scope:')?'/api/transfers/export.xlsx':'/api/runs/'+runId+'/export.xlsx'}?${params}`,{credentials:'include'});
  if(!response.ok){if(response.status===401)window.dispatchEvent(new Event('transferdesk-session-expired'));throw new Error('The Excel workbook could not be downloaded. Please try again.');}
  const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;
  a.download=decisionsOnly?'Transfer_Review_Decisions.xlsx':'Transfer_Review.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);

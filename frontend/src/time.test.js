@@ -10,9 +10,10 @@ test('dates include the actual weekday and preserve selected date order',()=>{
  assert.equal(dateOnly(''),'Not available');
 });
 test('timestamp weekday follows the selected timezone at midnight boundaries',()=>{
- assert.equal(dateTime('2026-11-03T20:00:00Z'),'4 Nov 2026 - Wed, 1:30 AM');
- assert.equal(dateTime('2026-11-03T20:00:00Z','UTC'),'3 Nov 2026 - Tue, 8:00 PM');
+ assert.equal(dateTime('2026-11-03T20:00:47Z','UTC'),'3 Nov 2026 - Tue, 8:00:47 PM');
+ assert.equal(dateTime('2026-11-03T20:00:00Z'),'4 Nov 2026 - Wed, 1:30:00 AM');
+ assert.equal(dateTime('2026-11-03T20:00:00Z','UTC'),'3 Nov 2026 - Tue, 8:00:00 PM');
 });
 test('audit details format nested dates without changing ordinary text or numbers',()=>{
- assert.deepEqual(dateValue({details:{opened_date:'2026-11-04'},history:['2026-11-03T20:00:00Z'],note:'Transfer on 2026-11-04',amount:200}),{details:{opened_date:'4 Nov 2026 - Wed'},history:['4 Nov 2026 - Wed, 1:30 AM'],note:'Transfer on 2026-11-04',amount:200});
+ assert.deepEqual(dateValue({details:{opened_date:'2026-11-04'},history:['2026-11-03T20:00:00Z'],note:'Transfer on 2026-11-04',amount:200}),{details:{opened_date:'4 Nov 2026 - Wed'},history:['4 Nov 2026 - Wed, 1:30:00 AM'],note:'Transfer on 2026-11-04',amount:200});
 });

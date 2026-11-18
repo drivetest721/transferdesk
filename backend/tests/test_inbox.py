@@ -12,7 +12,8 @@ def test_mail_environment_aliases(monkeypatch):
     assert smtp_config()['host']=='explicit.example.test'
 
 def test_inbox_recipient_privacy_read_receipts_and_viewer_access(admin):
-    create_user(admin.app.state.storage,'reader@example.test','Reader',PASSWORD,role='viewer')
+    customer=admin.post('/api/admin/customers',json={'name':'Inbox customer'}).json()
+    create_user(admin.app.state.storage,'reader@example.test','Reader',PASSWORD,role='viewer',team={'customer_ids':[customer['id']]})
     create_user(admin.app.state.storage,'other@example.test','Other',PASSWORD,role='viewer')
     body={'name':'Company alert','event_type':'company.created','recipients':['reader@example.test'],'condition':{'metric':'event'}}
     assert admin.post('/api/admin/notifications',json=body).status_code==201

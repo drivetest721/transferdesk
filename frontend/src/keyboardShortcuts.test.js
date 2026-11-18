@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {keyboardShortcut} from './keyboardShortcuts.js';
 test('navigation shortcuts use physical number keys despite modified keyboard characters',()=>{
- const routes=['dashboard','import','transfers','activity','settings/profile','notifications'];
+ const routes=['dashboard','import','transfers','activity','settings/profile','notifications','transactions'];
  routes.forEach((route,i)=>{
   for(const prefix of ['Digit','Numpad'])assert.equal(keyboardShortcut({ctrlKey:true,altKey:true,code:prefix+(i+1),key:'!'}),route);
  });

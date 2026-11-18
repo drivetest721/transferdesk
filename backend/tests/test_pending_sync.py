@@ -121,7 +121,7 @@ def test_selected_company_assignments_and_viewer_cannot_ingest(admin):
     a,b,_,_=setup(admin)
     from backend.app.auth import create_user
     storage=admin.app.state.storage
-    create_user(storage,'scoped','Scoped reviewer','A-long-scoped-password-123',role='reviewer',team={'assignment_mode':'selected','company_ids':[a['id']]})
+    create_user(storage,'scoped','Scoped reviewer','A-long-scoped-password-123',role='reviewer',team={'customer_ids':[a['customer_id']],'assignment_mode':'selected','company_ids':[a['id']]})
     admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'scoped','password':'A-long-scoped-password-123'})
     assert {r['company_id'] for r in admin.get(PREFIX+'/status').json()['items']}=={a['id']}
     assert ingest(admin,payload(b,'realm-b')).status_code==403
@@ -166,7 +166,7 @@ def test_pending_runs_and_import_blobs_protected_on_legacy_routes(admin):
     run_id=admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()['run_id']
     import_id=admin.app.state.storage.get_run(run_id)['import_id']
     from backend.app.auth import create_user
-    create_user(admin.app.state.storage,'limited','Limited reviewer','A-long-limited-password-123',role='reviewer',team={'assignment_mode':'selected','company_ids':[a['id']]})
+    create_user(admin.app.state.storage,'limited','Limited reviewer','A-long-limited-password-123',role='reviewer',team={'customer_ids':[a['customer_id']],'assignment_mode':'selected','company_ids':[a['id']]})
     admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'limited','password':'A-long-limited-password-123'})
     assert admin.get('/api/runs/'+run_id).status_code==403
     assert admin.get('/api/imports/'+import_id).status_code==403

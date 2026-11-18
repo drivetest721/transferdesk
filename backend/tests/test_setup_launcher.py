@@ -8,6 +8,13 @@ def launcher():
     spec=importlib.util.spec_from_file_location('transfer_desk_setup',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
 
+def test_release_marker_accepts_short_and_full_versions(tmp_path,monkeypatch):
+    setup=launcher();monkeypatch.setattr(setup,'ROOT',tmp_path)
+    for marker,expected in [('1','1.0.0'),('1.2','1.2.0'),('1.2.3','1.2.3')]:
+        (tmp_path/'VERSION').write_text(marker,encoding='utf-8')
+        assert setup.release_version()==marker
+
+
 def test_setup_preserves_existing_env_and_keys(tmp_path,monkeypatch):
     setup=launcher();monkeypatch.setattr(setup,'ROOT',tmp_path)
     folder=tmp_path/'backend';folder.mkdir();env=folder/'.env'

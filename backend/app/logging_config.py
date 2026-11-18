@@ -6,7 +6,8 @@ from logging.handlers import RotatingFileHandler
 class JsonFormatter(logging.Formatter):
     def format(self,record):
         return json.dumps({'time':self.formatTime(record),'level':record.levelname,
-                           'event':record.getMessage(),'request_id':getattr(record,'request_id',None)})
+                           'event':record.getMessage(),'request_id':getattr(record,'request_id',None),
+                           'error_type':getattr(record,'error_type',None),'error_frames':getattr(record,'error_frames',None)})
 
 
 def configure_logging(root,component='application'):

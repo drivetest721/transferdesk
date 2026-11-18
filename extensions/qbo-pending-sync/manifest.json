@@ -1,10 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "Transfer Desk Pending Import",
-  "version": "0.1.0",
-  "description": "User-selected JSON transport to local Transfer Desk. Live QBO capture disabled.",
-  "permissions": ["storage"],
-  "host_permissions": ["http://127.0.0.1:8000/*", "http://localhost:8000/*"],
-  "action": {"default_popup": "popup.html", "default_title": "Transfer Desk pending JSON import"},
-  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'"}
+  "name": "AccuVelocity Pending Import",
+  "version": "1.0.0",
+  "description": "User-selected JSON transport to local AccuVelocity. Live QBO capture disabled.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8000/*",
+    "http://localhost:8000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AccuVelocity pending JSON import"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
 }

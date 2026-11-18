@@ -67,7 +67,13 @@ class PendingBoundaryMiddleware:
 
 def authorized_ids(user):
     if not user:return set()
+    if user.get('role') in ('manager','developer'):
+        return set(user['_pending_scope']) if user.get('_pending_scope') is not None else None
+    from .access import current
+    access=current()
     details=json.loads(user.get('team_details') or '{}')
+    if access is not None:
+        return access['companies'] if details.get('assignment_mode','all')=='all' else access['companies']&set(details.get('company_ids',[]))
     return None if details.get('assignment_mode','all')=='all' else set(details.get('company_ids',[]))
 
 
@@ -386,7 +392,8 @@ def match_pending(request:Request,body:MatchBody):
         from .database import uploaded_files
         db.sa.execute(imports.insert().values(id=identifier,created=batch['created'],data=encoded(batch)))
         for f in files:db.sa.execute(uploaded_files.insert().values(id=uuid.uuid4().hex,import_id=identifier,company_id=f['company_id'],bank_account_id=f['bank_account_id'],filename=f['filename'],role='raw',sha256=f['sha256'],byte_count=f['bytes'],content=Path(f['path']).read_bytes(),details=encoded(f)))
-        run_id=uuid.uuid4().hex;config={'date_from':None,'date_to':None,'supplement_categorized':False,'_source_snapshot':batch}
+        from .audit import context
+        run_id=uuid.uuid4().hex;config={'date_from':None,'date_to':None,'supplement_categorized':False,'_source_snapshot':batch,'_requested_by':context.get().get('user_id')}
         db.sa.execute(runs.insert().values(id=run_id,import_id=identifier,status='queued',created=now(),updated=now(),config=encoded(config)))
         link_run(db,files,run_id)
         event(db,'pending_observations.match_queued','run',run_id,details={'import_id':identifier,'company_id':focus['id'],'source_kind':'pending_observations'})

@@ -150,6 +150,9 @@ def get_mappings(request:Request):
     saved=workspace(storage,'intercompany_accounts',[])
     with storage.connection() as db:
         records=db.sa.execute(select(companies).order_by(companies.c.code)).mappings().all()
+    from .access import current
+    scope=current()
+    if scope is not None:records=[r for r in records if r['id'] in scope['companies']]
     pairs=[]
     for i,a in enumerate(records):
         for b in records[i+1:]:

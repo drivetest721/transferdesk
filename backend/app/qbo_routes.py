@@ -23,6 +23,8 @@ def manager(request):
     if not getattr(request.state,'user',None) or request.state.user['role'] not in ('manager','developer'):raise HTTPException(403,'A Manager or Developer must manage QBO connections and bank mappings.')
 
 def local_company(storage,identifier,active=False):
+    from .access import company
+    company(identifier)
     with storage.connection() as db:
         record=db.sa.execute(select(companies,customers.c.status.label('customer_status')).join(customers,customers.c.id==companies.c.customer_id).where(companies.c.id==identifier)).mappings().first()
     if not record:raise HTTPException(404,'Company not found')

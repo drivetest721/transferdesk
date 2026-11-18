@@ -83,10 +83,23 @@ class Storage:
     def get_import(self,identifier):
         with self.connection() as db:
             row=db.execute('SELECT data FROM imports WHERE id=?',(identifier,)).fetchone()
-        return json.loads(row['data']) if row else None
+        if not row:return None
+        value=json.loads(row['data'])
+        from .access import batch,current
+        batch(value);scope=current()
+        from .pending_sync import enforce_pending_scope
+        enforce_pending_scope(value)
+        if scope is not None and value.get('registry_snapshot'):
+            snapshot=value['registry_snapshot']
+            snapshot['customers']=[c for c in snapshot.get('customers',[]) if c['id'] in scope['customers']]
+            snapshot['companies']=[c for c in snapshot.get('companies',[]) if c['id'] in scope['companies']]
+            snapshot['accounts']=[a for a in snapshot.get('accounts',[]) if a['company_id'] in scope['companies']]
+        return value
 
     def save_import(self,batch):
         from .audit import event
+        from .database import statement_transactions
+        parsed=batch.pop('_validated_transactions',[])
         with self.connection() as db:
             db.sa.execute(imports.insert().values(id=batch['id'],created=batch['created'],data=json.dumps(batch)))
             for f in batch['files']:
@@ -94,6 +107,10 @@ class Storage:
                     import_id=batch['id'],company_id=f.get('company_id'),bank_account_id=f.get('bank_account_id'),
                     filename=f['filename'],role=f['role'],sha256=f['sha256'],byte_count=f['bytes'],
                     content=Path(f['path']).read_bytes(),details=json.dumps(f)))
+            source_files={f['path']:f for f in batch['files']}
+            values=[{'import_id':batch['id'],'source_id':t['id'],'company_code':t['company'],'account':t['account'],
+                     'bank_account_id':source_files.get(t['file'],{}).get('bank_account_id'),'data':json.dumps(t,default=str),'created':batch['created']} for t in {t['id']:t for t in parsed}.values()]
+            for offset in range(0,len(values),300):db.sa.execute(statement_transactions.insert(),values[offset:offset+300])
             event(db,'import.validated' if batch['status']=='validated' else 'import.invalid','import',batch['id'],
                   details={'files':len(batch['files']),'summary':batch.get('summary'),'errors':batch.get('errors'),'security_scans':[{'filename':f['filename'],**f['security_scan']} for f in batch['files'] if f.get('security_scan')]})
 
@@ -114,9 +131,17 @@ class Storage:
 
     def get_run(self,identifier):
         with self.connection() as db:row=db.execute('SELECT * FROM runs WHERE id=?',(identifier,)).fetchone()
+        if row:
+            from .access import batch
+            snapshot=json.loads(row['config']).get('_source_snapshot') or self.get_import(row['import_id']) or {}
+            batch(snapshot)
+            from .pending_sync import enforce_pending_scope
+            enforce_pending_scope(snapshot)
         return row
 
     def result(self,run):
+        from .access import batch
+        if run:batch(json.loads(run['config']).get('_source_snapshot') or self.get_import(run['import_id']) or {})
         if not run or run['status']!='completed':raise ValueError('The matching run is not complete')
         if run.get('result_data'):return json.loads(run['result_data'])
         # Legacy compatibility used only during the explicit one-time migration.

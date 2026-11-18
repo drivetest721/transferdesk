@@ -203,8 +203,10 @@ def audit(request:Request,page:int=1,action:str='',entity_id:str='',outcome:str=
     if entity_id:conditions.append(audit_events.c.entity_id==entity_id)
     if outcome:conditions.append(audit_events.c.outcome==outcome)
     with storage.connection() as db:
-        total=db.sa.execute(select(func.count()).select_from(audit_events).where(*conditions)).scalar_one()
-        items=[dict(r) for r in db.sa.execute(select(audit_events).where(*conditions).order_by(audit_events.c.time.desc()).offset((page-1)*50).limit(50)).mappings()]
+        all_items=[dict(r) for r in db.sa.execute(select(audit_events).where(*conditions).order_by(audit_events.c.time.desc())).mappings()]
+    from .access import visible
+    allowed=[r for r in all_items if visible(storage,r)]
+    total=len(allowed);items=allowed[(page-1)*50:page*50]
     for item in items:
         for k in ('before_data','after_data','details'):item[k]=json.loads(item[k]) if item[k] else None
     return {'items':items,'total':total,'page':page}
@@ -226,7 +228,10 @@ def user_list(request:Request):
     with storage.connection() as db:
         last=dict(db.sa.execute(select(audit_events.c.actor_id,func.max(audit_events.c.time)).where(audit_events.c.action=='auth.login').group_by(audit_events.c.actor_id)).all())
         items=[{**public_user(r),'last_sign_in':last.get(r['id'])} for r in db.sa.execute(select(users)).mappings()]
-    return {'items':items,'qbo_posting_enabled':False,'company_assignments_enforce_access':False}
+    from .access import current
+    scope=current()
+    if scope is not None:items=[r for r in items if r['id']==scope['user_id']]
+    return {'items':items,'qbo_posting_enabled':False,'customer_assignments_enforce_access':True,'company_assignments_enforce_access':False}
 
 
 @router.post('/admin/users',status_code=201)
@@ -256,6 +261,8 @@ def user_details(identifier:str,request:Request,body:UserDetails):
         changes={'display_name':body.display_name,'email':body.email,'team_details':validate_team(db,body.team.model_dump(),row['role']),
                  'version':row['version']+1,'updated':now()}
         db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
+        if row['role'] not in ('manager','developer') and set(json.loads(row['team_details'] or '{}').get('customer_ids',[]))!=set(json.loads(changes['team_details']).get('customer_ids',[])):
+            db.sa.execute(sessions.update().where(sessions.c.user_id==identifier).values(revoked=True))
         record={**dict(row),**changes};event(db,'user.details_updated','user',identifier,before=public_user(row),after=public_user(record))
     return public_user(record)
 

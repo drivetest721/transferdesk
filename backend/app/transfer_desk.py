@@ -1,0 +1,112 @@
+"""Read a consistent latest-result view without merging historical reruns."""
+from datetime import datetime,timezone,date
+from typing import Literal
+import json
+from fastapi import APIRouter,Request,Query,HTTPException
+from sqlalchemy import select
+from .database import runs,imports,review_history
+from .registry import list_registry
+from .bank_exceptions import flagged_result
+from .services.results import transaction_groups
+from .engine.downloads import result_workbook
+from fastapi.responses import Response
+
+router=APIRouter(prefix='/api/transfers')
+
+
+def review_for_group(group,reviews):
+    row=group['source'];decision=reviews.get(group['id']) or {}
+    if not decision:
+        decision=next((d for d in reviews.values() if d.get('run_id')==group['run_id'] and d.get('source_id')==row.get('counterpartId') and d.get('counterpart_id')==row['sourceId']),{})
+    return decision
+
+
+def view_state(group,reviews):
+    row=group['source'];choice=review_for_group(group,reviews).get('decision')
+    overrides={'Not a transfer':'excluded','Candidate rejected':'missing','Held for review':'suggested','Check again later':'suggested'}
+    if choice in overrides:return overrides[choice]
+    if row.get('existingMapped') is True:return 'posted'
+    if choice=='Reviewed':return 'approved'
+    from .services.results import status_category
+    return status_category(row)
+
+
+def saved_transfers(storage,customer_id,company='',before=None):
+    from .access import customer,company as require_company
+    customer(customer_id)
+    if company:require_company(company)
+    registry=list_registry(storage)
+    allowed={c['code'] for c in registry['companies'] if c['customer_id']==customer_id}
+    if company and company not in allowed:raise HTTPException(404,'Company not found in the selected customer')
+    latest={}
+    with storage.connection() as db:
+        records=list(db.sa.execute(select(runs,imports.c.data.label('batch_data')).join(imports,imports.c.id==runs.c.import_id)
+            .where(runs.c.status=='completed').order_by(runs.c.created.desc(),runs.c.id.desc())).mappings())
+    from .pending_sync import enforce_pending_scope
+    for record in records:
+        batch=json.loads(record['batch_data']);code=batch['focus_company']
+        if code not in allowed or company and code!=company or code in latest:continue
+        if before:
+            created=datetime.fromisoformat(record['created'].replace('Z','+00:00'))
+            if created.tzinfo is None:created=created.replace(tzinfo=timezone.utc)
+            if created>before:continue
+        sources=json.loads(record['config']).get('_source_snapshot',batch)
+        from .access import batch as require_batch
+        try:require_batch(sources);enforce_pending_scope(sources)
+        except HTTPException:continue
+        latest[code]=dict(record)
+    items=[];reviews={};unclassified=[];seen=set();summaries=[]
+    for code,record in latest.items():
+        result=flagged_result(storage,storage.result(record));saved=storage.reviews(record['id']);summaries.append(result.get('summary'))
+        reviews.update({f"{record['id']}:{source}":value for source,value in saved.items()})
+        for group in transaction_groups(result):
+            source=group['source'];decision=saved.get(group['id'])
+            selected=next((r for r in group['options'] if r['id']==(decision or {}).get('candidate_id')),source)
+            # Exact reciprocal pairs are one transfer, not two table rows. Ambiguous entries stay separate.
+            pair=tuple(sorted([selected['sourceId'],selected['counterpartId']])) if selected.get('matchStatus')=='matched' and selected.get('counterpartId') else (selected['sourceId'],)
+            if pair in seen:continue
+            seen.add(pair)
+            identifier=f"{record['id']}:{group['id']}"
+            items.append({**group,'id':identifier,'transaction_id':group['id'],'run_id':record['id']})
+        unclassified.extend({**r,'id':f"{record['id']}:{r['id']}",'run_id':record['id']} for r in result.get('unclassified',[]))
+    from .transactions import decorate_groups
+    decorate_groups(storage,items)
+    items.sort(key=lambda g:(g['source']['date'],g['id']),reverse=True)
+    history=[]
+    if latest:
+        with storage.connection() as db:
+            for run_id,data in db.sa.execute(select(review_history.c.run_id,review_history.c.data).where(review_history.c.run_id.in_([r['id'] for r in latest.values()]))):
+                value=json.loads(data);history.append({**value,'source_id':f"{run_id}:{value['source_id']}"})
+    timings=[(s.get('timing') or {}).get('processing_seconds') for s in summaries if isinstance(s,dict)]
+    timing={'processing_seconds':sum(timings)} if len(timings)==len(summaries) and timings and all(isinstance(t,(int,float)) and t>=0 for t in timings) else None
+    return {'items':items,'reviews':reviews,'history':history,'timing':timing,'latest_created':max((r['created'] for r in latest.values()),default=None),'unclassified':unclassified,'run_ids':[r['id'] for r in latest.values()],
+        'summary':summaries[0] if len(summaries)==1 else None,'companies':list(latest),'focus_company':company,'customer_id':customer_id,'total':len(items)}
+
+
+@router.get('')
+def transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500),before:datetime|None=None):
+    if before and before.tzinfo is None:before=before.replace(tzinfo=timezone.utc)
+    before=before or datetime.now(timezone.utc)
+    data=saved_transfers(request.app.state.storage,customer_id,company,before)
+    return {'snapshot_before':before.isoformat(),**data,'items':data['items'][(page-1)*page_size:page*page_size],'page':page}
+
+
+@router.get('/export.xlsx')
+def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany']|None=None,review_status:Literal['all','ready','matched','approved','posted','suggested','missing','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
+    if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
+    data=saved_transfers(request.app.state.storage,customer_id,company)
+    rows=[];reviews={}
+    for group in data['items']:
+        source=group['source'];state=view_state(group,data['reviews'])
+        if review_status=='all' and state=='excluded':continue
+        if review_status=='ready' and state not in ('matched','approved'):continue
+        if review_status=='approved' and review_for_group(group,data['reviews']).get('decision')!='Reviewed':continue
+        if review_status not in ('all','ready','approved') and state!=review_status:continue
+        if kind and source['kind']!=kind or account and source['account']!=account:continue
+        if date_from and source['date']<date_from.isoformat() or date_to and source['date']>date_to.isoformat():continue
+        if query and not any(query.casefold() in ' '.join(str(r.get(k,'')) for k in ('company','description','otherDescription','account','otherAccount','otherCompany','amount')).casefold() for r in group['options']):continue
+        for row in group['options']:rows.append({**row,'sourceId':group['id']})
+        if group['id'] in data['reviews']:reviews[group['id']]=data['reviews'][group['id']]
+    from .audit import event
+    with request.app.state.storage.connection() as db:event(db,'excel.exported','customer',customer_id,details={'rows':len(rows),'focus_company':company,'run_ids':data['run_ids']})
+    return Response(result_workbook(rows,reviews),media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':'attachment; filename="Transfer_Review.xlsx"'})

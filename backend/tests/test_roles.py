@@ -40,7 +40,7 @@ def test_role_changes_revoke_sessions_are_audited_and_versioned(admin):
 def test_viewer_can_read_and_export_but_cannot_change_review(admin):
     co=company(admin);bank=account(admin,co);other=company(admin,'JSB');other_bank=account(admin,other,'0143')
     run=run_sync(admin,batch(admin,co,bank,other,other_bank).json())
-    create_user(admin.app.state.storage,'reader','Reader',PASSWORD,role='viewer')
+    create_user(admin.app.state.storage,'reader','Reader',PASSWORD,role='viewer',team={'customer_ids':[co['customer_id']]})
     admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'reader','password':PASSWORD})
     assert admin.get(f'/api/runs/{run}/transactions').status_code==200
     assert admin.get(f'/api/runs/{run}/export.xlsx').status_code==200

@@ -1,0 +1,52 @@
+from sqlalchemy import select, func
+from backend.tests.test_admin import admin, company, account
+from backend.tests.test_transfer_scope import matching_run
+from backend.app.database import runs, companies, users, audit_events, uploaded_files
+from backend.reset_test_data import reset
+import json
+
+
+def test_reset_previews_backs_up_and_preserves_workspace(admin):
+    a,b=company(admin,'NGASW'),company(admin,'JSB')
+    matching_run(admin,'NGASW',[a,b],[account(admin,a,'5354'),account(admin,b,'0143')])
+    storage=admin.app.state.storage
+    group=admin.get('/api/transfers',params={'customer_id':a['customer_id'],'company':'NGASW'}).json()['items'][0]
+    assert admin.post('/api/transactions/opened',json={'run_id':group['run_id'],'candidate_id':group['source']['id']}).status_code==200
+    assert admin.post('/api/runs/'+group['run_id']+'/reviews',json={'transaction_id':group['transaction_id'],'candidate_id':group['source']['id'],'decision':'Reviewed'}).status_code==200
+    user=admin.get('/api/auth/me').json()
+    assert admin.post('/api/notes',json={'entity_type':'transfer','entity_id':group['id'],'body':'@Workspace Admin verify this transfer.','mention_ids':[user['id']]}).status_code==200
+    assert reset(storage)['preview']['runs']==1
+    result=reset(storage,apply=True)
+    assert all(count==0 for count in result['verified_empty'].values())
+    assert {'audit_events','request_logs','review_history','collaboration_notes','mention_notifications','notification_outbox'}<=result['verified_empty'].keys()
+    assert result['cleared']['review_history']==1
+    assert result['cleared']['mention_notifications']==1
+    assert result['cleared']['audit_events']>0
+    assert result['cleared']['request_logs']>0
+    from pathlib import Path
+    backup=json.loads((Path(result['backup'])/'operational-data.json').read_text(encoding='utf-8'))
+    assert len(backup['runs'])==1
+    assert backup['uploaded_files'][0]['content']['base64']
+    with storage.connection() as db:
+        for table in (runs,audit_events,uploaded_files):
+            assert db.sa.execute(select(func.count()).select_from(table)).scalar_one()==0
+        assert db.sa.execute(select(func.count()).select_from(companies)).scalar_one()==2
+        assert db.sa.execute(select(func.count()).select_from(users)).scalar_one()==1
+    assert admin.get('/api/transfers',params={'customer_id':a['customer_id']}).json()['total']==0
+    # A tab left open across reset must not recreate or approve deleted results.
+    stale=admin.post('/api/runs/'+backup['runs'][0]['id']+'/reviews',json={'transaction_id':'old-source','candidate_id':'old-candidate','decision':'Reviewed'})
+    assert stale.status_code==404
+    assert 'reset' in stale.json()['detail']
+
+
+def test_reset_refuses_active_matching(admin):
+    import pytest
+    a,b=company(admin,'NGASW'),company(admin,'JSB')
+    run=matching_run(admin,'NGASW',[a,b],[account(admin,a,'5354'),account(admin,b,'0143')])
+    storage=admin.app.state.storage
+    with storage.connection() as db:
+        db.sa.execute(runs.update().where(runs.c.id==run).values(status='running'))
+    with pytest.raises(RuntimeError,match='queued or running'):
+        reset(storage,apply=True)
+    with storage.connection() as db:
+        assert db.sa.execute(select(func.count()).select_from(runs)).scalar_one()==1

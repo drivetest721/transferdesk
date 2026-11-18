@@ -55,7 +55,7 @@ def test_worker_rechecks_period_after_enqueue_and_reviewer_cannot_override(admin
     queued=admin.post('/api/runs',json={'import_id':data['id']}).json()
     clock[0]=datetime(2026,7,1,9,tzinfo=timezone.utc)
     with pytest.raises(ValueError,match='closed'):process_run(admin.app.state.storage,admin.app.state.storage.get_run(queued['id']))
-    create_user(admin.app.state.storage,'clerk','Clerk',PASSWORD,role='reviewer')
+    create_user(admin.app.state.storage,'clerk','Clerk',PASSWORD,role='reviewer',team={'customer_ids':[co['customer_id']]})
     admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'clerk','password':PASSWORD})
     assert admin.post(f'/api/admin/companies/{co["id"]}/period-permission',json={'reason':'Attempted reviewer override','expected_version':1}).status_code==403
 
@@ -73,7 +73,7 @@ def test_exception_conditions_and_actions_are_enforced_for_reviewer_and_manager(
     body={'name':'Large transfer check','source_account_id':a['id'],'target_account_id':b['id'],'action':'require_manager','condition':'amount_above','threshold':100,'expected_version':0}
     created=admin.post('/api/settings/bank-exceptions',json=body).json()['item'];code=created['code']
     row=admin.get(path).json()['items'][0]['source'];assert row['managerRequired'] and row['exceptionCodes']==[code]
-    create_user(admin.app.state.storage,'clerk','Clerk',PASSWORD,role='reviewer')
+    create_user(admin.app.state.storage,'clerk','Clerk',PASSWORD,role='reviewer',team={'customer_ids':[co['customer_id']]})
     review={'transaction_id':row['sourceId'],'candidate_id':row['id'],'decision':'Reviewed','note':'Checked with customer.','expected_version':0}
     admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'clerk','password':PASSWORD})
     response=admin.post(f'/api/runs/{run}/reviews',json=review)

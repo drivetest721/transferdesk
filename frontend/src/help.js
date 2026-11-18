@@ -19,7 +19,8 @@ const columns={
  Status:'Current state of this record.',
  Person:'Team member name and contact email. A different sign-in username and job title appear when available.',
  Role:'Workspace permissions: Viewer, Reviewer, Manager or Developer. Role changes require signing in again.',
- Companies:'Companies assigned to this team member as a responsibility. Assignments do not restrict workspace access.',
+ 'Customer access':'Customers a Viewer or Reviewer can access. Managers and Developers automatically have access to all customers.',
+ Companies:'Company responsibilities within the workspace. Access to customer data is controlled separately by Customer access.',
  'Posting limit':'Saved allowance for future QBO posting. Posting is not currently enabled.',
  'Last sign-in':'Most recent successful sign-in recorded for this team member.',
  Actions:'Available actions for this record. Some actions require a Manager or Developer role.',
@@ -54,8 +55,12 @@ const columns={
  Notification:'Subject of the alert addressed to your profile email. Open it to read the full message.',
  };
 export function columnHelp(table,column){
+ if(table==='Transfers'){
+  const descriptions={From:'Company and bank account the money left. Not found means the withdrawal has not been identified.',To:'Company and bank account that received the money. Not found means the deposit has not been identified.',Amount:'Absolute transfer amount in the source bank currency. This is shown once, rather than adding both bank entries.',Select:'Select an identified pair for bulk approval in Transfer Desk. Suggested and missing pairs must be reviewed individually.',Type:'Own accounts means two banks of the same company; Between companies means banks belonging to different companies.',Actions:'Open the transfer drawer to compare both bank entries, record a decision, add a note and view history.'};
+  if(descriptions[column])return descriptions[column];
+ }
  if(column==='Status'){
-  if(table==='Transfers')return 'Matching or review state. Matched means the engine accepted the pair; suggestions and missing entries require attention. Nothing is posted to QBO.';
+  if(table==='Transfers')return 'Ready to Post contains identified or approved pairs awaiting the posting workflow. Posted identifies corroborated entries already recorded in QuickBooks. Needs review and No match found require attention. Transfer Desk does not create QuickBooks entries in this version.';
   if(table==='Team')return 'Active members can sign in; Paused members cannot sign in.';
   if(table==='Notifications')return 'Unread means you have not opened this alert. Opening it saves a read receipt for your account.';
   if(table==='Email deliveries')return 'Delivery state: waiting for configuration, pending, sending, sent or failed. This is separate from whether an in-app alert was read.';
@@ -69,7 +74,7 @@ const actions={
  'Review transaction':'Open this source entry and its candidate matches to record your review.',
  'My profile':'Manage your name, notification email, time zone and personal display settings.',
  'Companies & banks':'Manage customers, companies and the bank accounts owned by each company.',
- 'Team access':'Manage local sign-ins, workspace roles and company responsibilities.',
+ 'Team access':'Manage local sign-ins, roles, customer access and company responsibilities.',
  'Intercompany accounts':'Set Due from/to account labels for each company pair. This does not change bank matching.',
  'Matching preferences':'Set review highlighting and future posting preferences. Core matching checks stay on.',
  Notifications:'Read your alerts or configure notification rules and personal preferences.',

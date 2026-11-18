@@ -33,7 +33,10 @@ def main():
         server=create_engine(parsed._replace(database=None))
         with server.begin() as db:db.execute(text(f'CREATE DATABASE IF NOT EXISTS `{parsed.database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'))
         config=Config(str(ROOT/'backend/alembic.ini'));config.attributes['database_url']=url
-        command.upgrade(config,'head');print('MySQL database and migrations are ready.');return
+        command.upgrade(config,'head');print('MySQL database and migrations are ready.')
+        storage=Storage(ROOT/'backend/data/service',url);storage.initialize()
+        from .app.services.backfill_transactions import backfill
+        print('Raw transaction register:',backfill(storage));storage.engine.dispose();return
     storage=Storage(ROOT/'backend/data/service',url);storage.initialize()
     if args.action in ('create-admin','create-developer'):
         from .app.auth import create_user

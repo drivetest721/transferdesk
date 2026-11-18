@@ -145,7 +145,7 @@ def test_viewer_and_reviewer_cannot_manage_connections(live):
     connected(live);client,co,*_=live
     for role in ('viewer','reviewer'):
         username='qbo-'+role
-        assert client.post('/api/admin/users',json={'username':username,'display_name':username,'password':PASSWORD,'role':role}).status_code==201
+        assert client.post('/api/admin/users',json={'username':username,'display_name':username,'password':PASSWORD,'role':role,'team':{'customer_ids':[co['customer_id']]}}).status_code==201
     for role in ('viewer','reviewer'):
         client.post('/api/auth/logout');client.post('/api/auth/login',json={'username':'qbo-'+role,'password':PASSWORD})
         path='/api/qbo/companies/'+co['id']

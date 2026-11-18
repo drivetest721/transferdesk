@@ -69,7 +69,7 @@ CREATE TABLE request_logs (
 ;
 
 CREATE TABLE users (
-	must_change_password BOOL NOT NULL DEFAULT 0,
+	must_change_password BOOL NOT NULL DEFAULT '0', 
 	id VARCHAR(32) NOT NULL, 
 	username VARCHAR(80) NOT NULL, 
 	display_name VARCHAR(160) NOT NULL, 
@@ -93,6 +93,20 @@ CREATE TABLE workspace_preferences (
 	version INTEGER NOT NULL, 
 	updated VARCHAR(40) NOT NULL, 
 	PRIMARY KEY (`key`)
+)
+
+;
+
+CREATE TABLE collaboration_notes (
+	id VARCHAR(32) NOT NULL, 
+	author_id VARCHAR(32) NOT NULL, 
+	entity_type VARCHAR(40) NOT NULL, 
+	entity_id VARCHAR(100) NOT NULL, 
+	body TEXT NOT NULL, 
+	mention_ids TEXT NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(author_id) REFERENCES users (id)
 )
 
 ;
@@ -199,6 +213,20 @@ CREATE TABLE match_candidates (
 ;
 CREATE INDEX ix_candidate_source ON match_candidates (run_id, source_id);
 
+CREATE TABLE mention_notifications (
+	id VARCHAR(32) NOT NULL, 
+	note_id VARCHAR(32) NOT NULL, 
+	user_id VARCHAR(32) NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	read_at VARCHAR(40), 
+	archived_at VARCHAR(40), 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(note_id) REFERENCES collaboration_notes (id), 
+	FOREIGN KEY(user_id) REFERENCES users (id)
+)
+
+;
+
 CREATE TABLE notification_rules (
 	notes TEXT, 
 	id VARCHAR(32) NOT NULL, 
@@ -216,6 +244,22 @@ CREATE TABLE notification_rules (
 	PRIMARY KEY (id), 
 	FOREIGN KEY(customer_id) REFERENCES customers (id), 
 	FOREIGN KEY(company_id) REFERENCES companies (id)
+)
+
+;
+
+CREATE TABLE pending_bridge_tokens (
+	hash VARCHAR(64) NOT NULL, 
+	user_id VARCHAR(32) NOT NULL, 
+	session_hash VARCHAR(64) NOT NULL, 
+	kind VARCHAR(12) NOT NULL, 
+	scope LONGTEXT NOT NULL, 
+	consumed BOOL NOT NULL, 
+	expires VARCHAR(40) NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (hash), 
+	FOREIGN KEY(user_id) REFERENCES users (id), 
+	FOREIGN KEY(session_hash) REFERENCES sessions (token_hash)
 )
 
 ;
@@ -335,6 +379,22 @@ CREATE TABLE notification_outbox (
 
 ;
 
+CREATE TABLE pending_bank_mappings (
+	id VARCHAR(32) NOT NULL, 
+	company_id VARCHAR(32) NOT NULL, 
+	bank_account_id VARCHAR(32) NOT NULL, 
+	realm_id VARCHAR(40) NOT NULL, 
+	qbo_bank_account_id VARCHAR(80) NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_pending_realm_bank UNIQUE (realm_id, qbo_bank_account_id), 
+	FOREIGN KEY(company_id) REFERENCES companies (id), 
+	UNIQUE (bank_account_id), 
+	FOREIGN KEY(bank_account_id) REFERENCES bank_accounts (id)
+)
+
+;
+
 CREATE TABLE qbo_bank_links (
 	company_id VARCHAR(32) NOT NULL, 
 	qbo_account_id VARCHAR(40) NOT NULL, 
@@ -343,6 +403,21 @@ CREATE TABLE qbo_bank_links (
 	PRIMARY KEY (company_id, qbo_account_id), 
 	CONSTRAINT uq_qbo_local_bank UNIQUE (company_id, bank_account_id), 
 	FOREIGN KEY(company_id) REFERENCES companies (id), 
+	FOREIGN KEY(bank_account_id) REFERENCES bank_accounts (id)
+)
+
+;
+
+CREATE TABLE statement_transactions (
+	import_id VARCHAR(32) NOT NULL, 
+	source_id VARCHAR(32) NOT NULL, 
+	company_code VARCHAR(80) NOT NULL, 
+	account VARCHAR(100) NOT NULL, 
+	bank_account_id VARCHAR(32), 
+	data LONGTEXT NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (import_id, source_id), 
+	FOREIGN KEY(import_id) REFERENCES imports (id), 
 	FOREIGN KEY(bank_account_id) REFERENCES bank_accounts (id)
 )
 
@@ -379,58 +454,28 @@ CREATE TABLE notification_reads (
 
 ;
 
--- Additive fixture-only pending bridge (migration 0010).
-
-CREATE TABLE pending_bank_mappings (
-	id VARCHAR(32) NOT NULL,
-	company_id VARCHAR(32) NOT NULL,
-	bank_account_id VARCHAR(32) NOT NULL,
-	realm_id VARCHAR(40) NOT NULL,
-	qbo_bank_account_id VARCHAR(80) NOT NULL,
-	created VARCHAR(40) NOT NULL,
-	PRIMARY KEY (id),
-	CONSTRAINT uq_pending_realm_bank UNIQUE (realm_id, qbo_bank_account_id),
-	FOREIGN KEY(company_id) REFERENCES companies (id),
-	UNIQUE (bank_account_id),
-	FOREIGN KEY(bank_account_id) REFERENCES bank_accounts (id)
-)
-;
-
-CREATE TABLE pending_bridge_tokens (
-	hash VARCHAR(64) NOT NULL,
-	user_id VARCHAR(32) NOT NULL,
-	session_hash VARCHAR(64) NOT NULL,
-	kind VARCHAR(12) NOT NULL,
-	scope LONGTEXT NOT NULL,
-	consumed BOOL NOT NULL,
-	expires VARCHAR(40) NOT NULL,
-	created VARCHAR(40) NOT NULL,
-	PRIMARY KEY (hash),
-	FOREIGN KEY(user_id) REFERENCES users (id),
-	FOREIGN KEY(session_hash) REFERENCES sessions (token_hash)
-)
-;
-
 CREATE TABLE pending_observation_batches (
-	id VARCHAR(64) NOT NULL,
-	mapping_id VARCHAR(32) NOT NULL,
-	payload_hash VARCHAR(64) NOT NULL,
-	data LONGTEXT NOT NULL,
-	created VARCHAR(40) NOT NULL,
-	PRIMARY KEY (id),
+	id VARCHAR(64) NOT NULL, 
+	mapping_id VARCHAR(32) NOT NULL, 
+	payload_hash VARCHAR(64) NOT NULL, 
+	data LONGTEXT NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (id), 
 	FOREIGN KEY(mapping_id) REFERENCES pending_bank_mappings (id)
 )
+
 ;
 
 CREATE TABLE pending_observations (
-	id VARCHAR(64) NOT NULL,
-	mapping_id VARCHAR(32) NOT NULL,
-	source_pending_id VARCHAR(128) NOT NULL,
-	observation_hash VARCHAR(64) NOT NULL,
-	data LONGTEXT NOT NULL,
-	first_seen_at VARCHAR(40) NOT NULL,
-	last_seen_at VARCHAR(40) NOT NULL,
-	PRIMARY KEY (id),
+	id VARCHAR(64) NOT NULL, 
+	mapping_id VARCHAR(32) NOT NULL, 
+	source_pending_id VARCHAR(128) NOT NULL, 
+	observation_hash VARCHAR(64) NOT NULL, 
+	data LONGTEXT NOT NULL, 
+	first_seen_at VARCHAR(40) NOT NULL, 
+	last_seen_at VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (id), 
 	FOREIGN KEY(mapping_id) REFERENCES pending_bank_mappings (id)
 )
+
 ;

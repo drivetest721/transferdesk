@@ -11,11 +11,11 @@ export function parseRoute(hash){
   if(section==='notify')section='notifications';
   return {view:'settings',section:SETTINGS_TABS.includes(section)?section:'profile'};
  }
- return {view:{dashboard:'dashboard',transfers:'review',activity:'activity',import:'import',qbo:'qbo',workflow:'workflow',notifications:'notifications'}[page]||'review',section:'profile'};
+ return {view:{dashboard:'dashboard',transactions:'transactions',transfers:'review',activity:'activity',import:'import',qbo:'qbo',workflow:'workflow',changelog:'changelog',notifications:'notifications'}[page]||'review',section:'profile'};
 }
 export function routeHash(view,section='profile'){
  if(view==='admin')return '#settings/'+(section==='profile'?'companies':section);
- return view==='settings'?'#settings/'+section:'#'+({dashboard:'dashboard',review:'transfers',activity:'activity',import:'import',qbo:'qbo',workflow:'workflow',notifications:'notifications'}[view]||'transfers');
+ return view==='settings'?'#settings/'+section:'#'+({dashboard:'dashboard',transactions:'transactions',review:'transfers',activity:'activity',import:'import',qbo:'qbo',workflow:'workflow',changelog:'changelog',notifications:'notifications'}[view]||'transfers');
 }
 export function useNavigation(){
  const [route,setRoute]=useState(()=>parseRoute(window.location.hash));

@@ -35,7 +35,12 @@ class ExceptionBody(BaseModel):
         return self
 
 @router.get('')
-def list_exceptions(request:Request):return workspace(request.app.state.storage,KEY,[])
+def list_exceptions(request:Request):
+    value=workspace(request.app.state.storage,KEY,[])
+    from .access import current
+    scope=current()
+    if scope is not None:value['value']=[r for r in value['value'] if scope['banks'].get(r['source_account_id']) in scope['companies'] and scope['banks'].get(r['target_account_id']) in scope['companies']]
+    return value
 
 def save_exception(request,body,code=None):
     require_admin(request);storage=request.app.state.storage

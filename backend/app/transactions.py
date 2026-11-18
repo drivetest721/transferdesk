@@ -1,0 +1,152 @@
+"""Read-only raw transaction register, open tracking and workspace storage figures."""
+import json
+from pathlib import Path
+from fastapi import APIRouter,Request,HTTPException,Query
+from pydantic import BaseModel,ConfigDict
+from sqlalchemy import select,func,text
+from .database import statement_transactions as raw,imports,observations,audit_events,reviews,candidates,qbo_fetches
+from .registry import list_registry
+from .audit import event
+router=APIRouter(prefix='/api')
+
+def flags(storage):
+    with storage.connection() as db:
+        opened=set(db.sa.execute(select(audit_events.c.entity_id).where(audit_events.c.action=='transaction.opened')).scalars())
+        records=list(db.sa.execute(select(reviews).order_by(reviews.c.time.desc())).mappings())
+    approved={}
+    for r in records:
+        for identifier in (r['source_id'],r['counterpart_id']):
+            if identifier and identifier not in approved:approved[identifier]=r['decision']=='Reviewed'
+    return opened,approved
+
+def decorate_groups(storage,groups):
+    opened,approved=flags(storage)
+    for group in groups:
+        for r in group['options']:
+            r['isNew']=r['sourceId'] not in opened
+            r['approvalFlag']='AV_ done transfer' if approved.get(r['sourceId']) else None
+        group['source']={**group['source'],'isNew':group['source']['sourceId'] not in opened,
+                         'approvalFlag':'AV_ done transfer' if approved.get(group['source']['sourceId']) else None}
+    return groups
+
+def register(storage,customer_id,company=''):
+    from .access import customer,company as require_company
+    customer(customer_id)
+    if company:require_company(company)
+    registry=list_registry(storage)
+    allowed={c['code'] for c in registry['companies'] if c['customer_id']==customer_id and (not company or c['code']==company)}
+    opened,approved=flags(storage);items={}
+    with storage.connection() as db:
+        records=db.sa.execute(select(raw,imports.c.data.label('batch')).join(imports,imports.c.id==raw.c.import_id).where(raw.c.company_code.in_(allowed)).order_by(raw.c.created.desc())).mappings()
+        for r in records:
+            t=json.loads(r['data']);batch=json.loads(r['batch'])
+            if batch.get('source_kind')=='pending_observations':
+                from .pending_sync import enforce_pending_scope
+                try:enforce_pending_scope(batch)
+                except HTTPException:continue
+            if t['id'] in items:continue
+            f=next((f for f in batch['files'] if f.get('path')==t.get('file')), {})
+            items[t['id']]={'id':t['id'],'company':t['company'],'account':t['account'],'date':str(t['date']),
+                           'description':t.get('description',''),'amount':t['cents']/100,'currency':t.get('currency',''),
+                           'filename':f.get('filename',''),'uploaded':r['created'],'isNew':t['id'] not in opened,
+                           'flag':'AV_ done transfer' if approved.get(t['id']) else ''}
+        # Previously saved completed runs remain visible without reparsing source files.
+        legacy=db.sa.execute(select(observations).where(observations.c.company_code.in_(allowed),observations.c.origin=='Raw').order_by(observations.c.run_id)).mappings()
+        permitted_runs={}
+        for r in legacy:
+            if r['run_id'] not in permitted_runs:
+                from .pending_sync import enforce_pending_scope
+                try:
+                    run=storage.get_run(r['run_id'])
+                    enforce_pending_scope(json.loads(run['config']).get('_source_snapshot',{}));permitted_runs[r['run_id']]=True
+                except HTTPException:permitted_runs[r['run_id']]=False
+            if not permitted_runs[r['run_id']]:continue
+            if r['id'] in items:continue
+            t=json.loads(r['data']);items[r['id']]={'id':r['id'],'company':r['company_code'],'account':r['account'],'date':r['date'],'description':t.get('description',''),'amount':r['cents']/100,'currency':t.get('currency',''),'filename':Path(t.get('file','')).name,'uploaded':None,'isNew':r['id'] not in opened,'flag':'AV_ done transfer' if approved.get(r['id']) else ''}
+        company_lookup={c['id']:c['code'] for c in registry['companies'] if c['code'] in allowed}
+        fetches=db.sa.execute(select(qbo_fetches).where(qbo_fetches.c.company_id.in_(company_lookup),qbo_fetches.c.status=='completed').order_by(qbo_fetches.c.created.desc())).mappings()
+        for fetch in fetches:
+            for row in json.loads(fetch['details']).get('rows',[]):
+                if row['id'] in items:continue
+                items[row['id']]={'id':row['id'],'company':company_lookup[fetch['company_id']],'account':row.get('account',''),'date':row['date'],'description':row.get('description',''),'amount':float(row['amount']),'currency':row.get('currency',''),'filename':'QuickBooks recorded books: '+row.get('entity_type',''),'uploaded':fetch['created'],'isNew':row['id'] not in opened,'flag':'Recorded in QuickBooks'}
+    return sorted(items.values(),key=lambda r:(r['date'],r['id']),reverse=True)
+
+@router.get('/transactions')
+def all_transactions(request:Request,customer_id:str,company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500)):
+    items=register(request.app.state.storage,customer_id,company)
+    return {'items':items[(page-1)*page_size:page*page_size],'total':len(items)}
+
+class OpenRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    run_id:str
+    candidate_id:str
+
+@router.post('/transactions/{source_id}/opened')
+def open_raw(source_id:str,request:Request):
+    storage=request.app.state.storage
+    with storage.connection(immediate=True) as db:
+        record=db.sa.execute(select(raw).where(raw.c.source_id==source_id)).mappings().first()
+        legacy=db.sa.execute(select(observations).where(observations.c.id==source_id)).mappings().first() if not record else None
+        found=record or legacy
+        from .access import company
+        if found:company(found['company_code'])
+        if not found:
+            from .database import companies
+            fetched=db.sa.execute(select(qbo_fetches,companies.c.code).join(companies,companies.c.id==qbo_fetches.c.company_id).where(qbo_fetches.c.status=='completed')).mappings()
+            for fetch in fetched:
+                row=next((r for r in json.loads(fetch['details']).get('rows',[]) if r['id']==source_id),None)
+                if row:
+                    company(fetch['code'])
+                    transaction={'sourceId':source_id,'company':fetch['code'],'account':row.get('account',''),'date':row['date'],'amount':float(row['amount']),'description':row.get('description','')}
+                    event(db,'transaction.opened','transaction',source_id,details={'transaction':transaction,'source_id':source_id,'fetch_id':fetch['id']})
+                    return {'opened_ids':[source_id]}
+            raise HTTPException(404,'Transaction not found')
+        if record:
+            batch=storage.get_import(record['import_id'])
+            from .pending_sync import enforce_pending_scope
+            enforce_pending_scope(batch)
+        if legacy:
+            run=storage.get_run(legacy['run_id'])
+            from .pending_sync import enforce_pending_scope
+            enforce_pending_scope(json.loads(run['config']).get('_source_snapshot',{}))
+        t=json.loads(found['data'])
+        row={'sourceId':source_id,'company':found['company_code'],'account':found['account'],'date':str(t['date']),'amount':t['cents']/100,'description':t.get('description','')}
+        event(db,'transaction.opened','transaction',source_id,details={'run_id':legacy['run_id'] if legacy else None,'transaction':row,'source_id':source_id})
+    return {'opened_ids':[source_id]}
+
+@router.post('/transactions/opened')
+def opened(payload:OpenRequest,request:Request):
+    storage=request.app.state.storage;run=storage.get_run(payload.run_id)
+    if not run or run['status']!='completed':raise HTTPException(404,'This matching result was removed. Refresh Transfers.')
+    from .pending_sync import enforce_pending_scope
+    enforce_pending_scope(json.loads(run['config']).get('_source_snapshot',{}))
+    row=next((r for r in storage.result(run)['rows'] if r['id']==payload.candidate_id),None)
+    if not row:raise HTTPException(404,'Transaction not found')
+    with storage.connection(immediate=True) as db:
+        for identifier in filter(None,[row['sourceId'],row.get('counterpartId')]):
+            event(db,'transaction.opened','transaction',identifier,details={'run_id':run['id'],'transaction':row,'source_id':identifier,'company':row['company'],'otherCompany':row.get('otherCompany')})
+    return {'opened_ids':list(filter(None,[row['sourceId'],row.get('counterpartId')]))}
+
+@router.get('/storage-metrics')
+def storage_metrics(request:Request):
+    storage=request.app.state.storage
+    from .access import current
+    if current() is not None:
+        from .storage_estimate import planning_estimate
+        return {'restricted':True,**planning_estimate()}
+    with storage.connection() as db:
+        count=db.sa.execute(select(func.count(func.distinct(candidates.c.source_id)))).scalar_one()
+        from .database import review_history,request_logs
+        audit_count=db.sa.execute(select(func.count()).select_from(audit_events)).scalar_one()
+        review_count=db.sa.execute(select(func.count()).select_from(review_history)).scalar_one()
+        request_count=db.sa.execute(select(func.count()).select_from(request_logs)).scalar_one()
+        if storage.mysql:
+            rows=db.sa.execute(text('SELECT table_name AS name, COALESCE(data_length,0)+COALESCE(index_length,0) AS bytes FROM information_schema.tables WHERE table_schema=DATABASE()')).mappings().all()
+            total=sum(int(r['bytes']) for r in rows)
+            operational=sum(int(r['bytes']) for r in rows if r['name'] in {'statement_transactions','transaction_observations','match_candidates','imports','uploaded_files','runs','reviews','review_history','audit_events','request_logs','collaboration_notes','mention_notifications','notification_outbox','notification_reads'})
+        else:
+            total=db.sa.execute(text('PRAGMA page_count')).scalar_one()*db.sa.execute(text('PRAGMA page_size')).scalar_one()
+            operational=None
+    from .storage_estimate import planning_estimate
+    return {'database_bytes':total,'transfer_entries':count,'activity_entries':audit_count+review_count,'request_log_entries':request_count,
+            **planning_estimate(),'measured_at':__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()}

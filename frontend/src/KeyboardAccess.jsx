@@ -20,7 +20,7 @@ export default function KeyboardAccess(){
    if(e.defaultPrevented)return;
    const shortcut=keyboardShortcut(e);if(!shortcut)return;
    // The guide itself must not block the shortcuts it describes.
-   if(document.querySelector('dialog[open]:not(.keyboard-help-dialog)'))return;
+   if(document.querySelector('dialog[open]:not(.keyboard-help-dialog):not([data-modal="false"])'))return;
    e.preventDefault();
    if(shortcut==='help'){setHelp(v=>!v);return;}
    setHelp(false);window.location.hash=shortcut;
@@ -28,5 +28,5 @@ export default function KeyboardAccess(){
   }
   document.addEventListener('keydown',keydown);return()=>{observer.disconnect();document.removeEventListener('keydown',keydown);};
  },[]);
- return <><a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to page content</a><button type="button" className="keyboard-help-button" aria-label="Keyboard shortcuts" onClick={()=>setHelp(true)}>Keyboard shortcuts</button>{help&&<ModalCard className="keyboard-help-dialog" title="Keyboard shortcuts" onClose={()=>setHelp(false)}><dl className="keyboard-shortcuts">{[['Tab / Shift + Tab','Move to the next / previous control'],['Enter / Space','Activate a button, toggle or collapsible card'],['Arrow keys / Home / End','Navigate options in a dropdown or calendar'],['Escape','Close the current popup or dropdown'],['Ctrl + Alt + 1 / 2 / 3','Dashboard / Import files / Transfers'],['Ctrl + Alt + 4 / 5 / 6','Activity log / Settings / Notifications'],['Ctrl + Alt + K','Open this keyboard guide']].map(([key,label])=><div key={key}><dt>{key}</dt><dd>{label}</dd></div>)}</dl></ModalCard>}</>;
+ return <><a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to page content</a><button type="button" className="keyboard-help-button" aria-label="Keyboard shortcuts" onClick={()=>setHelp(true)}>Keyboard shortcuts</button>{help&&<ModalCard className="keyboard-help-dialog" title="Keyboard shortcuts" onClose={()=>setHelp(false)}><dl className="keyboard-shortcuts">{[['Tab / Shift + Tab','Move to the next / previous control'],['Enter / Space','Activate a button, toggle or collapsible card'],['Arrow keys / Home / End','Navigate options in a dropdown or calendar'],['Escape','Close the current popup or dropdown'],['Ctrl + Alt + 1 / 2 / 3','Dashboard / Import files / Transfers'],['Ctrl + Alt + 4 / 5 / 6','Activity log / Settings / Notifications'],['Ctrl + Alt + 7','All transactions (read only)'],['Ctrl + Alt + P','Pin or unpin the open transfer panel'],['Ctrl + Alt + E','Expand or compact the transfer panel'],['Ctrl + Alt + Up / Down','Previous / next transfer in the open panel'],['@ + Arrow keys + Enter','Choose a user mention in a note'],['Enter / Shift + Enter in a note','Send note / add a new line'],['Ctrl + Alt + K','Open this keyboard guide']].map(([key,label])=><div key={key}><dt>{key}</dt><dd>{label}</dd></div>)}</dl></ModalCard>}</>;
 }

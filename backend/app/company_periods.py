@@ -36,7 +36,9 @@ def periods(storage):
         records=db.sa.execute(select(companies)).mappings().all()
         saved=db.sa.execute(select(workspace_preferences.c.data).where(workspace_preferences.c.key==KEY)).scalar_one_or_none()
     permissions=json.loads(saved) if saved else {}
-    return {co['code']:period_status(dict(co),permissions.get(co['id'])) for co in records}
+    from .access import current
+    scope=current()
+    return {co['code']:period_status(dict(co),permissions.get(co['id'])) for co in records if scope is None or co['id'] in scope['companies']}
 
 def ensure_period_access(storage,codes,dated_entries=None):
     statuses=periods(storage);used=[]

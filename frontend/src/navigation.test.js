@@ -9,6 +9,11 @@ test('QBO fetching has a dedicated page route',()=>{
  assert.equal(routeHash('qbo'),'#qbo');
 });
 
+test('all transactions has its own read-only register route',()=>{
+ assert.equal(parseRoute('#transactions').view,'transactions');
+ assert.equal(routeHash('transactions'),'#transactions');
+});
+
 test('legacy Settings and Administration links merge without losing their destination',()=>{
  assert.deepEqual(parseRoute('#setup/team'),{view:'settings',section:'team'});
  assert.deepEqual(parseRoute('#setup/notify'),{view:'settings',section:'notifications'});

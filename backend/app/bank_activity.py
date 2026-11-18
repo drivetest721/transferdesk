@@ -16,7 +16,10 @@ def bank_activity(storage):
     latest={}
     for row in rows:latest.setdefault((row['company_code'],row['account']),row)
     items={}
+    from .access import current
+    scope=current()
     for bank in registered:
+        if scope is not None and bank['id'] not in {key for key,value in scope['banks'].items() if value in scope['companies']}:continue
         row=latest.get((bank['code'],bank['last_four']))
         if not row:items[bank['id']]=None;continue
         first,last=row['first'][:7],row['last'][:7]

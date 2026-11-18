@@ -40,3 +40,14 @@ def test_activity_cutoff_accepts_legacy_timestamp_without_timezone(admin):
     response=admin.get('/api/activity',params={'company':'NGASW','before':'2026-06-11T00:00:00Z'})
     assert response.status_code==200,response.text
     assert response.json()['total']==1
+
+
+def test_activity_all_companies_respects_selected_customer(admin):
+    co=company(admin,'NGASW')
+    customer=admin.post('/api/admin/customers',json={'name':'Other customer'})
+    assert customer.status_code==201,customer.text
+    other=admin.post('/api/admin/companies',json={'code':'OTHERCO','name':'Other company','customer_id':customer.json()['id']})
+    assert other.status_code==201,other.text
+    data=admin.get('/api/activity',params={'customer_id':co['customer_id']}).json()
+    assert any(e.get('entity_id')==co['id'] for e in data['items'])
+    assert not any(e.get('entity_id') in (other.json()['id'],customer.json()['id']) for e in data['items'])

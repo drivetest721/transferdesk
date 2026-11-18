@@ -141,3 +141,16 @@ notification_outbox=Table('notification_outbox',metadata,
 notification_reads=Table('notification_reads',metadata,
     Column('user_id',String(32),ForeignKey('users.id'),primary_key=True),
     Column('notification_id',String(32),ForeignKey('notification_outbox.id'),primary_key=True),stamp('read_at'),Column('archived_at',String(40)))
+
+collaboration_notes=Table('collaboration_notes',metadata,
+    Column('id',String(32),primary_key=True),Column('author_id',String(32),ForeignKey('users.id'),nullable=False),
+    Column('entity_type',String(40),nullable=False),Column('entity_id',String(100),nullable=False),
+    Column('body',Text,nullable=False),Column('mention_ids',Text,nullable=False),stamp('created'))
+mention_notifications=Table('mention_notifications',metadata,
+    Column('id',String(32),primary_key=True),Column('note_id',String(32),ForeignKey('collaboration_notes.id'),nullable=False),
+    Column('user_id',String(32),ForeignKey('users.id'),nullable=False),stamp('created'),Column('read_at',String(40)),Column('archived_at',String(40)))
+
+statement_transactions=Table('statement_transactions',metadata,
+    Column('import_id',String(32),ForeignKey('imports.id'),primary_key=True),Column('source_id',String(32),primary_key=True),
+    Column('company_code',String(80),nullable=False),Column('account',String(100),nullable=False),
+    Column('bank_account_id',String(32),ForeignKey('bank_accounts.id')),Column('data',longtext,nullable=False),stamp('created'))

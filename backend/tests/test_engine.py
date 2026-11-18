@@ -22,6 +22,21 @@ def test_recorded_identity_resolves_repeated_amount_and_score_is_not_gate():
     assert rows(e,'5354',-150000)[0]['Counterpart Account']=='5504'
 
 
+def test_best_identity_preserved_with_three_lower_ranked_eligible_alternatives():
+    a=tx('a','5354',-150000,'Transfer to CHECKING xxx5504')
+    candidates=[tx('b'+str(i),'5504',150000,'Funds Transfer','2026-08-'+str(day)) for i,day in enumerate([25,26,26,27])]
+    acts={'a':action('5504','08/25/2026',1500,True)}
+    acts.update({b['id']:action('5354','08/25/2026',1500) for b in candidates})
+    e=synthetic([a,*candidates],acts)
+    result=rows(e,'5354',-150000)
+    # Alternatives satisfy the original pair checks, while only the original
+    # recorded identity can retain a corroborated/identified status.
+    assert len(result)==4
+    assert result[0]['Mapping Status']=='Existing QBO match corroborated'
+    assert all(r['Mapping Status'].startswith('Suggested') for r in result[1:])
+    assert all(r['Counterpart Account']=='5504' for r in result)
+
+
 def test_ambiguity_remains_suggestions_and_wrong_bank_never_substituted():
     a=tx('a','5354',-150000,'Transfer to CHECKING xxx5504')
     b=tx('b','5504',150000,'Funds Transfer')

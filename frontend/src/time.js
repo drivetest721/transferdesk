@@ -11,7 +11,7 @@ export function dateTime(value,timezone='Asia/Kolkata'){
  const parsed=new Date(value);
  if(!Number.isFinite(parsed.getTime()))return value?String(value):'Not available';
  const options={timeZone:timezone||'Asia/Kolkata'};
- return `${parsed.toLocaleDateString('en-GB',{...options,day:'numeric',month:'short',year:'numeric'})} - ${parsed.toLocaleDateString('en-US',{...options,weekday:'short'})}, ${parsed.toLocaleTimeString('en-US',{...options,hour:'numeric',minute:'2-digit',hour12:true})}`;
+ return `${parsed.toLocaleDateString('en-GB',{...options,day:'numeric',month:'short',year:'numeric'})} - ${parsed.toLocaleDateString('en-US',{...options,weekday:'short'})}, ${parsed.toLocaleTimeString('en-US',{...options,hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})}`;
 }
 
 // Audit values may contain dates nested inside saved metadata.

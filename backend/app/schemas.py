@@ -58,6 +58,6 @@ class ReviewRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     transaction_id: str
     candidate_id: str
-    decision: Literal['Reviewed','Held for review','Candidate rejected']
+    decision: Literal['Reviewed','Held for review','Candidate rejected','Not a transfer','Check again later']
     note: str = Field(default='',max_length=4000)
     expected_version: int = Field(default=0,ge=0)

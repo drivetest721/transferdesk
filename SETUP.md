@@ -2,6 +2,8 @@
 
 Use the single script **`setup.py`** from the repository root. It prepares the application without importing demonstration transactions, preloading matching results or changing existing user passwords.
 
+Current application release: **v1.0.0**. Run `py setup.py --version` to display it. [CHANGELOG.md](CHANGELOG.md) describes the features available to users. Application release versions are separate from database migration numbers.
+
 ## 1. What must already be installed
 
 - Windows with **Python 3.11+** available as `py` or `python`.
@@ -181,3 +183,17 @@ cd frontend
 npm test
 npm run build
 ```
+
+## Updating the application version
+
+Edit only the root `VERSION` file, for example `1.0.1`. Do not set an additional version in `.env` or edit package versions manually. The application displays exactly this value: `1`, `1.0` and `1.0.0` stay as entered. Package and extension metadata use the required three-part equivalent; they do not change the displayed value.
+
+For a prepared installation, run:
+
+```cmd
+npm --prefix frontend run build
+```
+
+The build reads `VERSION` for the UI and automatically updates frontend package/lock metadata and the Chrome extension manifest. Restart the backend so its health response and API documentation read the new version, then refresh the browser. For development, restart `npm run dev` after changing `VERSION`. Reload the unpacked Chrome extension if you use it.
+
+`py setup.py` also builds the frontend as part of normal setup. `py setup.py --start` starts an existing build; it does not rebuild version changes. Add user-facing release notes in `CHANGELOG.md` separately; changing the version number does not invent release notes.

@@ -55,6 +55,8 @@ def public_rule(row):
 def rules(request:Request):
     storage=read_admin(request)
     with storage.connection() as db:items=[public_rule(r) for r in db.sa.execute(select(notification_rules).order_by(notification_rules.c.name)).mappings()]
+    from .access import rule_allowed
+    items=[r for r in items if rule_allowed(storage,r['id'])]
     return {'items':items,'events':EVENTS,'metrics':METRICS,'delivery':smtp_status()}
 
 
@@ -97,8 +99,10 @@ def update(identifier:str,request:Request,body:RuleBody):return save_rule(admin(
 def deliveries(request:Request,page:int=Query(1,ge=1)):
     storage=read_admin(request)
     with storage.connection() as db:
-        total=db.sa.execute(select(func.count()).select_from(notification_outbox)).scalar_one()
-        items=[dict(r) for r in db.sa.execute(select(notification_outbox).order_by(notification_outbox.c.created.desc()).offset((page-1)*50).limit(50)).mappings()]
+        records=[dict(r) for r in db.sa.execute(select(notification_outbox).order_by(notification_outbox.c.created.desc())).mappings()]
+    from .access import notification_allowed
+    visible=[r for r in records if notification_allowed(storage,r['id'])]
+    total=len(visible);items=visible[(page-1)*50:page*50]
     for item in items:item.pop('html_body');item.pop('text_body');item['recipients']=json.loads(item['recipients'])
     return {'items':items,'total':total,'delivery':smtp_status()}
 
@@ -106,6 +110,8 @@ def deliveries(request:Request,page:int=Query(1,ge=1)):
 @router.get('/deliveries/{identifier}/preview')
 def delivery_preview(identifier:str,request:Request):
     storage=read_admin(request)
+    from .access import notification_allowed
+    if not notification_allowed(storage,identifier):raise HTTPException(404,'Notification not found')
     with storage.connection() as db:row=db.sa.execute(select(notification_outbox).where(notification_outbox.c.id==identifier)).mappings().first()
     if not row:raise HTTPException(404,'Notification not found')
     return {'subject':row['subject'],'html':row['html_body']}

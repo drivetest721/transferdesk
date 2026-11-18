@@ -1,6 +1,10 @@
 from collections import defaultdict
 
 
+def status_category(row):
+    return 'missing' if row['matchStatus'] in ('account_identified_missing_transaction','unresolved') else row['matchStatus']
+
+
 def transaction_groups(result,kind=None,status=None,query='',account=None,month=None):
     grouped={}
     for row in result['rows']:
@@ -10,7 +14,7 @@ def transaction_groups(result,kind=None,status=None,query='',account=None,month=
     items=[]
     for group in grouped.values():
         r=group['source']
-        status_group='missing' if r['matchStatus'] in ('account_identified_missing_transaction','unresolved') else r['matchStatus']
+        status_group=status_category(r)
         if kind and r['kind']!=kind:continue
         if status and status!='all' and status_group!=status:continue
         if account and r['account']!=account:continue

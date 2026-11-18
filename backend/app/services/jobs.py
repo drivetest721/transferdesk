@@ -13,6 +13,8 @@ def enqueue(storage,request):
     permissions=ensure_period_access(storage,[f['company'] for f in batch['files']])
     identifier=uuid.uuid4().hex
     config=request.model_dump(mode='json',exclude={'import_id'})
+    from ..audit import context
+    config['_requested_by']=context.get().get('user_id')
     config['_source_snapshot']=batch
     with storage.connection(immediate=True) as db:
         db.execute('INSERT INTO runs(id,import_id,status,created,updated,config) VALUES(?,?,?,?,?,?)',

@@ -1,5 +1,9 @@
+from .transactions import router as transaction_router,decorate_groups
+from .notes import router as notes_router
 from .import_templates import router as import_template_router
 from .qbo_routes import router as qbo_router
+from .version import APP_VERSION
+from .transfer_desk import router as transfer_desk_router
 from .pending_sync import router as pending_router,PendingBoundaryMiddleware
 from .company_periods import router as company_period_router
 from .bank_activity import router as bank_activity_router
@@ -8,6 +12,7 @@ from .upload_security import scan_uploaded_file,UploadBodyLimitMiddleware
 from .inbox import router as inbox_router
 from contextlib import asynccontextmanager
 from pathlib import Path
+from datetime import date as calendar_date
 from typing import Annotated, Literal
 import hashlib
 import json
@@ -70,7 +75,9 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
             if worker and worker.stdin:worker.stdin.close()
             if log:log.close()
 
-    app=FastAPI(title='Transfer Desk',version='0.1.0',lifespan=lifespan)
+    app=FastAPI(title='Transfer Desk',version=APP_VERSION,lifespan=lifespan)
+    app.include_router(notes_router)
+    app.include_router(transaction_router)
     app.add_middleware(UploadBodyLimitMiddleware)
     app.add_middleware(CORSMiddleware,allow_origins=os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),
                        allow_methods=['GET','POST'],allow_headers=['Content-Type'],allow_credentials=True,expose_headers=['Content-Disposition','X-Request-ID'])
@@ -83,6 +90,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(bank_activity_router)
     app.include_router(import_template_router)
     app.include_router(activity_router)
+    app.include_router(transfer_desk_router)
     app.include_router(notification_router)
     app.include_router(inbox_router)
     app.include_router(qbo_router)
@@ -107,7 +115,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
 
     def run_or_404(identifier,completed=False):
         run=storage.get_run(identifier)
-        if not run:raise HTTPException(404,'Run not found')
+        if not run:raise HTTPException(404,'Run not found. It may have been cleared by a test reset. Refresh Transfers before continuing.')
         from .pending_sync import enforce_pending_scope
         enforce_pending_scope(json.loads(run['config']).get('_source_snapshot',{}))
         if completed and run['status']!='completed':raise HTTPException(409,'Matching has not completed')
@@ -117,7 +125,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     def health(request:Request):
         with storage.connection() as db:db.execute('SELECT 1')
         origin=str(request.base_url).rstrip('/')
-        return {'status':'ok','application':'transfer_desk','features':['user_lifecycle_v1','bundled_frontend'],
+        return {'status':'ok','application':'transfer_desk','version':APP_VERSION,'features':['user_lifecycle_v1','bundled_frontend'],
                 'frontend_origin_ready':origin in os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),
                 'qbo_connected':False,'database':'mysql' if storage.mysql else 'sqlite-test'}
 
@@ -211,11 +219,14 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
             for r in records:
                 if status and r['status']!=status:continue
                 batch=json.loads(r['data']);co=company_lookup.get(batch['focus_company'],{})
+                from .access import current
+                if not co and current() is not None:continue
                 if company and batch['focus_company']!=company:continue
                 if customer_id and co.get('customer_id')!=customer_id:continue
                 sources=json.loads(r['config']).get('_source_snapshot',batch)
                 from .pending_sync import enforce_pending_scope
-                try:enforce_pending_scope(sources)
+                from .access import batch as require_batch
+                try:require_batch(sources);enforce_pending_scope(sources)
                 except HTTPException:continue
                 items.append({'id':r['id'],'status':r['status'],'created':r['created'],'company':batch['focus_company'],'customer_id':co.get('customer_id'),'file_count':len(sources.get('files',[]))})
                 if len(items)>=50:break
@@ -225,7 +236,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     def transactions(identifier:str,kind:Literal['Interbank','Intercompany']|None=None,status:Literal['all','matched','suggested','missing']|None=None,
                      query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=250)):
         result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
-        groups=transaction_groups(result,kind,status,query,account,month)
+        groups=decorate_groups(storage,transaction_groups(result,kind,status,query,account,month))
         from .registry import list_registry
         co=next((c for c in list_registry(storage)['companies'] if c['code']==result['focus_company']),{})
         return {'items':groups[(page-1)*page_size:page*page_size],'total':len(groups),'page':page,'page_size':page_size,
@@ -258,10 +269,23 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
 
     @app.get('/api/runs/{identifier}/export.xlsx')
     def export(identifier:str,kind:Literal['Interbank','Intercompany']|None=None,status:Literal['all','matched','suggested','missing']|None=None,
-               query:str='',account:str|None=None,month:str|None=None,decisions_only:bool=False):
+               query:str='',account:str|None=None,month:str|None=None,decisions_only:bool=False,
+               review_status:Literal['all','ready','matched','suggested','missing','approved','posted','excluded']|None=None,
+               date_from:calendar_date|None=None,date_to:calendar_date|None=None):
         result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
-        rows=[r for g in transaction_groups(result,kind,status,query,account,month) for r in g['options']]
-        body=result_workbook(rows,storage.reviews(identifier),decisions_only)
+        if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
+        decisions=storage.reviews(identifier)
+        groups=decorate_groups(storage,transaction_groups(result,kind,status,query,account,month))
+        if review_status:
+            from .transfer_desk import view_state,review_for_group
+            def included(group):
+                scoped={**group,'run_id':identifier}
+                state=view_state(scoped,decisions)
+                if review_status=='approved':return review_for_group(scoped,decisions).get('decision')=='Reviewed'
+                return state!='excluded' if review_status=='all' else state in ('matched','approved') if review_status=='ready' else state==review_status
+            groups=[g for g in groups if included(g)]
+        rows=[r for g in groups if (not date_from or g['source']['date']>=date_from.isoformat()) and (not date_to or g['source']['date']<=date_to.isoformat()) for r in g['options']]
+        body=result_workbook(rows,decisions,decisions_only)
         from .audit import event
         with storage.connection() as db:event(db,'excel.exported','run',identifier,details={'rows':len(rows),'decisions_only':decisions_only})
         name='Transfer_Review_Decisions.xlsx' if decisions_only else 'Transfer_Review.xlsx'

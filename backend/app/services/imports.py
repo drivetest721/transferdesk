@@ -48,6 +48,8 @@ def validate_batch(batch,root,storage=None):
                     last_date=str(max(t['date'] for t in transactions)) if transactions else None,
                     validation_status='validated')
     summary=engine.import_summary()
+    if batch.get('source_kind')!='pending_observations':
+        batch['_validated_transactions']=[t for t in engine.transactions if t.get('origin')=='Raw']
     summary['files']=len(batch['files'])
     summary['warnings'] += ['No COA supplied. Ownership is unverified unless explicitly confirmed in upload metadata.'] if not any(f['role']=='coa' for f in batch['files']) else []
     return summary

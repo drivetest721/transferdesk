@@ -73,6 +73,12 @@ def list_registry(storage):
         clients=[dict(r) for r in db.sa.execute(select(customers).order_by(customers.c.name)).mappings()]
         cos=[dict(r) for r in db.sa.execute(select(companies).order_by(companies.c.name)).mappings()]
         banks=[dict(r) for r in db.sa.execute(select(accounts).order_by(accounts.c.name)).mappings()]
+    from .access import current
+    scope=current()
+    if scope is not None:
+        clients=[c for c in clients if c['id'] in scope['customers']]
+        cos=[c for c in cos if c['id'] in scope['companies']]
+        banks=[a for a in banks if a['company_id'] in scope['companies']]
     client_lookup={c['id']:c for c in clients}
     for co in cos:
         client=client_lookup.get(co.get('customer_id'));co['customer_name']=client['name'] if client else 'Unassigned';co['customer_pseudoname']=client.get('pseudoname','') if client else '';co['customer_active']=bool(client and client['status']=='active')

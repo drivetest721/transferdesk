@@ -19,6 +19,12 @@ ENV_PYTHON=ROOT/('.venv/Scripts/python.exe' if os.name=='nt' else '.venv/bin/pyt
 STATE=ROOT/'backend/data/setup'
 
 
+def release_version():
+    version=(ROOT/'VERSION').read_text(encoding='utf-8').strip()
+    if not re.fullmatch(r'\d+(?:\.\d+){0,2}',version):raise RuntimeError('VERSION must use major.minor.patch format (major and major.minor are also accepted).')
+    return version
+
+
 def run(command,**kwargs):
     kwargs.setdefault('cwd',ROOT)
     subprocess.run([str(value) for value in command],check=True,**kwargs)
@@ -135,6 +141,7 @@ def check(port):
         with engine.connect() as db:
             db.execute(text('SELECT 1'));revision=db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()
     finally:engine.dispose()
+    print('Application version:',release_version())
     print('Database reachable. Schema:',revision)
     print('Frontend build:', 'ready' if (ROOT/'frontend/dist/index.html').is_file() else 'missing; run setup')
     state=health(port);ready=state and state.get('application')=='transfer_desk' and state.get('frontend_origin_ready') and 'user_lifecycle_v1' in state.get('features',[])
@@ -174,6 +181,7 @@ def start(port,no_browser):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version',action='version',version='Transfer Desk '+release_version())
     parser.add_argument('--setup-only',action='store_true',help='Prepare everything without starting the application')
     parser.add_argument('--start',action='store_true',help='Start a previously prepared app without reinstalling/building')
     parser.add_argument('--check',action='store_true',help='Check existing configuration without creating users or importing data')

@@ -46,7 +46,7 @@ No new Node server or deployment runtime was added. The extension runs in Chrome
 
    `C:\Customer\REAL\QBO\extensions\qbo-pending-sync`
 
-3. Pin **Transfer Desk Pending Import** to the toolbar and open it.
+3. Pin **AccuVelocity Pending Import** to the toolbar and open it.
 4. The popup prominently says **Fixture/import mode — live QBO capture disabled**.
 5. Copy the extension origin displayed in the popup, such as `chrome-extension://<32-character-ID>`.
 6. Add this non-secret setting to your existing `backend\.env`:
