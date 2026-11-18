@@ -172,7 +172,7 @@ export const fieldHelp={
  'Aliases (comma separated)':'Other names used for this company in source files. Separate names with commas.',
  'Account name':'Name used to identify this bank account in your records.',
  'Bank name':'Name of the financial institution that holds this account.',
- Currency:'Three-letter currency code, for example USD or INR. This does not perform currency conversion.',
+ Currency:'Enter a code or supported symbol. $ means USD; use CAD or AUD for other dollar currencies. Symbols are saved as standard currency codes. This does not convert amounts.',
  'Fetching method':'Recorded data source for this account. Selecting API or bank feed does not connect a live service.',
  'Recorded connection status':'Recorded state of the connection. This does not verify or start a live bank feed.',
  'Account status':'Active accounts can be used for new imports. Inactive or closed accounts retain their existing history.',

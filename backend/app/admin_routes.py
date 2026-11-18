@@ -10,6 +10,7 @@ from .auth import create_user,public_user
 from .audit import event
 from .storage import now
 from .team import TeamDetails,validate_team
+from .currency_input import CurrencyInput,ReportingCurrencyInput
 
 router=APIRouter(prefix='/api')
 
@@ -33,7 +34,7 @@ class CompanyDetails(BaseModel):
     handled_by:str=Field(default='',max_length=160)
     contact_email:str=Field(default='',max_length=254)
     country:str=Field(default='',max_length=80)
-    reporting_currency:str=Field(default='',pattern=r'^(?:[A-Z]{3})?$')
+    reporting_currency:ReportingCurrencyInput=''
     qbo_realm_id:str=Field(default='',max_length=60)
     tools:list[ToolConnection]=Field(default_factory=list,max_length=30)
 
@@ -101,7 +102,7 @@ class AccountCreate(BaseModel):
     bank_name:str=Field(min_length=1,max_length=160)
     last_four:str=Field(pattern=r'^\d{4}$')
     account_type:Literal['Bank','Card']='Bank'
-    currency:str|None=Field(default=None,pattern=r'^[A-Z]{3}$')
+    currency:CurrencyInput=None
     ownership_verified:bool=False
     pseudoname:str=Field(default='',max_length=80)
     details:BankDetails=Field(default_factory=BankDetails)
@@ -113,7 +114,7 @@ class AccountUpdate(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     name:str=Field(min_length=1,max_length=160)
     bank_name:str=Field(min_length=1,max_length=160)
-    currency:str|None=Field(default=None,pattern=r'^[A-Z]{3}$')
+    currency:CurrencyInput=None
     ownership_verified:bool=False
     pseudoname:str=Field(default='',max_length=80)
     details:BankDetails=Field(default_factory=BankDetails)
