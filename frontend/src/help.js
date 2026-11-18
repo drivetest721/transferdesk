@@ -127,7 +127,7 @@ const actions={
 export const fieldHelp={
  'Fetch start date':'First transaction date to include in the QBO read. This filters TxnDate, not creation time. Example: November 1 includes recorded transactions dated November 1.',
  'Fetch end date':'Last transaction date to include, inclusive. Use up to 93 calendar days per fetch. Example: November 1 through November 30 includes the full month.',
- 'Local bank account':'Select the registered bank that is the same real bank as this QBO Account ID. QBO chart-of-accounts numbers are not guaranteed bank account numbers. Verify the company, currency and bank identity before saving.',
+ 'Local bank account':'Select the registered bank corresponding to this QBO Account ID. QBO chart-of-accounts numbers are not guaranteed bank account numbers. Verify the company, currency and bank identity before saving.',
  'Bank account for upload':'Select the source bank that owns the raw transactions before adding a file. Account numbers in descriptions may refer to the counterpart bank. Only one file per bank is allowed in this check.',
 
  'Manual matching benchmark (seconds)':'Your measured or assumed time to complete one source transaction match manually. It is a benchmark, not an automatically recorded staff time. Example: 120 seconds.',

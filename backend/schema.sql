@@ -69,6 +69,7 @@ CREATE TABLE request_logs (
 ;
 
 CREATE TABLE users (
+	must_change_password BOOL NOT NULL DEFAULT 0,
 	id VARCHAR(32) NOT NULL, 
 	username VARCHAR(80) NOT NULL, 
 	display_name VARCHAR(160) NOT NULL, 

@@ -1,10 +1,12 @@
 # QBO Transfer Desk
 
+**One-command setup and launch:** run `py setup.py` from this folder. See [Setup and user administration](SETUP.md) for database creation, first-user setup, normal startup, password recovery and account lifecycle controls.
+
 For a business-readable explanation of every dashboard tile, file selection, saved counterpart sources, matching and new-company/bank onboarding, open **How this works** in the application sidebar, or read [How Transfer Desk works](APPLICATION_FLOW_EXPLAINED.md).
 
 A React review interface backed by FastAPI and a shared Python matching engine. Upload raw transactions by registered company/bank, run matching, review both bank entries, and download Excel. Internal notebook/reference workflows also support categorized/COA evidence. No QBO posting occurs.
 
-The production interface now uses real saved data only. The supplied dataset has been loaded into MySQL: four companies, 40 COA-confirmed bank accounts, 37 bank snapshots and 16,656 raw bank rows, with a completed matching run for each company. New uploads reuse saved counterpart banks within the same customer. See [Real-data workflow and company-wise bank inventory](REAL_DATA_WORKFLOW.md) for source coverage, database storage, replacement rules and verification.
+The transaction workspace was cleared for a fresh start on 18 November 2026 at the owner?s request. Companies, banks, users and settings remain; uploaded files, matching results, reviews and old activity/notification history start empty. Original source files are unchanged. Upload your own bank files to begin; there is no automatic preload. Saved counterpart files become available only after new validated uploads. See [Real-data workflow and company-wise bank inventory](REAL_DATA_WORKFLOW.md) for the original source inventory and matching rules.
 
 An optional **offline pending JSON bridge** is available under Import bank files. Its unpacked Chrome extension transports user-selected, authorized JSON to local pending-observation staging and the existing matcher. It does not collect live QBO data or post to QBO. See [Pending bridge installation, Windows CMD commands and security limits](QBO_PENDING_SYNC_SETUP.md).
 

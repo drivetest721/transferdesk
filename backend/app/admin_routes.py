@@ -1,6 +1,7 @@
 from fastapi import APIRouter,Request,HTTPException
 from pydantic import BaseModel,ConfigDict,Field,model_validator
-from typing import Literal
+from typing import Literal,Annotated
+from pydantic import StringConstraints
 from sqlalchemy import select,func
 import json
 from . import registry
@@ -131,7 +132,8 @@ class UserCreate(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     username:str=Field(min_length=3,max_length=80,pattern=r'^[a-zA-Z0-9_.@-]+$')
     display_name:str=Field(min_length=1,max_length=160)
-    password:str=Field(min_length=12,max_length=200)
+    password:Annotated[str,StringConstraints(strip_whitespace=False,min_length=12,max_length=200)]
+    must_change_password:bool=False
     role:Literal['viewer','reviewer','manager','developer']='reviewer'
     email:str=Field(default='',max_length=254,pattern=r'^(?:[^\s@]+@[^\s@]+\.[^\s@]+)?$')
     team:TeamDetails=Field(default_factory=TeamDetails)
@@ -231,7 +233,7 @@ def user_list(request:Request):
 def user_create(request:Request,body:UserCreate):
     from sqlalchemy.exc import IntegrityError
     admin(request)
-    try:return create_user(admin(request),body.username,body.display_name,body.password,body.role,request.state.user['username'],email=body.email,team=body.team.model_dump())
+    try:return create_user(admin(request),body.username,body.display_name,body.password,body.role,request.state.user['username'],email=body.email,team=body.team.model_dump(),must_change_password=body.must_change_password)
     except IntegrityError:raise HTTPException(409,'Username already exists')
 
 
@@ -293,6 +295,7 @@ def user_status(identifier:str,request:Request,body:StatusChange):
         storage.lock_admin(db)
         row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
         if not row:raise HTTPException(404,'User not found')
+        if row['status']=='archived':raise HTTPException(409,'Restore this archived user before changing access')
         if row['version']!=body.expected_version:raise HTTPException(409,'User changed. Refresh before saving.')
         if identifier==request.state.user['id'] and body.status=='paused':raise HTTPException(409,'You cannot pause your own sign-in')
         if row['role'] in ('manager','developer') and body.status=='paused':
@@ -303,3 +306,65 @@ def user_status(identifier:str,request:Request,body:StatusChange):
         if body.status=='paused':db.sa.execute(sessions.update().where(sessions.c.user_id==identifier).values(revoked=True))
         record={**dict(row),**changes};event(db,'user.'+body.status,'user',identifier,before=public_user(row),after=public_user(record),details={'reason':body.reason})
     return public_user(record)
+
+
+class UserPasswordReset(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    new_password:str=Field(min_length=12,max_length=200)
+    confirm_password:str=Field(min_length=12,max_length=200)
+    reason:Annotated[str,StringConstraints(strip_whitespace=True,min_length=3,max_length=5000)]
+    expected_version:int=Field(ge=1)
+
+
+@router.post('/admin/users/{identifier}/password')
+def user_password_reset(identifier:str,request:Request,body:UserPasswordReset):
+    from .auth import hash_password
+    storage=admin(request)
+    if identifier==request.state.user['id']:raise HTTPException(409,'Use Change my password to update your own password')
+    if body.new_password!=body.confirm_password:raise HTTPException(422,'Password and confirmation do not match')
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
+        if not row:raise HTTPException(404,'User not found')
+        if row['version']!=body.expected_version:raise HTTPException(409,'User changed. Refresh before saving.')
+        if row['status']=='archived':raise HTTPException(409,'Restore this user before resetting their password')
+        changes={'password_hash':hash_password(body.new_password),'must_change_password':True,'version':row['version']+1,'updated':now()}
+        db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
+        db.sa.execute(sessions.update().where(sessions.c.user_id==identifier).values(revoked=True))
+        event(db,'user.password_reset','user',identifier,details={'reason':body.reason,'all_sessions_revoked':True,'password_change_required':True})
+    return public_user({**dict(row),**changes})
+
+
+class UserArchive(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    expected_version:int=Field(ge=1)
+    reason:str=Field(min_length=3,max_length=5000)
+
+
+def archive_user(request,identifier,body,restore=False):
+    storage=admin(request)
+    if identifier==request.state.user['id']:raise HTTPException(409,'You cannot archive your own sign-in')
+    with storage.connection(immediate=True) as db:
+        storage.lock_admin(db)
+        row=db.sa.execute(select(users).where(users.c.id==identifier).with_for_update()).mappings().first()
+        if not row:raise HTTPException(404,'User not found')
+        if row['version']!=body.expected_version:raise HTTPException(409,'User changed. Refresh before saving.')
+        if restore and row['status']!='archived':raise HTTPException(409,'This user is not archived')
+        if not restore and row['status']=='archived':raise HTTPException(409,'This user is already archived')
+        if not restore and row['role'] in ('manager','developer') and row['status']=='active':
+            active=db.sa.execute(select(func.count()).select_from(users).where(users.c.role.in_(['manager','developer']),users.c.status=='active')).scalar_one()
+            if active<=1:raise HTTPException(409,'At least one active administrator is required')
+        changes={'status':'paused' if restore else 'archived','version':row['version']+1,'updated':now()}
+        db.sa.execute(users.update().where(users.c.id==identifier).values(**changes))
+        db.sa.execute(sessions.update().where(sessions.c.user_id==identifier).values(revoked=True))
+        record={**dict(row),**changes}
+        event(db,'user.restored' if restore else 'user.archived','user',identifier,before=public_user(row),after=public_user(record),details={'reason':body.reason})
+    return public_user(record)
+
+
+@router.post('/admin/users/{identifier}/archive')
+def user_archive(identifier:str,request:Request,body:UserArchive):return archive_user(request,identifier,body)
+
+
+@router.post('/admin/users/{identifier}/restore')
+def user_restore(identifier:str,request:Request,body:UserArchive):return archive_user(request,identifier,body,restore=True)

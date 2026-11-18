@@ -8,7 +8,7 @@ import SmartTable from './SmartTable.jsx';
 import WarningToast from './WarningToast.jsx';
 import AppIcon from './AppIcon.jsx';
 import './QboFetchPage.css';
-import {request,post} from './api.js';
+import {request,post,API_BASE} from './api.js';
 import {dateOnly,dateTime} from './time.js';
 import {canManage,canReview} from './roles.js';
 
@@ -22,7 +22,7 @@ export default function QboFetchPage({company,registry,user,onImport}){
  const link=id=>state?.mappings?.find(item=>item.qbo_account_id===String(id));
  async function reload(){const id=company?.id;if(!id)return;try{const data=await request('/api/qbo/companies/'+id);if(current.current===id)setState(data);}catch(e){if(current.current===id)setWarnings([e.message]);}}
  useEffect(()=>{setState(null);setBanks([]);setSelected([]);setResult(null);setModal(null);setWarnings([]);setBusy('');reload();},[company?.id]);
- useEffect(()=>{const message=e=>{if(e.origin!==new URL(import.meta.env.VITE_API_BASE_URL||'http://127.0.0.1:8000').origin||e.source!==popup.current||e.data?.type!=='qbo-authorization-complete')return;reload();};const focus=()=>reload();window.addEventListener('message',message);window.addEventListener('focus',focus);return()=>{window.removeEventListener('message',message);window.removeEventListener('focus',focus);};},[company?.id]);
+ useEffect(()=>{const message=e=>{if(e.origin!==new URL(API_BASE||window.location.origin).origin||e.source!==popup.current||e.data?.type!=='qbo-authorization-complete')return;reload();};const focus=()=>reload();window.addEventListener('message',message);window.addEventListener('focus',focus);return()=>{window.removeEventListener('message',message);window.removeEventListener('focus',focus);};},[company?.id]);
  async function act(kind,action){if(busy)return;const id=company?.id;setBusy(kind);setWarnings([]);try{await action(id);}catch(e){if(current.current===id)setWarnings([e.message]);}finally{if(current.current===id)setBusy('');}}
  async function authorize(){
   const child=window.open('about:blank','transfer-desk-qbo-authorization','popup,width=650,height=780');

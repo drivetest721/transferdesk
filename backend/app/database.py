@@ -68,6 +68,7 @@ accounts=Table('bank_accounts',metadata,
     Column('version',Integer,nullable=False),stamp('created'),stamp('updated'),
     UniqueConstraint('company_id','last_four',name='uq_company_bank_suffix'))
 users=Table('users',metadata,
+    Column('must_change_password',Boolean,nullable=False,server_default='0'),
     Column('id',String(32),primary_key=True),Column('username',String(80),unique=True,nullable=False),
     Column('display_name',String(160),nullable=False),Column('password_hash',String(300),nullable=False),
     Column('email',String(254),nullable=False,server_default=''),Column('team_details',longtext),

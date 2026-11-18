@@ -1,7 +1,8 @@
 import {apiErrorMessage} from './validation.js';
-const BASE=(import.meta.env.VITE_API_BASE_URL||'http://127.0.0.1:8000').replace(/\/$/,'');
+export const API_BASE=(import.meta.env.VITE_API_BASE_URL||(import.meta.env.DEV?'http://127.0.0.1:8000':window.location.origin)).replace(/\/$/,'');
+const BASE=API_BASE;
 export async function request(path,options={}){
- let response;try{response=await fetch(BASE+path,{credentials:'include',...options});}catch{throw new Error('The matching service is unavailable. Please try again.');}
+ let response;try{response=await fetch(BASE+path,{credentials:'include',...options});}catch{const failure=new Error('Cannot connect to Transfer Desk. Check the application connection and try again.');failure.code='service_unavailable';throw failure;}
  if(!response.ok){if(response.status===401&&!path.endsWith('/auth/login'))window.dispatchEvent(new Event('transferdesk-session-expired'));let message=`Request failed (${response.status})`;try{const error=await response.json();message=apiErrorMessage(error,message);}catch{}const failure=new Error(message);failure.status=response.status;throw failure;}
  return response.json();
 }

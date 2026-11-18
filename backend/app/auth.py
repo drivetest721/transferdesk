@@ -32,7 +32,7 @@ def public_user(user):
     from .team import DEFAULT_TEAM
     return {**{k:user[k] for k in ('id','username','display_name','role','status','version')},
             'email':user.get('email') or (user['username'] if re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',user['username']) else ''),'team':{**DEFAULT_TEAM,**json.loads(user.get('team_details') or '{}')},
-            'created':user.get('created'),'updated':user.get('updated')}
+            'created':user.get('created'),'updated':user.get('updated'),'must_change_password':bool(user.get('must_change_password',False))}
 
 
 def current_user(storage,request):
@@ -69,10 +69,11 @@ def sign_in(storage,username,password):
     return token,public_user(row)
 
 
-def create_user(storage,username,display_name,password,role='manager',actor='setup',email='',team=None):
+def create_user(storage,username,display_name,password,role='manager',actor='setup',email='',team=None,must_change_password=False):
     if len(password)<12:raise ValueError('Use a password of at least 12 characters')
+    if not email and re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',username.strip()):email=username.strip()
     values={'id':uuid.uuid4().hex,'username':username.casefold().strip(),'display_name':display_name.strip(),
-            'password_hash':hash_password(password),'email':email,'role':role,'status':'active','version':1,'created':now(),'updated':now()}
+            'password_hash':hash_password(password),'email':email,'role':role,'status':'active','must_change_password':must_change_password,'version':1,'created':now(),'updated':now()}
     with storage.connection(immediate=True) as db:
         from .team import validate_team,DEFAULT_TEAM
         values['team_details']=validate_team(db,team or DEFAULT_TEAM,role)

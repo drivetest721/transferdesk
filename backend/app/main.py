@@ -16,7 +16,7 @@ import subprocess
 import sys
 import uuid
 import zipfile
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile,Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import ValidationError
@@ -92,7 +92,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     from fastapi.responses import JSONResponse
     @app.exception_handler(RequestValidationError)
     async def safe_pending_validation(request,exc):
-        if request.url.path.startswith('/api/qbo/pending-observations'):
+        if request.url.path.startswith(('/api/qbo/pending-observations','/api/auth/','/api/admin/users')):
             return JSONResponse({'detail':[{'loc':list(e['loc']),'msg':e['msg'],'type':e['type']} for e in exc.errors()]},422)
         return await request_validation_exception_handler(request,exc)
     storage.root.mkdir(parents=True,exist_ok=True)
@@ -114,9 +114,12 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         return run
 
     @app.get('/api/health')
-    def health():
+    def health(request:Request):
         with storage.connection() as db:db.execute('SELECT 1')
-        return {'status':'ok','qbo_connected':False,'database':'mysql' if storage.mysql else 'sqlite-test'}
+        origin=str(request.base_url).rstrip('/')
+        return {'status':'ok','application':'transfer_desk','features':['user_lifecycle_v1','bundled_frontend'],
+                'frontend_origin_ready':origin in os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),
+                'qbo_connected':False,'database':'mysql' if storage.mysql else 'sqlite-test'}
 
     @app.post('/api/imports')
     async def upload(manifest:Annotated[str,Form()],files:Annotated[list[UploadFile],File()]):
@@ -264,6 +267,12 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         name='Transfer_Review_Decisions.xlsx' if decisions_only else 'Transfer_Review.xlsx'
         return Response(body,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':f'attachment; filename="{name}"'})
 
+    # The setup launcher builds React first, then serves it from this same origin.
+    # Hash-based frontend routes need no API fallback or second Node service.
+    frontend_dist=PROJECT_ROOT/'frontend/dist'
+    if (frontend_dist/'index.html').is_file():
+        from fastapi.staticfiles import StaticFiles
+        app.mount('/',StaticFiles(directory=frontend_dist,html=True),name='frontend')
     return app
 
 

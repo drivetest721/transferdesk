@@ -2,7 +2,9 @@
 
 Updated: 17 November 2026. This implementation uses MySQL and uploaded CSV/Excel data. No live QBO connection is required.
 
-## What is now connected
+**Fresh-start update ? 18 November 2026:** the owner requested clearing all transaction data and history. Active imports, bank observations, runs, candidates, reviews, notification history and audit/request history were cleared after a local backup. Companies, banks, users, settings and original source files were preserved. The inventory and historical bootstrap figures below describe the supplied source dataset, not transactions currently loaded in the application. New uploads are required before Dashboard or Transfers has results. No startup code reloads this dataset automatically.
+
+## Historical setup and implemented capabilities
 
 - Removed the production dashboard demo mode. Synthetic chart fixtures live only in the test-fixtures directory and are not imported by the application.
 - Removed nine database imports identified by exact synthetic fixture contents, including their test results/reviews. Original audit history and real imports were preserved.
@@ -132,7 +134,7 @@ cd frontend
 npm run dev -- --port 5173 --strictPort
 ```
 
-The real-data bootstrap has already been applied. To inspect the source inventory without writing:
+The historical bootstrap is not part of normal startup. Do not run it to verify the fresh empty workspace: --apply would deliberately preload the original dataset again. To inspect the original source inventory without writing:
 
 ```powershell
 .venv\Scripts\python.exe -m backend.bootstrap_real_data

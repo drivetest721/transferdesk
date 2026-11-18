@@ -13,9 +13,12 @@ from fastapi import HTTPException
 def install_http_logging(app,storage,auth_required,allowed_origins,logger):
     public={'/api/health','/api/auth/setup-status','/api/auth/bootstrap','/api/auth/login','/openapi.json','/docs','/docs/oauth2-redirect','/redoc'}
     public.add('/api/qbo/pending-observations/exchange')
+    public.add('/api/auth/session')
 
     @app.middleware('http')
     async def requests(request,call_next):
+        if not request.url.path.startswith('/api/'):
+            return await call_next(request)
         # The OAuth authorization code must not reach Uvicorn's URL access log.
         if request.url.path=='/api/qbo/callback':
             request.state.qbo_callback_params=dict(request.query_params)
@@ -36,7 +39,9 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
                     context.set({**context.get(),'user_id':user['id'],'username':user['username'],'role':user['role']})
                     from .pending_sync import authorized_ids
                     context.set({**context.get(),'pending_company_scope':authorized_ids(user)})
-                    if not permitted(user['role'],request.method,request.url.path):
+                    if user.get('must_change_password') and request.url.path not in ('/api/auth/me','/api/auth/logout','/api/auth/password'):
+                        response=JSONResponse({'detail':'Change your temporary password before continuing.','code':'password_change_required'},status_code=403)
+                    elif not permitted(user['role'],request.method,request.url.path):
                         response=JSONResponse({'detail':'Your role does not allow this action'},status_code=403)
                     else:response=await call_next(request)
             else:
@@ -52,7 +57,7 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
                 route=getattr(request.scope.get('route'),'path',request.url.path)[:200]
                 db.sa.execute(request_logs.insert().values(id=identifier,time=now(),method=request.method,route=route,
                     status=response.status_code,duration_ms=round((time.monotonic()-started)*1000),
-                    actor_id=user['id'] if user else None,ip_address=request.client.host if request.client else None))
+                    actor_id=user['id'] if user else getattr(request.state,'authenticated_user_id',None),ip_address=request.client.host if request.client else None))
                 if response.status_code>=400:
                     event(db,'request.failed' if response.status_code>=500 else 'request.denied','request',identifier,
                           outcome='failure',details={'route':route,'status':response.status_code,'resource':request.path_params})
