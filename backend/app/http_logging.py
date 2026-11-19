@@ -34,7 +34,11 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
             elif auth_required and request.method!='OPTIONS' and request.url.path not in public:
                 user=await run_in_threadpool(bridge_user if request.headers.get('authorization','').startswith('Bearer ') and request.url.path.startswith(PREFIX) else current_user,storage,request)
                 request.state.user=user
-                if not user:response=JSONResponse({'detail':'Please sign in'},status_code=401)
+                if not user:
+                    if request.url.path=='/api/qbo/callback':
+                        from .qbo_routes import callback_page
+                        response=callback_page('Your application session is missing or expired on this callback hostname. Open the application, sign in again, and start Connect QuickBooks there. Do not open the callback URL directly. Use the same hostname for the API and callback (localhost and 127.0.0.1 have separate cookies).',status_code=401)
+                    else:response=JSONResponse({'detail':'Please sign in'},status_code=401)
                 else:
                     context.set({**context.get(),'user_id':user['id'],'username':user['username'],'role':user['role']})
                     from .access import build

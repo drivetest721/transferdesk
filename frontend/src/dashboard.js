@@ -1,11 +1,8 @@
+import {category} from './review.js';
 export const STATUS_KEYS=['matched','suggested','missing'];
 export const STATUS_LABELS={matched:'Engine matched',suggested:'Suggestions',missing:'Counterpart missing'};
-export function matchState(row){
- if(row.matchStatus==='matched')return 'matched';
- if(row.matchStatus==='suggested')return 'suggested';
- if(row.matchStatus)return 'missing';
- return /suggested/i.test(row.status)?'suggested':/missing|no valid|unresolved/i.test(row.status)?'missing':'matched';
-}
+export function matchState(row){const state=category(row);return state==='manual'?'missing':state;}
+
 export function dashboardMetrics(groups,reviews={},month=''){
  const seen=new Set(),entries=[];
  for(const group of groups){const row=group.source,key=JSON.stringify([row.kind,group.id]);if(seen.has(key)||month&&!row.date?.startsWith(month))continue;seen.add(key);

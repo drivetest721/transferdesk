@@ -92,6 +92,8 @@ class ReconciliationEngine(LoadersMixin, ReferencesMixin, MatchingMixin, Scoring
                        rows=len(rows), transactions=len({r['sourceId'] for r in rows}),
                        statuses=dict(Counter(r['matchStatus'] for r in rows)),
                        unclassified_count=len(self.unclassified), posting_approvals=0)
+        from ..services.results import include_unmatched_entries
+        include_unmatched_entries({'rows':rows,'summary':summary,'unclassified':self.unclassified,'focus_company':self.FOCUS_COMPANY},self.transactions)
         result = ReconciliationResult(rows,summary,self.unclassified,self.tables,self.export_row_audit)
         validate_result(result, self)
         return result

@@ -210,10 +210,22 @@ class ReferencesMixin:
     def current_evidence_allows_pair(self, a, b):
         ar, _ = self.bank_transfer_references(a['description'], a['cents'])
         br, _ = self.bank_transfer_references(b['description'], b['cents'])
-        # A receiving bank can legitimately say only "Deposit". Either bank's
-        # reference/transfer evidence may admit a candidate; strict identity
-        # checks below still decide whether it can be identified or suggested.
-        return (self.historical_pair_allowed(a, b) or bool(ar or br)) and bool(ar or br or self.transfer_evidence(a) or self.transfer_evidence(b))
+        # All amount/date-compatible entries may be suggestions. Identity acceptance
+        # remains strict; an ordinary deposit/payment is never a confirmed transfer
+        # merely because an opposite amount exists.
+        return self.historical_pair_allowed(a, b) or bool(ar or br)
+
+    def exact_date_transfer_support(self, a, b):
+        """No-reference evidence; acceptance also requires a mutual unique best pair."""
+        return (a['date'] == b['date'] and a['cents'] != 0 and a['cents'] == -b['cents']
+                and all(t.get('origin') == 'Raw' and t.get('ownership_verified')
+                        and t['duplicate_count'] == 1 and self.transfer_evidence(t)
+                        and 'inferred' not in t.get('direction_basis', '').lower()
+                        and len(self.verified_bank_owners.get(t['account'], set())) == 1
+                        for t in (a, b))
+                and not (a['currency'] and b['currency'] and a['currency'] != b['currency'])
+                and all(not any(self.bank_transfer_references(t['description'], t['cents'])) for t in (a, b))
+                and self.historical_pair_allowed(a, b))
 
     def bank_identity_support(self, a, b):
         """Identity decision, independent of score, formatting, posting approval and currency completeness."""
@@ -238,6 +250,10 @@ class ReferencesMixin:
             return None
         if ar and br:
             return 'Reciprocal bank-description references'
+        if ar or br:
+            return 'Explicit bank-description reference; counterpart identity must be uniquely resolved'
+        if self.exact_date_transfer_support(a, b):
+            return 'Exact date and opposite amount; transfer evidence on both verified banks; mutual unique pairing required'
         if self.existing_qbo_match_corroborated(a, b):
             return 'Existing QBO account/date/amount corroborated on both sides'
         if self.cross_company_corroborated(a, b):

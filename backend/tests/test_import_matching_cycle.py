@@ -24,7 +24,7 @@ def prepare(client):
             ('2026-06-26','Coffee purchase',-50)],
         ('NGASW','5504'):[('2026-06-10','Transfer from CHECKING xxx5354',900)],
         ('NGASW','5471'):[('2026-06-10','Transfer to CHECKING xxx5354',-950)],
-        ('JSB','0143'):[('2026-06-14','Transfer from CHECKING xxx5354',200),('2026-06-22','Transfer from CHECKING xxx5354',500),('2026-06-23','Transfer from CHECKING xxx5354',500),('2026-06-28','Transfer from CHECKING xxx5354',700)],
+        ('JSB','0143'):[('2026-06-14','Transfer from CHECKING xxx5354',200),('2026-06-22','Transfer from CHECKING xxx5354',500),('2026-06-22','Funds Transfer from CHECKING xxx5354',500),('2026-06-28','Transfer from CHECKING xxx5354',700)],
         ('Augusta','2400'):[('2026-06-13','Transfer to CHECKING xxx5354',-300)],
         ('Anderson','4411'):[('2026-06-21','Deposit',400)]}
     manifest={'focus_company':'NGASW','files':[{'company':code,'bank_account_id':banks[code,suffix]['id']} for code,suffix in data]}
@@ -50,11 +50,12 @@ def test_four_company_selected_bank_to_transfers_review_and_excel(admin):
     assert group(-200)['source']['otherCompany']=='JSB' and group(-200)['source']['matchStatus']=='matched'
     assert group(300)['source']['otherCompany']=='Augusta' and group(300)['source']['matchStatus']=='matched'
     plain=group(-400)
-    assert plain['source']['otherCompany']=='Anderson' and plain['source']['otherAmount']==400 and plain['source']['matchStatus']=='suggested'
+    assert plain['source']['otherCompany']=='Anderson' and plain['source']['otherAmount']==400 and plain['source']['matchStatus']=='matched'
     ambiguous=group(-500);assert len(ambiguous['options'])==2 and all(r['matchStatus']=='suggested' for r in ambiguous['options'])
     assert group(-600)['source']['otherAccount']=='5528' and group(-600)['source']['otherAmount'] is None
     assert group(-700)['source']['otherAmount'] is None
-    assert not any(g['source']['amount']==-50 for g in groups)
+    assert group(-50)['source']['matchStatus']=='unresolved'
+    assert group(-50)['source']['counterpartId'] is None
     assert all(not option['postingApproved'] for g in groups for option in g['options'])
     assert all(g['source']['account']!='9999' for g in groups)
     assert admin.get(f'/api/runs/{run}/transactions',params={'kind':'Intercompany','account':'5354'}).json()['total']==5
@@ -64,7 +65,7 @@ def test_four_company_selected_bank_to_transfers_review_and_excel(admin):
     assert admin.get(f'/api/runs/{run}/reviews').json()['items'][approved['id']]['decision']=='Reviewed'
     excel=admin.get(f'/api/runs/{run}/export.xlsx');assert excel.status_code==200
     workbook=openpyxl.load_workbook(BytesIO(excel.content))
-    assert workbook.sheetnames==['Interbank','Intercompany']
+    assert workbook.sheetnames==['Interbank','Intercompany','Unclassified']
     assert any(row[3]=='5354' and row[6]=='JSB' and row[7]=='0143' for row in list(workbook['Intercompany'].values)[1:])
 
 

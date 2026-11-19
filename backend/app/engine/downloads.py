@@ -14,7 +14,7 @@ HEADERS=['Date','Transaction','Source Company','Source Account','Source Descript
 def result_workbook(rows,reviews=None,decisions_only=False):
     reviews=reviews or {}
     book=openpyxl.Workbook();book.remove(book.active)
-    for kind in ('Interbank','Intercompany'):
+    for kind in ('Interbank','Intercompany',*(['Unclassified'] if any(r['kind']=='Unclassified' for r in rows) else [])):
         sheet=book.create_sheet(kind);sheet.append(HEADERS)
         for row in rows:
             if row['kind']!=kind:continue
@@ -27,7 +27,7 @@ def result_workbook(rows,reviews=None,decisions_only=False):
                        ('Yes' if review['candidate_id']==row['id'] else 'No') if review else None,
                        datetime.fromisoformat(review['time']).replace(tzinfo=None) if review else None]
             sheet.append(values)
-            colour='C6EFCE' if row['score']>.85 else 'FFC7CE' if row['score']<.5 else 'FFEB9C'
+            colour='C6EFCE' if row['score']>.90 else 'FFC7CE' if row['score']<.5 else 'FFEB9C'
             for cell in sheet[sheet.max_row]:
                 if cell.data_type=='f':cell.data_type='s'
                 cell.fill=PatternFill('solid',fgColor=colour)

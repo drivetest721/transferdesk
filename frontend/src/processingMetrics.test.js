@@ -2,7 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {processingMetrics,timeEstimate,isAlreadyMapped} from './processingMetrics.js';
 import {demoDashboard} from '../test-fixtures/dashboardDemo.js';
-const group=(id,state='matched',extra={})=>{const source={id:id+'-candidate',sourceId:id,counterpartId:id+'-other',kind:'Interbank',date:'2026-06-10',account:'5354',matchStatus:state,...extra};return {id,source,options:[source]};};
+const group=(id,state='matched',extra={})=>{const source={id:id+'-candidate',sourceId:id,counterpartId:id+'-other',kind:'Interbank',date:'2026-06-10',account:'5354',matchStatus:state,score:state==='matched'?.95:state==='suggested'?.65:0,...extra};return {id,source,options:[source]};};
+
+test('visible unclassified entries count once as missing in dashboard totals and charts',()=>{
+ const rows=[group('unknown','unresolved',{kind:'Unclassified',counterpartId:null})];
+ const result=processingMetrics(rows,{},[{id:'unknown',date:'2026-06-10',account:'5354'}]);
+ assert.equal(result.total,1);
+ assert.equal(result.counts.manual,1);
+ assert.equal(result.types.length,1);
+ assert.equal(result.types[0].missing,1);
+ assert.equal(result.types[0].label,'Classification not identified');
+});
 
 test('processing buckets reconcile and separate existing mappings, approvals and outstanding manual work',()=>{
  const rows=[group('existing','matched',{status:'Existing QBO match corroborated'}),group('ready'),group('approved'),group('human','suggested'),group('missing','unresolved'),group('conflict','matched',{coding:'Conflict: historical coding'}),group('legacy')];

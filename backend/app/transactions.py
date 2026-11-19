@@ -37,15 +37,19 @@ def register(storage,customer_id,company=''):
     allowed={c['code'] for c in registry['companies'] if c['customer_id']==customer_id and (not company or c['code']==company)}
     opened,approved=flags(storage);items={}
     with storage.connection() as db:
-        records=db.sa.execute(select(raw,imports.c.data.label('batch')).join(imports,imports.c.id==raw.c.import_id).where(raw.c.company_code.in_(allowed)).order_by(raw.c.created.desc())).mappings()
+        records=list(db.sa.execute(select(raw).where(raw.c.company_code.in_(allowed)).order_by(raw.c.created.desc())).mappings())
+        batch_ids={r['import_id'] for r in records}
+        batches={r['id']:json.loads(r['data']) for r in db.sa.execute(select(imports.c.id,imports.c.data).where(imports.c.id.in_(batch_ids))).mappings()}
+        file_maps={identifier:{f.get('path'):f for f in batch.get('files',[])} for identifier,batch in batches.items()}
         for r in records:
-            t=json.loads(r['data']);batch=json.loads(r['batch'])
+            if r['source_id'] in items:continue
+            t=json.loads(r['data']);batch=batches[r['import_id']]
             if batch.get('source_kind')=='pending_observations':
                 from .pending_sync import enforce_pending_scope
                 try:enforce_pending_scope(batch)
                 except HTTPException:continue
             if t['id'] in items:continue
-            f=next((f for f in batch['files'] if f.get('path')==t.get('file')), {})
+            f=file_maps[r['import_id']].get(t.get('file'),{})
             items[t['id']]={'id':t['id'],'company':t['company'],'account':t['account'],'date':str(t['date']),
                            'description':t.get('description',''),'amount':t['cents']/100,'currency':t.get('currency',''),
                            'filename':f.get('filename',''),'uploaded':r['created'],'isNew':t['id'] not in opened,
@@ -54,6 +58,7 @@ def register(storage,customer_id,company=''):
         legacy=db.sa.execute(select(observations).where(observations.c.company_code.in_(allowed),observations.c.origin=='Raw').order_by(observations.c.run_id)).mappings()
         permitted_runs={}
         for r in legacy:
+            if r['id'] in items:continue
             if r['run_id'] not in permitted_runs:
                 from .pending_sync import enforce_pending_scope
                 try:
@@ -72,9 +77,21 @@ def register(storage,customer_id,company=''):
     return sorted(items.values(),key=lambda r:(r['date'],r['id']),reverse=True)
 
 @router.get('/transactions')
-def all_transactions(request:Request,customer_id:str,company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500)):
-    items=register(request.app.state.storage,customer_id,company)
-    return {'items':items[(page-1)*page_size:page*page_size],'total':len(items)}
+def all_transactions(request:Request,customer_id:str,company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500),
+                     query:str=Query('',max_length=200),column:str='',value:str=Query('',max_length=200),sort:str='date',descending:bool=True):
+    fields={'date','company','account','description','direction','amount','flag','filename','uploaded'}
+    if sort not in fields or column and column not in fields:raise HTTPException(422,'Choose a valid transaction column')
+    items=register(request.app.state.storage,customer_id,company);unfiltered=len(items)
+    def display(row,key):
+        if key=='direction':return 'Money out' if row['amount']<0 else 'Money in'
+        if key=='flag':return (row['flag']+' '+('New' if row['isNew'] else '')).strip()
+        value=row.get(key)
+        return '' if value is None else value
+    if query:items=[r for r in items if query.casefold() in ' '.join(str(display(r,k)) for k in fields).casefold()]
+    if column and value:items=[r for r in items if value.casefold() in str(display(r,column)).casefold()]
+    items.sort(key=lambda r:(display(r,sort) if sort=='amount' else str(display(r,sort)).casefold(),r['id']),reverse=descending)
+    return {'items':items[(page-1)*page_size:page*page_size],'total':len(items),'unfiltered_total':unfiltered}
+
 
 class OpenRequest(BaseModel):
     model_config=ConfigDict(extra='forbid')

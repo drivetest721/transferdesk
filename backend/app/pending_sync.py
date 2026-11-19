@@ -6,11 +6,13 @@ import json
 import os
 import secrets
 import uuid
+import math
+import re
 from datetime import date,datetime,timedelta,timezone
 from decimal import Decimal
 from pathlib import Path
 from fastapi import APIRouter,HTTPException,Request
-from pydantic import BaseModel,ConfigDict,Field,field_validator
+from pydantic import BaseModel,ConfigDict,Field,field_validator,model_validator
 from sqlalchemy import select
 from .database import (pending_mappings as mappings,pending_tokens as tokens,pending_batches as batches,
     pending_observations as observations,companies,accounts,users,sessions,qbo_connections,runs,imports)
@@ -144,6 +146,37 @@ class PendingRow(Strict):
     txn_post_status:str=Field(default='',max_length=80)
     assessment_status:str=Field(default='',max_length=80)
     linked_txns:list[str]=Field(default_factory=list,max_length=50)
+    olb_txn_date:str=Field(default='',max_length=80)
+    olb_txn_create_date:str=Field(default='',max_length=80)
+    open_balance:Decimal|None=Field(default=None,max_digits=16,decimal_places=2,allow_inf_nan=False)
+    add_as_qbo_txn:dict=Field(default_factory=dict)
+    match_transactions_map:dict=Field(default_factory=dict)
+    linked_txn_details:list[dict]=Field(default_factory=list,max_length=50)
+    txn_post_status_explanation:str=Field(default='',max_length=2000)
+    enrichment_status:str=Field(default='',max_length=80)
+    @model_validator(mode='after')
+    def original_date_agrees(self):
+        if self.olb_txn_date and re.match(r'^\d{4}-\d{2}-\d{2}',self.olb_txn_date):
+            if self.olb_txn_date[:10]!=self.txn_date.isoformat():raise ValueError('Normalized date differs from the original bank transaction date')
+        return self
+    @field_validator('add_as_qbo_txn','match_transactions_map','linked_txn_details')
+    @classmethod
+    def safe_structured_evidence(cls,value):
+        def check(item,depth=0):
+            if depth>8:raise ValueError('Structured evidence is too deeply nested')
+            if isinstance(item,dict):
+                if len(item)>100:raise ValueError('Too many evidence fields')
+                for key,child in item.items():
+                    if re.search(r'cookie|authorization|csrf|password|secret|access.?token|refresh.?token|api.?key|__proto__|constructor',key,re.I):raise ValueError('Authentication fields are forbidden')
+                    check(child,depth+1)
+            elif isinstance(item,list):
+                if len(item)>50:raise ValueError('Too many evidence items')
+                for child in item:check(child,depth+1)
+            elif isinstance(item,str) and len(item)>2000:raise ValueError('Evidence text is too long')
+            elif isinstance(item,float) and not math.isfinite(item):raise ValueError('Nonfinite evidence value')
+        check(value)
+        if len(encoded(value))>20000:raise ValueError('Structured evidence exceeds its size limit')
+        return value
     @field_validator('linked_txns')
     @classmethod
     def linked_lengths(cls,value):
@@ -155,9 +188,10 @@ class PendingRow(Strict):
         if not value:raise ValueError('A pending bank movement must have a nonzero signed amount')
         return value
 class ImportBody(Strict):
+    pending_view_confirmed:bool=False
     batch_id:str=Field(pattern=r'^[A-Za-z0-9_-]{1,64}$')
     captured_at:datetime
-    capture_method:str=Field(pattern=r'^USER_SUPPLIED_QBO_JSON$')
+    capture_method:str=Field(pattern=r'^(USER_SUPPLIED_QBO_JSON|MOCK_BROWSER|PASSIVE_QBO_BROWSER)$')
     company_id:str=Field(min_length=32,max_length=32)
     realm_id:str=Field(pattern=r'^[A-Za-z0-9_-]{1,40}$')
     qbo_bank_account_id:str=Field(pattern=r'^[A-Za-z0-9:_-]{1,80}$')
@@ -173,6 +207,26 @@ class ImportBody(Strict):
     def capture_time(cls,value):
         if value.tzinfo is None or value>utc()+timedelta(minutes=5):raise ValueError('Use a timezone-qualified capture timestamp, not a future time')
         return value.astimezone(timezone.utc)
+
+
+def passive_policy(storage,user):
+    realm=os.environ.get('QBO_PENDING_PASSIVE_REALM_ID','').strip()
+    bank=os.environ.get('QBO_PENDING_PASSIVE_BANK_ID','').strip()
+    enabled=os.environ.get('QBO_PENDING_PASSIVE_ENABLED','').lower()=='true'
+    policy={'enabled':enabled,'ready':False,'realm_id':'','qbo_bank_account_id':'','reason':'Passive response capture is disabled in backend configuration.'}
+    if not enabled:return policy
+    if os.environ.get('QBO_API_ENVIRONMENT','').strip()!='sandbox':policy['reason']='Initial passive collection is restricted to the sandbox environment.';return policy
+    if not realm.isdigit() or not bank:policy['reason']='Configure the exact sandbox Realm ID and QBO account ID.';return policy
+    with storage.connection() as db:
+        selected=db.sa.execute(select(mappings).where(mappings.c.realm_id==realm,mappings.c.qbo_bank_account_id==bank)).mappings().first()
+    if not selected:policy['reason']='A Manager must map the configured sandbox realm and QBO bank.';return policy
+    try:
+        check_company(storage,user,selected['company_id'])
+        with storage.connection() as db:account=db.sa.execute(select(accounts).where(accounts.c.id==selected['bank_account_id'])).mappings().first()
+        if not account or account['status']!='active' or not account['ownership_verified']:raise HTTPException(403,'Verify the active mapped bank ownership first.')
+    except HTTPException:
+        return {**policy,'realm_id':'','qbo_bank_account_id':'','reason':'The passive sandbox mapping is unavailable for this session.'}
+    return {**policy,'realm_id':realm,'qbo_bank_account_id':bank,'ready':True,'company_id':selected['company_id'],'reason':'Sandbox passive response capture configured; start it explicitly on the QBO Banking tab.'}
 
 
 def mapping_for(storage,user,company_id,realm,bank):
@@ -260,6 +314,11 @@ def coverage(body):
 @router.post('/import')
 def import_pending(request:Request,body:ImportBody):
     storage=request.app.state.storage;user=request.state.user
+    if body.capture_method=='MOCK_BROWSER' and os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()!='true':
+        raise HTTPException(403,'Mock browser synchronization is disabled on this backend')
+    if body.capture_method=='PASSIVE_QBO_BROWSER':
+        policy=passive_policy(storage,user)
+        if not body.pending_view_confirmed or not policy['ready'] or (body.company_id,body.realm_id,body.qbo_bank_account_id)!=(policy.get('company_id'),policy['realm_id'],policy['qbo_bank_account_id']):raise HTTPException(403,'Passive response capture is not enabled for this sandbox company and bank.')
     m,bank=mapping_for(storage,user,body.company_id,body.realm_id,body.qbo_bank_account_id)
     if body.observed_item_count!=len(body.rows):raise HTTPException(422,'Observed item count must equal supplied rows')
     if len({r.source_pending_id for r in body.rows})!=len(body.rows):raise HTTPException(422,'Repeated source IDs in one batch are ambiguous; supply each observed ID once')
@@ -267,13 +326,23 @@ def import_pending(request:Request,body:ImportBody):
     if bank['currency'] and any(r.currency and r.currency!=bank['currency'] for r in body.rows):raise HTTPException(422,'Observed currency conflicts with the registered bank')
     for row in body.rows:
         if row.qbo_bank_account_id and row.qbo_bank_account_id!=body.qbo_bank_account_id:raise HTTPException(422,'An observed row names a different bank account')
-    data=body.model_dump(mode='json');payload_hash=digest(encoded(data));complete,reason=coverage(body)
+    data=body.model_dump(mode='json')
+    if body.capture_method!='PASSIVE_QBO_BROWSER':data.pop('pending_view_confirmed',None)
+    payload_hash=digest(encoded(data));complete,reason=coverage(body)
     counts=dict(inserted=0,unchanged=0,updated=0,rejected=0,ambiguous=0)
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
         old=db.sa.execute(select(batches).where(batches.c.id==body.batch_id)).mappings().first()
         if old:
-            if old['mapping_id']!=m['id'] or old['payload_hash']!=payload_hash:raise HTTPException(409,'Batch ID already identifies different source content')
+            same=old['payload_hash']==payload_hash
+            if not same:
+                try:
+                    previous=json.loads(old['data']);previous.pop('result',None)
+                    normalized=ImportBody.model_validate(previous).model_dump(mode='json')
+                    if normalized['capture_method']!='PASSIVE_QBO_BROWSER':normalized.pop('pending_view_confirmed',None)
+                    same=digest(encoded(normalized))==payload_hash
+                except ValueError:pass
+            if old['mapping_id']!=m['id'] or not same:raise HTTPException(409,'Batch ID already identifies different source content')
             return {**json.loads(old['data'])['result'],'inserted':0,'updated':0,'unchanged':len(body.rows),'retry':True}
         for row in body.rows:
             value=row.model_dump(mode='json');identity=digest(encoded([body.realm_id,body.qbo_bank_account_id,row.source_pending_id]));row_hash=digest(encoded(value))
@@ -315,12 +384,14 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
             counts={key:sum(r['accept_type']==key for r in visible) for key in ('ADD','MATCH','TRANSFER') if any(r['accept_type']==key for r in visible)}
             filtered=[r for r in visible if not accept_type or r['accept_type']==accept_type]
             stale=bool(latest and datetime.fromisoformat(latest['captured_at'])<utc()-timedelta(hours=24))
-            items.append({**dict(m),'company':co['code'],'bank':bank['name'],'account':bank['last_four'],'source':'Captured pending observations','as_of':latest['captured_at'] if latest else None,'observed':latest['observed_item_count'] if latest else None,'declared':latest['declared_total'] if latest else None,'complete':latest['result']['complete'] if latest else None,'coverage':latest['result']['reason'] if latest else 'Unknown / Not synced','stale':stale,'retained_observations':len(staged),'accept_types':counts,'rows':filtered[:100],'error_count':latest['result']['rejected'] if latest else None,'match_run_id':latest['result'].get('match_run_id') if latest else None})
-    return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'live_capture_enabled':False,'qbo_write_back':False}
+            items.append({**dict(m),'company':co['code'],'bank':bank['name'],'currency':bank['currency'] or '','account':bank['last_four'],'source':('Passive QBO browser responses' if latest and latest.get('capture_method')=='PASSIVE_QBO_BROWSER' else 'Mock browser observations' if latest and latest.get('capture_method')=='MOCK_BROWSER' else 'User-supplied pending JSON'),'capture_method':latest.get('capture_method') if latest else None,'as_of':latest['captured_at'] if latest else None,'observed':latest['observed_item_count'] if latest else None,'declared':latest['declared_total'] if latest else None,'complete':latest['result']['complete'] if latest else None,'coverage':latest['result']['reason'] if latest else 'Unknown / Not synced','stale':stale,'retained_observations':len(staged),'accept_types':counts,'rows':filtered[:100],'error_count':latest['result']['rejected'] if latest else None,'match_run_id':latest['result'].get('match_run_id') if latest else None})
+    return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'passive_capture':passive_policy(storage,user),'live_capture_enabled':passive_policy(storage,user)['ready'],'mock_browser_enabled':os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()=='true','qbo_write_back':False}
 
 
 class MatchBody(Strict):
     company_id:str
+    automatic:bool=False
+    capture_method:str|None=Field(default=None,pattern=r'^(USER_SUPPLIED_QBO_JSON|MOCK_BROWSER|PASSIVE_QBO_BROWSER)$')
 
 
 def link_run(db,files,run_id):
@@ -334,6 +405,9 @@ def link_run(db,files,run_id):
 def match_pending(request:Request,body:MatchBody):
     """Materialize only pending observations to the existing raw-file contract."""
     storage=request.app.state.storage;user=request.state.user
+    if body.capture_method=='PASSIVE_QBO_BROWSER':
+        policy=passive_policy(storage,user)
+        if not policy['ready'] or body.company_id!=policy.get('company_id'):raise HTTPException(403,'Passive matching scope is unavailable.')
     focus=check_company(storage,user,body.company_id)
     from .registry import list_registry
     from .company_periods import ensure_period_access
@@ -350,6 +424,12 @@ def match_pending(request:Request,body:MatchBody):
             captures=[json.loads(v) for v in db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==m['id']).order_by(batches.c.created.desc())).scalars()]
             latest=max(captures,key=lambda v:v['captured_at'],default=None)
             if not latest or datetime.fromisoformat(latest['captured_at'])<utc()-timedelta(hours=24):continue
+            if latest.get('capture_method')=='MOCK_BROWSER' and os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()!='true':continue
+            if latest.get('capture_method')=='PASSIVE_QBO_BROWSER':
+                policy=passive_policy(storage,user)
+                if not policy['ready'] or (m['realm_id'],m['qbo_bank_account_id'])!=(policy['realm_id'],policy['qbo_bank_account_id']):continue
+            if body.capture_method and latest.get('capture_method')!=body.capture_method:continue
+            if body.automatic and not latest['result']['complete']:continue
             latest_ids={r['source_pending_id'] for r in latest['rows']}
             rows=[]
             for record in db.sa.execute(select(observations).where(observations.c.mapping_id==m['id']).order_by(observations.c.source_pending_id)).mappings():
@@ -384,7 +464,7 @@ def match_pending(request:Request,body:MatchBody):
         identifier=uuid.uuid4().hex;folder=storage.root/'imports'/identifier;folder.mkdir(parents=True)
         for f in files:
             path=folder/f['filename'];path.write_bytes(f.pop('_content'));f['path']=str(path)
-        batch={'id':identifier,'created':now(),'focus_company':focus['code'],'files':files,'registry_enforced':True,'registry_snapshot':registry,'status':'validated','errors':[],'source_kind':'pending_observations','source':'Captured pending observations (user-supplied JSON; not QBO book entries)','pending_fingerprint':fingerprint}
+        batch={'id':identifier,'created':now(),'focus_company':focus['code'],'files':files,'registry_enforced':True,'registry_snapshot':registry,'status':'validated','errors':[],'source_kind':'pending_observations','source':'Pending bank-feed observations; source mode retained per observation; not QBO book entries','pending_fingerprint':fingerprint}
         from .services.imports import validate_batch
         batch['summary']=validate_batch(batch,folder/'validation',storage)
         # Save original synthetic CSV bytes using the existing import/blob tables

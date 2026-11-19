@@ -1,8 +1,48 @@
 from collections import defaultdict
+import hashlib
+from pathlib import Path
+
+
+def include_unmatched_entries(result, transactions):
+    """Keep every raw focus-bank entry visible without inventing a transfer identity."""
+    represented={r['sourceId'] for r in result['rows']}
+    unknown={r['id']:r for r in result.get('unclassified',[])}
+    focus=result.get('focus_company') or result.get('summary',{}).get('focus_company')
+    for t in transactions:
+        if t['company']!=focus or t.get('account_type')!='Bank' or t.get('origin','Raw')!='Raw' or t['id'] in represented:
+            continue
+        classification=t['id'] in unknown
+        reason=('The other bank or company has not been identified reliably. Check the description and registered bank ownership.'
+                if classification else 'No sufficient transfer evidence or eligible counterpart was found. This entry is retained for reassessment when more bank data is supplied.')
+        result['rows'].append({'id':hashlib.sha256(('Unclassified|'+t['id']+'|missing').encode()).hexdigest()[:24],
+            'sourceId':t['id'],'counterpartId':None,'kind':'Unclassified','date':str(t['date']),
+            'transaction':'Money out' if t['cents']<0 else 'Money in','company':t['company'],'account':t['account'],
+            'description':t['description'],'amount':t['cents']/100,'currency':t.get('currency',''),
+            'otherCompany':None,'otherAccount':None,'otherDate':None,'otherDescription':None,'otherAmount':None,
+            'score':0,'status':'No match found','reason':reason,'coding':'No counterpart available',
+            'matchStatus':'unresolved','existingMapped':False,'postingApproved':False,
+            'visibilityOnly':True,'classificationNeeded':classification,
+            'provenance':{'source':{'filename':Path(t.get('file','')).name,
+                'sheet':t.get('sheet'),'row':t.get('source_row'),'sha256':t.get('file_sha256'),
+                'origin':t.get('origin','Raw'),'ownership_verified':t.get('ownership_verified',False)}}})
+        represented.add(t['id'])
+    summary=result.setdefault('summary',{})
+    summary['includes_all_bank_entries']=True
+    summary['transactions']=len(represented)
+    summary['rows']=len(result['rows'])
+    from collections import Counter
+    summary['statuses']=dict(Counter(r['matchStatus'] for r in result['rows']))
+    return result
 
 
 def status_category(row):
-    return 'missing' if row['matchStatus'] in ('account_identified_missing_transaction','unresolved') else row['matchStatus']
+    if row['matchStatus'] in ('account_identified_missing_transaction','unresolved','missing'):
+        return 'missing'
+    score=round(float(row.get('score') or 0)*100,6)
+    if score<50:return 'manual'
+    if score>90 and row['matchStatus']=='matched' and not row.get('approvalBlocked') and not row.get('managerRequired'):
+        return 'matched'
+    return 'suggested'
 
 
 def transaction_groups(result,kind=None,status=None,query='',account=None,month=None):
@@ -16,9 +56,18 @@ def transaction_groups(result,kind=None,status=None,query='',account=None,month=
         r=group['source']
         status_group=status_category(r)
         if kind and r['kind']!=kind:continue
-        if status and status!='all' and status_group!=status:continue
+        if status=='manual' and status_group not in ('manual','missing'):continue
+        if status and status not in ('all','manual') and status_group!=status:continue
         if account and r['account']!=account:continue
         if month and not r['date'].startswith(month):continue
         if query and not any(query.casefold() in ' '.join(str(x.get(k) or '') for k in ('description','otherDescription','account','otherAccount','otherCompany','amount')).casefold() for x in group['options']):continue
         items.append(group)
     return items
+def count_breakdown(result):
+    """Disjoint focus-company bank-entry counts, before reciprocal pair grouping."""
+    checked=(result.get('summary') or {}).get('focus_rows',0)
+    unknown={r['id'] for r in result.get('unclassified',[])}
+    transfers=len({r['sourceId'] for r in result['rows'] if not r.get('visibilityOnly') and r['sourceId'] not in unknown})
+    unclassified=len({r['id'] for r in result.get('unclassified',[])})
+    return {'checked':checked,'transfer_entries':transfers,'classification_needed':unclassified,
+            'not_selected':max(0,checked-transfers-unclassified)}

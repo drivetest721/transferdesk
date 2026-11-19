@@ -27,6 +27,71 @@ def setup(client):
 def payload(co,realm='realm-a',external='567',amount='-15000.00',suffix='0143',identifier='9448:ofx'):
     return {'batch_id':uuid.uuid4().hex,'company_id':co['id'],'realm_id':realm,'qbo_bank_account_id':external,'source_file_digest':'a'*64,'captured_at':datetime.now(timezone.utc).isoformat(),'capture_method':'USER_SUPPLIED_QBO_JSON','declared_total':1,'observed_item_count':1,'rows':[{'source_pending_id':identifier,'txn_date':'2026-06-10','amount':amount,'currency':'USD','orig_description':f'Transfer to CHECKING xxx{suffix}' if amount.startswith('-') else f'Transfer from CHECKING xxx{suffix}','accept_type':'ADD','category_source':'Rule','suggestion_confidence':'ReadyToGo','assessment_status':'NEEDS_REVIEW'}]}
 
+
+def test_mock_mode_is_opt_in_and_extended_observations_remain_unposted(admin,monkeypatch):
+    monkeypatch.setenv('QBO_PENDING_MOCK_ENABLED','false')
+    a,_,_,_=setup(admin);body=payload(a);body['capture_method']='MOCK_BROWSER'
+    assert ingest(admin,body).status_code==403
+    assert admin.get('/__qbo_mock__/').status_code==404
+    monkeypatch.setenv('QBO_PENDING_MOCK_ENABLED','true')
+    page=admin.get('/__qbo_mock__/');assert page.status_code==200 and 'Fictional local test data' in page.text
+    body['rows'][0].update(olb_txn_date='2026-06-10T23:30:00-05:00',olb_txn_create_date='2026-06-11T08:30:00Z',
+        open_balance='0.00',add_as_qbo_txn={'txnFdmName':'Transfer','details':[{'categoryId':'42'}]},
+        linked_txn_details=[{'Id':'book-1'}],match_transactions_map={'book-1':['line-1']},
+        txn_post_status='PENDING',txn_post_status_explanation='Suggestion only',enrichment_status='COMPLETE')
+    response=ingest(admin,body);assert response.status_code==200,response.text
+    assert response.json()['inserted']==1 and response.json()['complete']
+    assert ingest(admin,body).json()['unchanged']==1
+    status=admin.get(PREFIX+'/status',params={'company_id':a['id']}).json()
+    assert status['mock_browser_enabled'] and not status['live_capture_enabled'] and not status['qbo_write_back']
+    assert status['items'][0]['source']=='Mock browser observations'
+    row=status['items'][0]['rows'][0]
+    assert row['add_as_qbo_txn']['details'][0]['categoryId']=='42'
+    assert row['open_balance']=='0.00' and row['txn_post_status']=='PENDING'
+    unsafe=json.loads(json.dumps(body));unsafe['rows'][0]['match_transactions_map']={'authorization':'never-store-me'}
+    assert ingest(admin,unsafe).status_code==422
+    with admin.app.state.storage.connection() as db:
+        stored=json.loads(db.sa.execute(select(pending_observations.c.data)).scalar_one())
+        assert stored['book_status']=='unknown' and not stored['posting_instruction']
+        assert stored['capture_method']=='MOCK_BROWSER'
+        assert 'never-store-me' not in json.dumps(stored)
+        assert db.sa.execute(select(func.count()).select_from(qbo_fetches)).scalar_one()==0
+
+
+def test_automatic_matching_excludes_partial_bank_captures(admin,monkeypatch):
+    monkeypatch.setenv('QBO_PENDING_MOCK_ENABLED','true')
+    a,b,_,_=setup(admin)
+    first=payload(a);first['capture_method']='MOCK_BROWSER';assert ingest(admin,first).status_code==200
+    second=payload(b,'realm-b',amount='15000.00',suffix='5354');second.update(capture_method='MOCK_BROWSER',declared_total=2)
+    assert not ingest(admin,second).json()['complete']
+    from backend.app.services.jobs import claim
+    from backend.app.services.reconciliation import process_run
+    def execute():
+        response=admin.post(PREFIX+'/match',json={'company_id':a['id'],'automatic':True});assert response.status_code==200,response.text
+        storage=admin.app.state.storage;process_run(storage,claim(storage))
+        return admin.get('/api/runs/'+response.json()['run_id']+'/transactions').json()
+    result=execute();assert result['items'][0]['source']['otherAmount'] is None
+    second.update(batch_id=uuid.uuid4().hex,captured_at=datetime.now(timezone.utc).isoformat(),declared_total=1)
+    assert ingest(admin,second).json()['complete']
+    result=execute();row=result['items'][0]['source'];assert row['matchStatus']=='matched' and row['otherCompany']=='JSB'
+    assert not row['postingApproved']
+
+
+def test_automatic_mock_matching_does_not_mix_user_json_or_disabled_mock_data(admin,monkeypatch):
+    monkeypatch.setenv('QBO_PENDING_MOCK_ENABLED','true')
+    a,b,_,_=setup(admin)
+    left=payload(a);left['capture_method']='MOCK_BROWSER';assert ingest(admin,left).status_code==200
+    assert ingest(admin,payload(b,'realm-b',amount='15000.00',suffix='5354')).status_code==200
+    response=admin.post(PREFIX+'/match',json={'company_id':a['id'],'automatic':True,'capture_method':'MOCK_BROWSER'})
+    assert response.status_code==200,response.text
+    from backend.app.services.jobs import claim
+    from backend.app.services.reconciliation import process_run
+    storage=admin.app.state.storage;process_run(storage,claim(storage))
+    row=admin.get('/api/runs/'+response.json()['run_id']+'/transactions').json()['items'][0]['source']
+    assert row['otherAmount'] is None
+    monkeypatch.setenv('QBO_PENDING_MOCK_ENABLED','false')
+    assert admin.post(PREFIX+'/match',json={'company_id':a['id'],'automatic':True,'capture_method':'MOCK_BROWSER'}).status_code==409
+
 def ingest(client,body,**kwargs):return client.post(PREFIX+'/import',json=body,**kwargs)
 
 def test_idempotent_distinct_observations_changes_and_no_posting(admin):

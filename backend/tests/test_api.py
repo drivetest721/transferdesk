@@ -19,7 +19,7 @@ def client(tmp_path):
 def upload(client,invalid=False,conflicting=False):
     # Two source withdrawals genuinely compete for one related-company deposit.
     source='Date,Description,Amount\n2026-06-10,Transfer to CHECKING xxx0143,-200.00\n'
-    if conflicting:source+='2026-06-11,Transfer to CHECKING xxx0143,-200.00\n'
+    if conflicting:source+='2026-06-10,Transfer to CHECKING xxx0143,-200.00\n'
     if invalid:source+='BAD-DATE,Transfer,-20.00\n'
     other='Date,Description,Amount\n2026-06-10,Transfer from CHECKING xxx5354,200.00\n'
     manifest={'focus_company':'NGASW','files':[

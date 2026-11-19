@@ -1,3 +1,7 @@
+> Current passive-capture update: [Passive QBO response capture](PASSIVE_QBO_CAPTURE.md). User-armed DevTools response observation is now implemented behind a sandbox realm/bank configuration gate. It has not been tested against an actual sandbox session. Earlier mock-only scope below is historical.
+
+> Updated browser milestone (19 November 2026): [Browser synchronization guide](EXTENSION_BROWSER_SYNC.md). Automatic local mock-page sync is now implemented; live QBO collection remains disabled. The fixture-only description below records the earlier milestone.
+
 # Extension compared with the supplied brief
 
 Reviewed against the complete `C:\Users\PLANET\Downloads\QBO_PENDING_SYNC_CODEX_BRIEF.md` on 18 November 2026, and against the actual extension, API and tests.

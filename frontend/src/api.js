@@ -1,5 +1,6 @@
 import {apiErrorMessage} from './validation.js';
-export const API_BASE=(import.meta.env.VITE_API_BASE_URL||(import.meta.env.DEV?'http://127.0.0.1:8000':window.location.origin)).replace(/\/$/,'');
+import {resolveApiBase} from './apiOrigin.js';
+export const API_BASE=resolveApiBase(import.meta.env.VITE_API_BASE_URL,import.meta.env.DEV,window.location);
 const BASE=API_BASE;
 export async function request(path,options={}){
  let response;try{response=await fetch(BASE+path,{credentials:'include',...options});}catch{const failure=new Error('Cannot connect to Transfer Desk. Check the application connection and try again.');failure.code='service_unavailable';throw failure;}

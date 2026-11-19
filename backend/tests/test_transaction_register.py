@@ -5,6 +5,26 @@ from sqlalchemy import delete
 from backend.app.database import statement_transactions
 
 
+def test_register_pages_searches_and_sorts_across_all_rows(admin):
+    co=company(admin);bank=account(admin,co)
+    manifest={'focus_company':co['code'],'files':[{'company':co['code'],'bank_account_id':bank['id']}]}
+    csv='Date,Description,Amount\n'+''.join(f'2026-06-10,Office entry {i},-{i+1}.00\n' for i in range(60))
+    response=admin.post('/api/imports',data={'manifest':json.dumps(manifest)},files=[('files',('entries.csv',csv))])
+    assert response.json()['status']=='validated',response.text
+    params={'customer_id':co['customer_id'],'page_size':25,'sort':'amount','descending':False}
+    first=admin.get('/api/transactions',params=params).json()
+    second=admin.get('/api/transactions',params={**params,'page':2}).json()
+    assert first['total']==second['total']==60
+    assert len(first['items'])==len(second['items'])==25
+    assert first['items'][0]['amount']==-60
+    assert not {r['id'] for r in first['items']}&{r['id'] for r in second['items']}
+    found=admin.get('/api/transactions',params={**params,'query':'entry 59'}).json()
+    assert found['total']==1 and found['items'][0]['amount']==-60 and found['unfiltered_total']==60
+    filtered=admin.get('/api/transactions',params={**params,'column':'direction','value':'Money out'}).json()
+    assert filtered['total']==60
+    assert admin.get('/api/transactions',params={**params,'sort':'not-a-column'}).status_code==422
+
+
 def test_raw_register_new_tags_approval_flags_and_distinct_timelines(admin):
     a,b=company(admin,'NGASW'),company(admin,'JSB')
     imported=batch(admin,a,account(admin,a,'5354'),b,account(admin,b,'0143')).json()

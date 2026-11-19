@@ -59,6 +59,8 @@ def status(company_id:str,request:Request):
 @router.post('/companies/{company_id}/authorize')
 def authorize(company_id:str,request:Request):
     manager(request);storage=request.app.state.storage;co=local_company(storage,company_id,True);config=api.ready()
+    if request.url.hostname!=urlparse(config['redirect_uri']).hostname:
+        raise HTTPException(409,'The QBO callback hostname differs from the API hostname used for this sign-in. Open the app using '+config['frontend_url']+' and sign in again. Use the same hostname (localhost or 127.0.0.1) for the frontend, API and registered QBO callback; then restart the connection.')
     token=secrets.token_urlsafe(32)
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
@@ -71,13 +73,13 @@ def authorize(company_id:str,request:Request):
     url=api.AUTHORIZE_URL+'?'+urlencode({'client_id':config['client_id'],'response_type':'code','scope':'com.intuit.quickbooks.accounting','redirect_uri':config['redirect_uri'],'state':token})
     return {'authorization_url':url}
 
-def callback_page(message,success=False):
+def callback_page(message,success=False,status_code=200):
     frontend=api.configuration()['frontend_url'];parsed=urlparse(frontend)
     origin=f'{parsed.scheme}://{parsed.netloc}'
     # No token or code is included in this document or its message.
     script=''
     if success:script=f'<script>if(window.opener){{window.opener.postMessage({{"type":"qbo-authorization-complete"}},{json.dumps(origin)});window.close();}}</script>'
-    return HTMLResponse('<!doctype html><html><head><meta name="referrer" content="no-referrer"><title>QuickBooks connection</title></head><body style="font-family:Arial;padding:32px;line-height:1.7"><h1>QuickBooks connection</h1><p>'+escape(message)+'</p><p>Close this window and refresh the connection status in Transfer Desk.</p>'+script+'</body></html>',headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'})
+    return HTMLResponse('<!doctype html><html><head><link rel="icon" href="/favicon.svg"><meta name="referrer" content="no-referrer"><title>QuickBooks connection</title></head><body style="font-family:Arial;padding:32px;line-height:1.7"><h1>QuickBooks connection</h1><p>'+escape(message)+'</p><p>Close this window and refresh the connection status in the app.</p>'+script+'</body></html>',status_code=status_code,headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'})
 
 @router.get('/callback')
 def callback(request:Request):

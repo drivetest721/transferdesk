@@ -26,21 +26,30 @@ class ScoringMixin:
         if a['cents'] != -b['cents'] or days > self.DATE_WINDOW_DAYS:
             return (0, ['Amount/date rule failed'])
         ownership = all((t.get('ownership_verified', False) and len(self.verified_bank_owners[t['account']]) == 1 for t in (a, b)))
+        exact_transfer = unique and self.exact_date_transfer_support(a, b)
         history_a = bool(self.categorized_evidence.get(a['id']))
         history_b = bool(self.categorized_evidence.get(b['id']))
         score = 25 + (15 if days == 0 else 12 if days == 1 else 10) + (10 if ownership else 5)
         score += 30 if ar and br else 20 if ar or br else 15 if any((self.historical_targets(t)[0] or self.historical_targets(t)[1] for t in (a, b))) else 0
         score += 5 * history_a + 5 * history_b + 5 * (self.transfer_evidence(a) and self.transfer_evidence(b)) + 5 * unique
         reasons = ['Opposite amount', f'Date gap {days}d', ('Account ownership verified from supplied metadata' if any(t.get('ownership_basis')=='Explicit upload metadata' for t in (a,b)) else 'COA ownership checked') if ownership else 'Ownership not fully verified', 'Reciprocal bank references' if ar and br else 'One-sided bank reference' if ar or br else 'No description bank reference']
-        if not (ar and br) and (not self.existing_qbo_match_corroborated(a, b)) and (not self.cross_company_corroborated(a, b)):
+        if not exact_transfer and not (ar and br) and (not self.existing_qbo_match_corroborated(a, b)) and (not self.cross_company_corroborated(a, b)):
             score = min(score, 85)
         if not ownership:
             score = min(score, 75)
-        if not (ar or br) and (not any((self.historical_targets(t)[0] or self.historical_targets(t)[1] for t in (a, b)))):
+        if not exact_transfer and not (ar or br) and not any(self.transfer_evidence(t) for t in (a,b)) and (not any((self.historical_targets(t)[0] or self.historical_targets(t)[1] for t in (a, b)))):
             score = min(score, 49)
+        if exact_transfer:
+            score = max(score, 95)
+            reasons.append('95% evidence rule: exact date, exact opposite amount, transfer evidence on both verified banks and mutual unique best candidate')
+        reference_supported = unique and bool(ar or br) and self.bank_identity_support(a,b) and all(
+            t.get('origin')=='Raw' and 'inferred' not in t.get('direction_basis','').lower() for t in (a,b))
+        if reference_supported:
+            score=max(score,95-2*days)
+            reasons.append('Unique verified bank-reference pair; explicit account evidence takes priority')
         if not unique:
             score = min(score, 60)
-            reasons.append('Competing counterpart transactions')
+            reasons.append('Pair identity is not uniquely established; review the available evidence and candidates')
         if not self.transfer_evidence(a) or not self.transfer_evidence(b):
             reasons.append('Transfer evidence is present on one bank only; compare the other bank description manually')
         if any((t['duplicate_count'] > 1 for t in (a, b))):
@@ -64,4 +73,4 @@ class ScoringMixin:
         return (int(score), reasons)
 
     def confidence_colour(self, score):
-        return 'C6EFCE' if score > 85 else 'FFC7CE' if score < 50 else 'FFEB9C'
+        return 'C6EFCE' if score > 90 else 'FFC7CE' if score < 50 else 'FFEB9C'

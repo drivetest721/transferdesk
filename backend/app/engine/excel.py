@@ -49,7 +49,7 @@ class ExcelMixin:
                     assert all((s.cell(rn, col).value is not None for col in range(7, 12)))
                 elif audit.get('is_account_only'):
                     assert all((s.cell(rn, col).value is None for col in range(9, 12)))
-                elif not audit['strict_checks_passed']:
+                elif not audit['strict_checks_passed'] and not audit.get('is_suggestion'):
                     assert all((s.cell(rn, col).value is None for col in range(7, 12)))
                 if audit['bank_pair_identified']:
                     assert audit['mapped_counterpart_ids'] and audit['strict_checks_passed']
@@ -67,11 +67,11 @@ class ExcelMixin:
                 heading = str(col[0].value)
                 width = 50 if 'Description' in heading else 65 if heading in ('Reason', 'Coding Review') else 35 if heading == 'Mapping Status' else 22
                 s.column_dimensions[col[0].column_letter].width = width
-            s.cell(1, 12).comment = Comment('Rule-based evidence score, not accuracy or certainty. Green >85%, red <50%, yellow 50–85%. A green candidate is NOT automatically mapped. See Mapping Status.', 'Mapping policy')
+            s.cell(1, 12).comment = Comment('Rule-based evidence score, not accuracy or certainty. Green >90%, red <50%, yellow 50-90%. A green candidate is NOT automatically mapped. See Mapping Status.', 'Mapping policy')
             s.cell(1, 7).comment = Comment('Check Mapping Status. Existing QBO match corroborated recognizes an already recorded match whose other account/date/amount agree on both sides. Bank transfer matched identifies a unique compatible raw bank pair. Coding Review independently flags prior accounting conflicts. Valid but uncertain counterparts are shown as Suggested - not confirmed, with one row per option. No valid counterpart means blank fields. No new posting or approval is created.', 'Mapping policy')
         book.save(path)
         check = openpyxl.load_workbook(path, read_only=True, data_only=False)
-        assert check.sheetnames == ['Interbank', 'Intercompany']
+        assert check.sheetnames == list(tables)
         for name, frame in tables.items():
             assert check[name].max_column == 15 and check[name].max_row - 1 == len(frame)
         check.close()

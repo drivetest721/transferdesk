@@ -1,0 +1,50 @@
+{
+  "realmId": "realm-a",
+  "qboAccountId": "567",
+  "totalTransactionsCount": 1,
+  "transactions": [
+    {
+      "id": "mock-pending-1",
+      "olbTxnId": "mock-olb-1",
+      "olbTxnDate": "2026-06-10T23:30:00-05:00",
+      "olbTxnCreateDate": "2026-06-11T08:30:00Z",
+      "qboAccountId": "567",
+      "olbAccountId": "mock-olb-bank",
+      "origDescription": "Funds Transfer to CHECKING xxx0143",
+      "description": "Mock transfer suggestion",
+      "amount": "-15000.00",
+      "openBalance": "0.00",
+      "currency": "USD",
+      "acceptType": "ADD",
+      "creditCardPayment": false,
+      "transfer": true,
+      "addAsQboTxn": {
+        "txnFdmName": "Transfer",
+        "details": [
+          {
+            "categoryId": "mock-category",
+            "description": "Suggested only"
+          }
+        ]
+      },
+      "categorySource": "Rule",
+      "ruleId": "mock-rule",
+      "ruleName": "Mock transfer rule suggestion",
+      "suggestionConfidence": "ReadyToGo",
+      "linkedTxns": [
+        {
+          "Id": "mock-book-reference"
+        }
+      ],
+      "matchTransactionsMap": {
+        "mock-book-reference": [
+          "mock-line"
+        ]
+      },
+      "assessmentStatus": "NEEDS_REVIEW",
+      "txnPostStatus": "PENDING",
+      "txnPostStatusExplanation": "Synthetic observation; not proof of posting",
+      "enrichmentStatus": "COMPLETE"
+    }
+  ]
+}

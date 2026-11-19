@@ -7,7 +7,7 @@ from sqlalchemy import select
 from .database import runs,imports,review_history
 from .registry import list_registry
 from .bank_exceptions import flagged_result
-from .services.results import transaction_groups
+from .services.results import transaction_groups,count_breakdown
 from .engine.downloads import result_workbook
 from fastapi.responses import Response
 
@@ -40,7 +40,7 @@ def saved_transfers(storage,customer_id,company='',before=None):
     if company and company not in allowed:raise HTTPException(404,'Company not found in the selected customer')
     latest={}
     with storage.connection() as db:
-        records=list(db.sa.execute(select(runs,imports.c.data.label('batch_data')).join(imports,imports.c.id==runs.c.import_id)
+        records=list(db.sa.execute(select(runs.c.id,runs.c.created,runs.c.config,imports.c.data.label('batch_data')).join(imports,imports.c.id==runs.c.import_id)
             .where(runs.c.status=='completed').order_by(runs.c.created.desc(),runs.c.id.desc())).mappings())
     from .pending_sync import enforce_pending_scope
     for record in records:
@@ -54,10 +54,10 @@ def saved_transfers(storage,customer_id,company='',before=None):
         from .access import batch as require_batch
         try:require_batch(sources);enforce_pending_scope(sources)
         except HTTPException:continue
-        latest[code]=dict(record)
-    items=[];reviews={};unclassified=[];seen=set();summaries=[]
+        latest[code]=storage.get_run(record['id'])
+    items=[];reviews={};unclassified=[];seen=set();summaries=[];counts=[]
     for code,record in latest.items():
-        result=flagged_result(storage,storage.result(record));saved=storage.reviews(record['id']);summaries.append(result.get('summary'))
+        result=flagged_result(storage,storage.result(record));saved=storage.reviews(record['id']);summaries.append(result.get('summary'));counts.append(count_breakdown(result))
         reviews.update({f"{record['id']}:{source}":value for source,value in saved.items()})
         for group in transaction_groups(result):
             source=group['source'];decision=saved.get(group['id'])
@@ -68,7 +68,7 @@ def saved_transfers(storage,customer_id,company='',before=None):
             seen.add(pair)
             identifier=f"{record['id']}:{group['id']}"
             items.append({**group,'id':identifier,'transaction_id':group['id'],'run_id':record['id']})
-        unclassified.extend({**r,'id':f"{record['id']}:{r['id']}",'run_id':record['id']} for r in result.get('unclassified',[]))
+        unclassified.extend({**r,'company':code,'id':f"{record['id']}:{r['id']}",'run_id':record['id']} for r in result.get('unclassified',[]))
     from .transactions import decorate_groups
     decorate_groups(storage,items)
     items.sort(key=lambda g:(g['source']['date'],g['id']),reverse=True)
@@ -80,6 +80,7 @@ def saved_transfers(storage,customer_id,company='',before=None):
     timings=[(s.get('timing') or {}).get('processing_seconds') for s in summaries if isinstance(s,dict)]
     timing={'processing_seconds':sum(timings)} if len(timings)==len(summaries) and timings and all(isinstance(t,(int,float)) and t>=0 for t in timings) else None
     return {'items':items,'reviews':reviews,'history':history,'timing':timing,'latest_created':max((r['created'] for r in latest.values()),default=None),'unclassified':unclassified,'run_ids':[r['id'] for r in latest.values()],
+        'count_breakdown':{k:sum(c[k] for c in counts) for k in ('checked','transfer_entries','classification_needed','not_selected')},
         'summary':summaries[0] if len(summaries)==1 else None,'companies':list(latest),'focus_company':company,'customer_id':customer_id,'total':len(items)}
 
 
@@ -92,7 +93,7 @@ def transfers(request:Request,customer_id:str=Query(min_length=1),company:str=''
 
 
 @router.get('/export.xlsx')
-def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany']|None=None,review_status:Literal['all','ready','matched','approved','posted','suggested','missing','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
+def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany','Unclassified']|None=None,review_status:Literal['all','ready','matched','approved','posted','suggested','missing','manual','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
     if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
     data=saved_transfers(request.app.state.storage,customer_id,company)
     rows=[];reviews={}
@@ -101,7 +102,8 @@ def export_transfers(request:Request,customer_id:str=Query(min_length=1),company
         if review_status=='all' and state=='excluded':continue
         if review_status=='ready' and state not in ('matched','approved'):continue
         if review_status=='approved' and review_for_group(group,data['reviews']).get('decision')!='Reviewed':continue
-        if review_status not in ('all','ready','approved') and state!=review_status:continue
+        if review_status=='manual' and state not in ('manual','missing'):continue
+        if review_status not in ('all','ready','approved','manual') and state!=review_status:continue
         if kind and source['kind']!=kind or account and source['account']!=account:continue
         if date_from and source['date']<date_from.isoformat() or date_to and source['date']>date_to.isoformat():continue
         if query and not any(query.casefold() in ' '.join(str(r.get(k,'')) for k in ('company','description','otherDescription','account','otherAccount','otherCompany','amount')).casefold() for r in group['options']):continue

@@ -2,7 +2,7 @@ import {demoDashboard} from '../test-fixtures/dashboardDemo.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dashboardMetrics,ownerMetrics,referenceOutcomes} from './dashboard.js';
-const group=(id,state,props={})=>({id,source:{company:'NGASW',account:'5354',kind:'Interbank',date:'2026-06-10',amount:100,matchStatus:state,...props},options:[{},{}]});
+const group=(id,state,props={})=>({id,source:{company:'NGASW',account:'5354',kind:'Interbank',date:'2026-06-10',amount:100,matchStatus:state,score:state==='matched'?.95:state==='suggested'?.65:0,...props},options:[{},{}]});
 test('dashboard counts entries once and keeps review decisions separate from engine matches',()=>{
  const first=group('a','matched'),rows=[first,first,group('b','suggested'),group('c','account_identified_missing_transaction'),group('d','matched',{coding:'Conflict: historical coding'})];
  const result=dashboardMetrics(rows,{b:{decision:'Reviewed'},a:{decision:'Held for review'}});

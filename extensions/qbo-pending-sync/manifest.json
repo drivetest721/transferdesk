@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "AccuVelocity Pending Import",
+  "name": "AccuVelocity Pending Sync",
   "version": "1.0.0",
-  "description": "User-selected JSON transport to local AccuVelocity. Live QBO capture disabled.",
+  "description": "User-enabled passive DevTools response capture, local mock sync and JSON import. No QBO actions or request replay.",
   "permissions": [
-    "storage"
+    "storage",
+    "tabs"
   ],
   "host_permissions": [
     "http://127.0.0.1:8000/*",
@@ -12,9 +13,27 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "AccuVelocity pending JSON import"
+    "default_title": "AccuVelocity pending synchronization"
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
-  }
+  },
+  "background": {
+    "service_worker": "background.mjs",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:8000/__qbo_mock__/*",
+        "http://127.0.0.1:8000/__qbo_mock__/*"
+      ],
+      "js": [
+        "mock-content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "devtools_page": "devtools.html"
 }

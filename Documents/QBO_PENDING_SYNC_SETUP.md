@@ -1,3 +1,7 @@
+> Current passive-capture update: [Passive QBO response capture](PASSIVE_QBO_CAPTURE.md). User-armed DevTools response observation is now implemented behind a sandbox realm/bank configuration gate. It has not been tested against an actual sandbox session. Earlier mock-only scope below is historical.
+
+> Updated browser milestone (19 November 2026): [Browser synchronization guide](EXTENSION_BROWSER_SYNC.md). Automatic local mock-page sync is now implemented; live QBO collection remains disabled. The fixture-only description below records the earlier milestone.
+
 # QBO Pending Sync Bridge — fixture/import milestone
 
 This extends the existing Transfer Desk application. **Live QBO capture is not enabled. QBO write-back is not implemented.** The Chrome extension reads only a JSON file explicitly selected by the user and sends validated, normalized fields to the local backend.

@@ -1,7 +1,10 @@
-# AccuVelocity Pending Import
+# AccuVelocity Pending Sync
 
-Load this directory with Chrome → `chrome://extensions` → Developer mode → **Load unpacked**.
+Existing Manifest V3 extension: user-armed **passive DevTools response capture** for one configured sandbox bank, automatic local mock-page sync, and user-selected JSON import.
 
-This extension imports a JSON file selected by the user into a paired local application. **It does not capture transactions directly from QBO.** Live page capture is disabled; there are no QBO host permissions, content scripts, cookie access or private-endpoint interception.
+The passive observer reads responses QBO already received while Inspect is open. It never issues/replays QBO requests, collects credentials, clicks QBO controls or writes accounting records. Sandbox collection is off by default until exact realm/bank routing is configured; actual sandbox response compatibility is not yet verified.
 
-Follow [the setup and pairing guide](../../QBO_PENDING_SYNC_SETUP.md). Its local-only backend allowlist and exact extension-origin registration are intentional restrictions. User customer assignments and any narrower pending-company/token permissions are enforced by the backend.
+- [Passive capture setup, limits and tests](../../Documents/PASSIVE_QBO_CAPTURE.md)
+- [Mock browser setup and architecture](../../Documents/EXTENSION_BROWSER_SYNC.md)
+
+Reload this folder through Chrome Developer mode / Load unpacked, then reopen Inspect. No new Node deployment service or matching engine is required.

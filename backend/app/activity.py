@@ -48,11 +48,12 @@ def entries(storage,user=None):
             key=(source,)
             if key in seen:continue
             seen.add(key)
-            status=row.get('matchStatus','missing')
-            label={'matched':'Matched','suggested':'Needs review'}.get(status,'No match found')
+            from .services.results import status_category
+            status=status_category(row)
+            label={'matched':'Matched','suggested':'Needs review','manual':'Manual review required'}.get(status,'No match found')
             result.append({'id':f'match-{run_id}-{source}','time':audit['time'],'actor':'Automatic matching',
                 'action':label,'note':row.get('reason',''),'run_id':run_id,'transaction_id':source,
-                'from_status':'New','to_status':{'matched':'Ready to review','suggested':'Needs review'}.get(status,'No match found'),
+                'from_status':'New','to_status':{'matched':'Ready to Post','suggested':'Needs review','manual':'Manual review required'}.get(status,'No match found'),
                 'transaction':row,'outcome':'success'})
             if paired and (run_id,other) not in candidate_sources:
                 result.append({**result[-1],'id':f'match-{run_id}-{other}','transaction_id':other,'transaction':opposite(row)})

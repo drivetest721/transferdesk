@@ -1,6 +1,22 @@
 from backend.tests.test_admin import admin,company,PASSWORD
 
 
+def test_bank_mention_has_readable_context_and_escapes_user_text(admin):
+    from backend.tests.test_admin import account
+    co=company(admin);bank=account(admin,co,'0143')
+    me=admin.get('/api/auth/me').json()
+    response=admin.post('/api/notes',json={'entity_type':'bank_account','entity_id':bank['id'],
+        'body':'@Workspace Admin please check <script>alert(1)</script>', 'mention_ids':[me['id']]})
+    assert response.status_code==200,response.text
+    notice=next(n for n in admin.get('/api/notifications').json()['items'] if n['id'].startswith('mention-'))
+    assert 'Checking 0143' in notice['text_body']
+    assert 'NGASW Company' in notice['text_body']
+    assert 'Companies & banks / Bank account' in notice['text_body']
+    assert bank['id'] not in notice['html_body']
+    assert '<script>' not in notice['html_body']
+    assert '&lt;script&gt;' in notice['html_body']
+
+
 def test_mentions_are_persisted_private_readable_and_archivable(admin):
     co=company(admin)
     person=admin.post('/api/admin/users',json={'username':'reviewer','display_name':'Test Reviewer','password':PASSWORD,'role':'reviewer','team':{'customer_ids':[co['customer_id']]}}).json()

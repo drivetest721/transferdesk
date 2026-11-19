@@ -143,9 +143,15 @@ class Storage:
         from .access import batch
         if run:batch(json.loads(run['config']).get('_source_snapshot') or self.get_import(run['import_id']) or {})
         if not run or run['status']!='completed':raise ValueError('The matching run is not complete')
-        if run.get('result_data'):return json.loads(run['result_data'])
-        # Legacy compatibility used only during the explicit one-time migration.
-        return json.loads(Path(run['result_path']).read_text(encoding='utf-8'))
+        payload=json.loads(run['result_data']) if run.get('result_data') else json.loads(Path(run['result_path']).read_text(encoding='utf-8'))
+        if not payload.get('summary',{}).get('includes_all_bank_entries'):
+            from .services.results import include_unmatched_entries
+            focus=payload.get('focus_company') or payload.get('summary',{}).get('focus_company')
+            with self.connection() as db:
+                tx=[json.loads(data) for data in db.sa.execute(select(observations.c.data).where(
+                    observations.c.run_id==run['id'],observations.c.company_code==focus,observations.c.origin=='Raw')).scalars()]
+            include_unmatched_entries(payload,tx)
+        return payload
 
     def save_result(self,identifier,payload,transactions):
         from .audit import event

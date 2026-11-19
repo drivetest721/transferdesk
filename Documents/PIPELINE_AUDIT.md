@@ -1,3 +1,5 @@
+> Current policy update (19 November 2026): see [Matching algorithm audit](MATCHING_ALGORITHM_AUDIT.md). The score bands, plain-description candidate search and manual-review queue have changed since this historical audit.
+
 # Matching pipeline audit
 
 This audit responds to repeated valid description-based matches being blank in Excel.

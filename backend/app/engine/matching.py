@@ -147,7 +147,13 @@ class MatchingMixin:
 
         def best(tid, blocked=None):
             options = [x for x in nodes[tid] if not blocked or x[1]['id'] not in blocked]
-            return [x for x in options if x[0] == max((y[0] for y in options))] if options else []
+            # Bank-reference evidence wins before dates. Within the same evidence
+            # tier, prefer the closest posting date; never break an exact tie by ID.
+            rank=lambda option:(option[0],-option[2]['gap'])
+            if not options:
+                return []
+            highest=max(map(rank,options))
+            return [x for x in options if rank(x)==highest]
         resolved = {}
         reserved = {}
         changed = True
@@ -185,6 +191,8 @@ class MatchingMixin:
             else:
                 blocked = {tid for tid, partner in reserved.items() if partner != a['id']}
                 options = best(a['id'], blocked)
+            total_options=len(options)
+            options=sorted(options,key=lambda x:(-x[0],x[2]['gap'],x[1]['id']))[:4]
             companies = set().union(*(owners[acct] for acct in refs)) if refs else historical_companies or ({a['company']} if historical_accounts else {b['company'] for priority, b, p in options})
             if refs and (not companies) and historical_companies:
                 companies = historical_companies
@@ -194,7 +202,9 @@ class MatchingMixin:
                 sheet = 'Intercompany'
             else:
                 omitted.append({'id': a['id'], 'account': a['account'], 'date': str(a['date']), 'description': a['description'], 'amount': a['cents'] / 100, 'reason': 'Counter-account ownership/classification unavailable; not forced into a sheet'})
-                continue
+                if not options:continue
+                sheet='Unclassified'
+                frames.setdefault(sheet,[])
             account_ids = refs or historical_accounts
             known = ' / '.join((f'{co} account {acct}' for acct in sorted(account_ids) for co in sorted(owners[acct]) if co in companies))
             if not known:
@@ -220,6 +230,7 @@ class MatchingMixin:
             else:
                 label = 'Reference-supported transaction (review)' if unique else 'Counterpart transaction options (review)'
                 reason = '; '.join(dict.fromkeys(all_reasons))
+                if total_options>len(options):reason += f'; Showing {len(options)} of {total_options} equally ranked candidates; no automatic identity chosen'
                 mapped = f'{known} | Confidence {score}% | {label}\n' + '\nOR\n'.join(counterpart_details) + '\nWhy: ' + reason
             if bad:
                 mapped += '\nDirection contradicts signed amount; review'
@@ -264,6 +275,7 @@ class MatchingMixin:
                 primary_strong = strong
                 primary_id = options[0]['id'] if options else None
                 options.extend(self.by_id[tid] for tid in base.get('alternative_ids', []))
+                options=options[:4]
                 for option_index, b in enumerate(options or [None], 1):
                     strong = bool(primary_strong and b and b['id'] == primary_id)
                     suggestion = bool(b and (not strong))

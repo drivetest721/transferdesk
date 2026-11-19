@@ -1,7 +1,13 @@
 import {formatMoney} from './currency.js';
 import {dateOnly} from './time.js';
-export const category=r=>/suggested/i.test(r.status)?'suggested':/missing|no valid/i.test(r.status)?'missing':'matched';
-export const tone=r=>r.score>.85?'green':r.score<.5?'red':'yellow';
+export const category=r=>{
+ const engine=r.matchStatus||(/suggested/i.test(r.status)?'suggested':/missing|no valid|unresolved/i.test(r.status)?'missing':'matched');
+ if(['account_identified_missing_transaction','unresolved','missing'].includes(engine))return 'missing';
+ const score=Math.round(Number(r.score||0)*1e8)/1e6;
+ if(score<50)return 'manual';
+ return score>90&&engine==='matched'&&!r.approvalBlocked&&!r.managerRequired?'matched':'suggested';
+};
+export const tone=r=>r.score>.90?'green':r.score<.5?'red':'yellow';
 export const reference=r=>r.description?.match(/x{3}(\d{4})/i)?.[1]||null;
 export const money=(n,currency='')=>formatMoney(n,currency,{signed:true});
 export const date=dateOnly;

@@ -40,9 +40,14 @@ def mention_items(request,identifier=None,archived=None):
             allowed.append(row)
         except HTTPException:continue
     rows=allowed
-    return [{'id':'mention-'+r['id'],'subject':r['display_name']+' mentioned you in a note','text_body':r['body']+'\n\n'+r['entity_type']+': '+r['entity_id'],
-             'html_body':'<div style="padding:24px;font-family:Arial;line-height:1.6"><h2>'+escape(r['display_name'])+' mentioned you</h2><p style="white-space:pre-wrap">'+escape(r['body'])+'</p><p>'+escape(r['entity_type']+': '+r['entity_id'])+'</p></div>',
-             'created':r['created'],'read_at':r['read_at'],'archived_at':r['archived_at'],'context':{'type':r['entity_type'],'id':r['entity_id']}} for r in rows]
+    from .note_context import render
+    items=[]
+    for r in rows:
+        text,html=render(request.app.state.storage,r)
+        items.append({'id':'mention-'+r['id'],'subject':r['display_name']+' mentioned you in a note',
+            'text_body':text,'html_body':html,'created':r['created'],'read_at':r['read_at'],
+            'archived_at':r['archived_at'],'context':{'type':r['entity_type'],'id':r['entity_id']}})
+    return items
 
 @router.get('')
 def inbox(request:Request,archived:bool=False):

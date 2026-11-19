@@ -6,6 +6,13 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from sqlalchemy import select, func, delete
+
+# Support both `python backend/reset_test_data.py` and `python -m backend.reset_test_data`.
+if __package__ in (None, ''):
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = 'backend'
+
 from .app.settings import ROOT, database_url
 from .app.storage import Storage
 from .app.database import metadata, runs

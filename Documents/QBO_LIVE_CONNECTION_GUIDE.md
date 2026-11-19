@@ -1,5 +1,21 @@
 # Connect Transfer Desk to a real QuickBooks Online company
 
+## Callback returns 401: local sign-in host check
+
+The callback requires the same active application session that started Connect QuickBooks. `localhost` and `127.0.0.1` have separate browser cookies, even on the same machine.
+
+For the current localhost configuration, use these consistently:
+
+- Open the application at `http://localhost:5173` and sign in there.
+- The frontend calls `http://localhost:8000` in development. If `VITE_API_BASE_URL` is explicitly set, it must use that host too.
+- `QBO_REDIRECT_URI` is `http://localhost:8000/api/qbo/callback` and `QBO_FRONTEND_URL` is `http://localhost:5173`.
+- Keep the callback registered for the Intuit app aligned with the configured callback. Restart the backend/frontend after environment changes.
+- Start a fresh connection from the application's Connect QuickBooks button. Do not open the callback URL directly or reuse a previous authorization link. Session-bound state expires after ten minutes and is single use.
+
+The backend now stops a connection before redirecting to Intuit when the API and callback hostnames differ. A callback with no application session shows recovery instructions without bypassing authentication. An expired session still requires signing in and starting over.
+
+The callback URL in server access logs intentionally omits the query string to protect authorization codes. Seeing a logged `/api/qbo/callback` without parameters is not proof that Intuit omitted them. A missing `/favicon.ico` is unrelated to OAuth; callback pages now explicitly request the application's SVG favicon.
+
 Last reviewed: 17 November 2026. This is a read-only accounting-data pilot. There is no demo connection and no QBO posting in this integration.
 
 ## 1. The key limitation before you start

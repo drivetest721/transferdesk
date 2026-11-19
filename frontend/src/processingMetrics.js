@@ -22,7 +22,7 @@ export function processingMetrics(groups,reviews={},unclassified=[],month='',his
  const months=[...new Set(entries.map(e=>e.source.date?.slice(0,7)).filter(Boolean))].sort().map(month=>({month,total:entries.filter(e=>e.source.date?.startsWith(month)).length}));
  const banks=[...new Set(entries.map(e=>String(e.source.account||'Unknown')))].sort().map(account=>({account,total:entries.filter(e=>String(e.source.account||'Unknown')===account).length}));
  const workEntries=entries.filter(e=>e.bucket!=='existing');
- const types=['Interbank','Intercompany','Needs classification'].map(kind=>{const selected=workEntries.filter(e=>e.source.kind===kind);return {key:kind,label:kind,total:selected.length,...Object.fromEntries(['matched','suggested','missing'].map(state=>[state,selected.filter(e=>matchState(e.source)===state).length]))};}).filter(g=>g.total);
+ const types=['Interbank','Intercompany','Needs classification','Unclassified'].map(kind=>{const selected=workEntries.filter(e=>e.source.kind===kind);return {key:kind,label:kind==='Unclassified'?'Classification not identified':kind,total:selected.length,...Object.fromEntries(['matched','suggested','missing'].map(state=>[state,selected.filter(e=>matchState(e.source)===state).length]))};}).filter(g=>g.total);
  return {entries,counts,total:entries.length,processed:entries.length-counts.existing,banks,months,types,workEntries};
 }
 

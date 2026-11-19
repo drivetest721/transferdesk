@@ -19,13 +19,10 @@ export function transferState(group,decisions){
  if(['Held for review','Check again later'].includes(decision))return 'suggested';
  if(group.source.existingMapped===true)return 'posted';
  if(decision==='Reviewed')return 'approved';
- const engine=group.source.matchStatus;
- if(['account_identified_missing_transaction','unresolved','missing'].includes(engine))return 'missing';
- if(engine==='matched'||engine==='suggested')return engine;
  return category(group.source);
 }
-export const transferLabels={ready:'Ready to Post',matched:'Ready to Post',suggested:'Needs review',missing:'No match found',approved:'Approved',posted:'Posted',excluded:'Not a transfer'};
-export function inTransferView(group,decisions,view){const state=transferState(group,decisions);return view==='all'?state!=='excluded':view==='approved'?decisionFor(group,decisions)?.decision==='Reviewed':view==='ready'?['matched','approved'].includes(state):state===view;}
+export const transferLabels={ready:'Ready to Post',matched:'Ready to Post',suggested:'Needs review',manual:'Manual review required',missing:'No match found',approved:'Approved',posted:'Posted',excluded:'Not a transfer'};
+export function inTransferView(group,decisions,view){const state=transferState(group,decisions);return view==='all'?state!=='excluded':view==='approved'?decisionFor(group,decisions)?.decision==='Reviewed':view==='ready'?['matched','approved'].includes(state):view==='manual'?['manual','missing'].includes(state):state===view;}
 export function uniqueTransferGroups(groups){
  const seen=new Set();return groups.filter(group=>{const row=group.source;const key=row.matchStatus==='matched'&&row.counterpartId?JSON.stringify([row.sourceId,row.counterpartId].sort()):JSON.stringify([row.sourceId||group.id]);if(seen.has(key))return false;seen.add(key);return true;});
 }

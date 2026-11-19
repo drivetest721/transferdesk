@@ -39,6 +39,27 @@ def begin(live,realm='123456789'):
     callback=client.get('/api/qbo/callback',params={'state':state,'code':'private-code','realmId':realm})
     return state,callback
 
+
+def test_authorize_rejects_callback_host_mismatch_before_creating_state(live,monkeypatch):
+    client,co,*_=live
+    monkeypatch.setenv('QBO_REDIRECT_URI','http://localhost:8000/api/qbo/callback')
+    response=client.post('/api/qbo/companies/'+co['id']+'/authorize',json={})
+    assert response.status_code==409
+    assert 'same hostname' in response.json()['detail']
+    with client.app.state.storage.connection() as db:
+        assert db.sa.execute(select(func.count()).select_from(qbo_oauth_states)).scalar_one()==0
+
+
+def test_callback_without_session_explains_recovery_without_exchanging_tokens(live):
+    client,co,bank,records,calls=live
+    client.post('/api/auth/logout')
+    response=client.get('/api/qbo/callback',params={'code':'do-not-render-this-code','state':'private-state','realmId':'123'})
+    assert response.status_code==401
+    assert 'same hostname' in response.text
+    assert 'do-not-render-this-code' not in response.text and 'private-state' not in response.text
+    assert '/favicon.svg' in response.text
+    assert not calls
+
 def connected(live):
     client,co,*_=live;state,response=begin(live)
     assert 'Authorized.' in response.text,response.text
