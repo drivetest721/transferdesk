@@ -1,5 +1,7 @@
 # Transfer Desk backend
 
+QBO posting implementation has reached the read-only plan stage. After applying migration `0014_qbo_posting_plans` with `python -m backend.manage migrate`, approved pair reviews can use `POST /api/qbo/posting-plans` to check current QBO books and save a proposed operation. `GET /api/qbo/posting-plans/{id}` retrieves the check and reports changed approvals as stale. These endpoints never create/update QBO entries; sandbox execution and verified posting receipts remain to be implemented. See [QBO transfer write-back design](../Documents/QBO_TRANSFER_WRITEBACK_DESIGN.md#10-implemented-stage-1-read-only-posting-plans).
+
 Run these PowerShell commands from the project root. Python 3.11+ and a running MySQL server are required; this machine uses Python 3.13 and MySQL80 on port 3306.
 
 ## First setup
@@ -98,5 +100,5 @@ Raw bank import contract: FileMetadata.role is raw only (default raw). ImportMan
 Successful upload validation enriches each public file record with row_count, extension, first_date, last_date and validation_status alongside bytes and the security_scan receipt. Row counts are accepted non-empty raw transaction rows, excluding headers. The existing loader rejects Account-column values that disagree with selected bank metadata; description references are allowed to name counterpart banks. Existing internal notebook reference loaders and historical results remain readable.
 
 ## Live QuickBooks connection
-
+ther
 See [QBO_LIVE_CONNECTION_GUIDE.md](../QBO_LIVE_CONNECTION_GUIDE.md) for developer-app registration, production OAuth credentials, callback URLs, encrypted tokens, company confirmation, bank mapping and supported recorded-transaction reads. Apply migration `0009_qbo_connections` before using the QBO page. Pending Banking > For review items and bank-rule provenance are not exposed by the Accounting API. Reads are staged separately from raw matching; no QBO ledger writes are implemented.

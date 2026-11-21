@@ -1,5 +1,7 @@
 # React frontend
 
+Transfer reviews now include **QuickBooks posting check**. Approve the selected pair, then choose **Check QBO posting plan** to inspect fresh QBO ledger evidence, possible existing entries and the proposed same-company Transfer payload. This uses the saved approval and descriptions. Plan preparation saves local records only; **Approve and post** remains disabled until sandbox execution and verified receipts are implemented. Apply backend migration `0014_qbo_posting_plans` and restart the backend before using the panel. See [the posting design and stage limits](../Documents/QBO_TRANSFER_WRITEBACK_DESIGN.md#10-implemented-stage-1-read-only-posting-plans).
+
 React 19 + Vite. Requires Node 22.12+; this machine uses Node 24. Start the backend using [backend/README.md](../backend/README.md), then open a second PowerShell terminal.
 
 ## First setup

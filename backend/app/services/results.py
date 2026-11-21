@@ -39,10 +39,9 @@ def status_category(row):
     if row['matchStatus'] in ('account_identified_missing_transaction','unresolved','missing'):
         return 'missing'
     score=round(float(row.get('score') or 0)*100,6)
-    if score<50:return 'manual'
-    if score>90 and row['matchStatus']=='matched' and not row.get('approvalBlocked') and not row.get('managerRequired'):
+    if score>=95 and row['matchStatus'] in ('matched','group_matched') and not row.get('approvalBlocked') and not row.get('managerRequired'):
         return 'matched'
-    return 'suggested'
+    return 'suggested' if score>=75 else 'low_review'
 
 
 def transaction_groups(result,kind=None,status=None,query='',account=None,month=None):
@@ -56,8 +55,9 @@ def transaction_groups(result,kind=None,status=None,query='',account=None,month=
         r=group['source']
         status_group=status_category(r)
         if kind and r['kind']!=kind:continue
-        if status=='manual' and status_group not in ('manual','missing'):continue
-        if status and status not in ('all','manual') and status_group!=status:continue
+        if status=='low_review' and status_group not in ('low_review','missing'):continue
+        if status=='manual':continue  # Human holds are resolved from saved reviews, not engine scores.
+        if status and status not in ('all','low_review','manual') and status_group!=status:continue
         if account and r['account']!=account:continue
         if month and not r['date'].startswith(month):continue
         if query and not any(query.casefold() in ' '.join(str(x.get(k) or '') for k in ('description','otherDescription','account','otherAccount','otherCompany','amount')).casefold() for x in group['options']):continue

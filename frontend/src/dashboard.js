@@ -1,13 +1,15 @@
-import {category} from './review.js';
+import {category,reference} from './review.js';
+import {decisionFor} from './transferPresentation.js';
 export const STATUS_KEYS=['matched','suggested','missing'];
 export const STATUS_LABELS={matched:'Engine matched',suggested:'Suggestions',missing:'Counterpart missing'};
-export function matchState(row){const state=category(row);return state==='manual'?'missing':state;}
+export function matchState(row){const state=category(row);return state==='low_review'?'suggested':state==='manual'?'missing':state;}
 
 export function dashboardMetrics(groups,reviews={},month=''){
  const seen=new Set(),entries=[];
  for(const group of groups){const row=group.source,key=JSON.stringify([row.kind,group.id]);if(seen.has(key)||month&&!row.date?.startsWith(month))continue;seen.add(key);
-  const decision=reviews[group.id]?.decision||'',state=matchState(row),conflict=/^Conflict:/i.test(row.coding||'');
-  entries.push({...group,state,decision,conflict,attention:decision!=='Reviewed'&&(state!=='matched'||conflict||['Held for review','Candidate rejected'].includes(decision))});
+  const prior=decisionFor(group,reviews),review=reviews[group.id]||prior&&{...prior,candidate_id:row.id,counterpart_id:row.counterpartId};
+  const decision=review?.decision||'',state=matchState(row),conflict=/^Conflict:/i.test(row.coding||'');
+  entries.push({...group,review,state,decision,conflict,attention:decision!=='Reviewed'&&(state!=='matched'||conflict||['Held for review','Candidate rejected'].includes(decision))});
  }
  const counts={matched:0,suggested:0,missing:0},byAccount=new Map(),byMonth=new Map(),byCounterparty=new Map();let reviewed=0,attention=0,conflicts=0;
  for(const entry of entries){const r=entry.source;counts[entry.state]++;reviewed+=Number(entry.decision==='Reviewed');attention+=Number(entry.attention);conflicts+=Number(entry.conflict);
@@ -30,16 +32,16 @@ export function ownerMetrics(groups,reviews={},month='',history=[]){
  let approvedUnchanged=0,approvedWithHumanInput=0,approvalUnclassified=0;
  for(const entry of base.entries){
   if(entry.decision!=='Reviewed')continue;
-  const review=reviews[entry.id],accepted=entry.options.find(row=>row.matchStatus==='matched'&&row.counterpartId);
+  const review=entry.review,accepted=entry.options.find(row=>row.matchStatus==='matched'&&row.counterpartId);
   if(!review?.candidate_id&&!review?.counterpart_id){approvalUnclassified++;continue;}
   const samePair=accepted&&(review.counterpart_id?review.counterpart_id===accepted.counterpartId:review.candidate_id===accepted.id);
-  const changedBefore=history.some(item=>item.source_id===entry.id&&(item.decision==='Candidate rejected'||(accepted&&item.counterpart_id&&item.counterpart_id!==accepted.counterpartId)));
-  if(samePair&&!changedBefore)approvedUnchanged++;else approvedWithHumanInput++;
+  const changedBefore=review.entry_descriptions_edited||history.some(item=>item.source_id===entry.id&&(item.entry_descriptions_edited||item.decision==='Candidate rejected'||(accepted&&item.counterpart_id&&item.counterpart_id!==accepted.counterpartId)));
+  if((samePair||entry.source.groupReconciliation&&review?.candidate_id===entry.source.id)&&!changedBefore)approvedUnchanged++;else approvedWithHumanInput++;
  }
  return {...base,approvedUnchanged,approvedWithHumanInput,approvalUnclassified,pending:base.total-base.reviewed,ready,investigate,banks:[...banks.values()].sort((a,b)=>b.pending-a.pending||a.account.localeCompare(b.account))};
 }
 
-export function hasBankReference(row){return /(?:x{2,}|\*{2,}|ending\s+(?:in\s+)?)(\d{4})\b/i.test(row.description||'');}
+export function hasBankReference(row){return reference(row)!==null;}
 export function referenceOutcomes(entries){
  return [{key:'referenced',label:'Account in description'},{key:'unreferenced',label:'No account in description'}].map(group=>{
   const selected=entries.filter(e=>hasBankReference(e.source)===(group.key==='referenced'));

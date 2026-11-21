@@ -2,7 +2,7 @@
 .transfer-page-actions,.transfer-date-range { display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap; }
 .transfer-page-actions { justify-content:space-between; }
 .transfer-date-range label { display:grid;gap:5px;font-size:14px; }
-.transfer-status-cards { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px; }
+.transfer-status-cards { display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px; }
 .transfer-status-card { display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;border:1px solid var(--line);border-bottom:4px solid var(--state-color);background:#fff;border-radius:4px;padding:16px;color:#30383f; }
 .transfer-status-card.selected { outline:1px solid var(--state-color);background:var(--state-bg); }
 .transfer-status-card>span { font-weight:650; }
@@ -11,7 +11,10 @@
 .state-matched { --state-color:#27851d;--state-bg:#edf7e9; }
 .state-ready { --state-color:#27851d;--state-bg:#edf7e9; }
 .state-posted { --state-color:#62717d;--state-bg:#edf0f3; }
+.state-existing { --state-color:#526775;--state-bg:#edf3f6; }
 .state-suggested { --state-color:#b8760c;--state-bg:#fff4df; }
+.state-low_review { --state-color:#c77843;--state-bg:#fff4eb; }
+.state-held { --state-color:#8365a5;--state-bg:#f4eff9; }
 .state-missing { --state-color:#c14336;--state-bg:#fceeea; }
 .state-approved { --state-color:#21796e;--state-bg:#eaf7f4; }
 .state-excluded { --state-color:#72777e;--state-bg:#f1f2f3; }

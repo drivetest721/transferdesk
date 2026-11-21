@@ -1,5 +1,7 @@
 # Matching algorithm: implemented behaviour and remaining work
 
+> Superseded by the [20 November matching implementation update](MATCHING_IMPLEMENTATION_UPDATE.md), including 99% reference matches, the revised review queues and balanced groups.
+
 Reviewed 19 November 2026 against the repository architecture, the earlier pipeline audits and your latest requirements. This is the current matching policy; older audit documents describe earlier behaviour.
 
 ## 1. Intended result

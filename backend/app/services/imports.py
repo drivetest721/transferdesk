@@ -13,7 +13,8 @@ MAX_BATCH_BYTES=150*1024*1024
 def engine_inputs(batch):
     return [InputFile(company=f['company'],role=f['role'],path=Path(f['path']),filename=f['filename'],
                       account=f.get('account'),account_type=f.get('account_type','Bank'),currency=f.get('currency',''),
-                      ownership_verified=f.get('ownership_verified',False)) for f in batch['files']]
+                      ownership_verified=f.get('ownership_verified',False),
+                      excluded_date_ranges=tuple(tuple(r) for r in f.get('excluded_date_ranges',[]))) for f in batch['files']]
 
 
 def validate_batch(batch,root,storage=None):

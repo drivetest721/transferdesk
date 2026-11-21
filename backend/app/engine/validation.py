@@ -21,6 +21,16 @@ def validate_result(result, engine):
                     partners[left]=right
         else:
             assert row['otherDate'] is None and row['otherAmount'] is None and row['otherDescription'] is None
+        if row['matchStatus'] == 'group_matched':
+            group = row['groupReconciliation']
+            legs = group['outgoing'] + group['incoming']
+            assert len({t['sourceId'] for t in legs}) == len(legs)
+            assert row['sourceId'] in group['memberIds']
+            assert sum(engine.by_id[t['sourceId']]['cents'] for t in legs) == 0
+            assert len(group['outgoing']) == len(group['incoming'])
+            for key in group['memberIds']:
+                assert key not in partners or partners[key] == group['id'], 'Group member reused'
+                partners[key] = group['id']
         assert not row['postingApproved']
 
 

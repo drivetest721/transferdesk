@@ -58,7 +58,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    const event=await read('passive-snapshot:'+tab.id);if(!event)throw Error('No verified pending response captured. Keep Inspect open and refresh QBO manually.');
    await syncPassive(tab.id,event,true);return await read('tab:'+tab.id);
   }
-  if(message.type==='GET_BROWSER_STATUS'){if(pageContext(tab.url).mode!=='mock')await detect(tab.id,tab.url);return await read('tab:'+tab.id)||{status:'WAITING FOR DATA',mode:'mock'};}
+  if(message.type==='GET_BROWSER_STATUS'){if(pageContext(tab.url).mode!=='mock')await detect(tab.id,tab.url);return {...(await read('tab:'+tab.id)||{status:'WAITING FOR DATA',mode:'mock'}),passive_armed:!!(await read('passive:'+tab.id)),saved_capture:!!(await read('passive-snapshot:'+tab.id))};}
   if(message.type==='SYNC_MOCK_NOW'){
    if(pageContext(tab.url).mode!=='mock')throw Error('LIVE COLLECTION NOT AUTHORIZED. Open the local mock Banking page.');
    const event=await read('snapshot:'+tab.id);if(!event){await chrome.tabs.sendMessage(tab.id,{type:'COLLECT_MOCK_NOW'});return {status:'WAITING FOR DATA'};}

@@ -1,0 +1,2 @@
+import React from 'react';
+export default function ReadOnlyBadge({compact=false}){return <span className={'read-only-badge'+(compact?' read-only-nav':'')} tabIndex={compact?undefined:0} aria-label={compact?undefined:'Read-only page'} data-tooltip={compact?undefined:'Read-only page. You can search, sort, filter and inspect records here. Make transaction changes in Transfers.'}><span className="read-only-symbol" aria-hidden="true">R</span>{!compact&&<span>Read only</span>}</span>;}

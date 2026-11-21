@@ -23,10 +23,10 @@ def review_for_group(group,reviews):
 
 def view_state(group,reviews):
     row=group['source'];choice=review_for_group(group,reviews).get('decision')
-    overrides={'Not a transfer':'excluded','Candidate rejected':'missing','Held for review':'suggested','Check again later':'suggested'}
+    overrides={'Not a transfer':'excluded','Candidate rejected':'missing','Manual Processing':'held','Held for review':'held','Check again later':'held'}
     if choice in overrides:return overrides[choice]
-    if row.get('existingMapped') is True:return 'posted'
     if choice=='Reviewed':return 'approved'
+    if row.get('existingMapped') is True:return 'existing'
     from .services.results import status_category
     return status_category(row)
 
@@ -93,17 +93,18 @@ def transfers(request:Request,customer_id:str=Query(min_length=1),company:str=''
 
 
 @router.get('/export.xlsx')
-def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany','Unclassified']|None=None,review_status:Literal['all','ready','matched','approved','posted','suggested','missing','manual','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
+def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany','Unclassified']|None=None,review_status:Literal['all','ready','matched','approved','posted','existing','suggested','low_review','held','missing','manual','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
     if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
     data=saved_transfers(request.app.state.storage,customer_id,company)
     rows=[];reviews={}
     for group in data['items']:
         source=group['source'];state=view_state(group,data['reviews'])
         if review_status=='all' and state=='excluded':continue
-        if review_status=='ready' and state not in ('matched','approved'):continue
+        if review_status=='ready' and state!='matched':continue
         if review_status=='approved' and review_for_group(group,data['reviews']).get('decision')!='Reviewed':continue
-        if review_status=='manual' and state not in ('manual','missing'):continue
-        if review_status not in ('all','ready','approved','manual') and state!=review_status:continue
+        if review_status=='manual' and state!='held':continue
+        if review_status=='low_review' and state not in ('low_review','missing'):continue
+        if review_status not in ('all','ready','approved','manual','low_review') and state!=review_status:continue
         if kind and source['kind']!=kind or account and source['account']!=account:continue
         if date_from and source['date']<date_from.isoformat() or date_to and source['date']>date_to.isoformat():continue
         if query and not any(query.casefold() in ' '.join(str(r.get(k,'')) for k in ('company','description','otherDescription','account','otherAccount','otherCompany','amount')).casefold() for r in group['options']):continue

@@ -1,0 +1,2355 @@
+{
+  "source": "Accu_VBO\\VBO\\Raw Data from QBO",
+  "file_counts": {
+    "categorized": 94,
+    "coa": 4,
+    "raw": 83
+  },
+  "companies": {
+    "NGASW": {
+      "raw_bank_rows": 3867,
+      "date_range": [
+        "2026-05-01",
+        "2026-08-31"
+      ],
+      "rows_with_categorized_evidence": 3867,
+      "reference_rows": 192,
+      "reference_outcomes": {
+        "one_best": 188,
+        "multiple_eligible": 15,
+        "no_eligible_counterpart": 4
+      },
+      "repeated_raw_identity_rows": 137,
+      "ownership_unverified_rows": 0,
+      "primary_engine_states": {
+        "Existing QBO match corroborated": 432,
+        "Bank transfer matched": 110,
+        "Suggested - not confirmed": 54,
+        "Suggested - repeated rows; not confirmed": 153,
+        "Account identified - counterpart transaction missing": 3,
+        "No valid suggestion - counterpart missing": 14,
+        "Suggested - multiple options; not confirmed": 9
+      },
+      "reference_examples": {
+        "one_best": [
+          {
+            "source": {
+              "id": "7cebec43d0e64c029eec",
+              "company": "NGASW",
+              "account": "4239",
+              "date": "2026-05-12",
+              "amount": 6.5,
+              "description": "Transfer from xxx2685 Funds Tran Transfer from xxx2685 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\Bank_Accounts_4239.csv",
+              "row": 3,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Deposit: 2410 Due to/from JSB Subways LLC 05/12/2026 $6.50"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "d3c8bcaef6d48ad52142",
+                "company": "JSB",
+                "account": "2685",
+                "date": "2026-05-12",
+                "amount": -6.5,
+                "description": "Transfer to xxx4239 Funds Transf Transfer to xxx4239 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_UCBI_General_2685.csv",
+                "row": 24,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Expense: Due to/from NGASW LLC 05/12/2026 $6.50"
+                ],
+                "gap": 0,
+                "rank": 90
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "1538586157dba3b2095b",
+              "company": "NGASW",
+              "account": "4239",
+              "date": "2026-05-19",
+              "amount": -31829.23,
+              "description": "Transfer to xxx4281 Funds Transf Transfer to xxx4281 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\Bank_Accounts_4239.csv",
+              "row": 5,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:NGA PAYROLL (4281) 05/19/2026 $31,829.23"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "b974efc502f72f374241",
+                "company": "NGASW",
+                "account": "4281",
+                "date": "2026-05-19",
+                "amount": 31829.23,
+                "description": "Transfer from xxx4239 Funds Tran Transfer from xxx4239 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\NGA_PAYROLL_4281.csv",
+                "row": 14,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: Bank Accounts:Bank Accounts 4239 05/19/2026 $31,829.23"
+                ],
+                "gap": 0,
+                "rank": 51
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "3e607567fdda56450392",
+              "company": "NGASW",
+              "account": "4239",
+              "date": "2026-06-12",
+              "amount": 12.5,
+              "description": "Transfer from xxx2685 Funds Tran Transfer from xxx2685 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\Bank_Accounts_4239.csv",
+              "row": 8,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Deposit: 2410 Due to/from JSB Subways LLC 06/12/2026 $12.50"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "3a059c4298bbad1048c2",
+                "company": "JSB",
+                "account": "2685",
+                "date": "2026-06-12",
+                "amount": -12.5,
+                "description": "Transfer to xxx4239 Funds Transf Transfer to xxx4239 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_UCBI_General_2685.csv",
+                "row": 53,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Expense: Due to/from NGASW LLC 06/12/2026 $12.50"
+                ],
+                "gap": 0,
+                "rank": 90
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "9a275a134bc67af0bf4e",
+              "company": "NGASW",
+              "account": "4239",
+              "date": "2026-07-20",
+              "amount": -5987.5,
+              "description": "Transfer to xxx4281 Funds Transf Transfer to xxx4281 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\Bank_Accounts_4239.csv",
+              "row": 13,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:NGA PAYROLL (4281) 07/20/2026 $5,987.50"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "a57a8a01260c7df12e7f",
+                "company": "NGASW",
+                "account": "4281",
+                "date": "2026-07-20",
+                "amount": 5987.5,
+                "description": "Transfer from xxx4239 Funds Tran Transfer from xxx4239 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\NGA_PAYROLL_4281.csv",
+                "row": 40,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:Bank Accounts 4239 07/20/2026 $5,987.50"
+                ],
+                "gap": 0,
+                "rank": 51
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "bb2a1583dcb1b1aff7af",
+              "company": "NGASW",
+              "account": "4281",
+              "date": "2026-05-19",
+              "amount": 0.7,
+              "description": "Transfer from xxx2735 Funds Tran Transfer from xxx2735 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\NGA_PAYROLL_4281.csv",
+              "row": 9,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Deposit: 2410 Due to/from JSB Subways LLC 05/19/2026 $0.70"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "5602795556d1bca3153e",
+                "company": "JSB",
+                "account": "2735",
+                "date": "2026-05-19",
+                "amount": -0.7,
+                "description": "Transfer to xxx4281 Funds Transf Transfer to xxx4281 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_UCBI_Payroll_2735.csv",
+                "row": 16,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Expense: Due to/from NGASW LLC 05/19/2026 $0.70"
+                ],
+                "gap": 0,
+                "rank": 90
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "b974efc502f72f374241",
+              "company": "NGASW",
+              "account": "4281",
+              "date": "2026-05-19",
+              "amount": 31829.23,
+              "description": "Transfer from xxx4239 Funds Tran Transfer from xxx4239 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\NGA_PAYROLL_4281.csv",
+              "row": 14,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:Bank Accounts 4239 05/19/2026 $31,829.23"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "1538586157dba3b2095b",
+                "company": "NGASW",
+                "account": "4239",
+                "date": "2026-05-19",
+                "amount": -31829.23,
+                "description": "Transfer to xxx4281 Funds Transf Transfer to xxx4281 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\Bank_Accounts_4239.csv",
+                "row": 5,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:NGA PAYROLL (4281) 05/19/2026 $31,829.23"
+                ],
+                "gap": 0,
+                "rank": 51
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "4ac8a3d98cc3296b3ce1",
+              "company": "NGASW",
+              "account": "5354",
+              "date": "2026-06-10",
+              "amount": 900.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx5504",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+              "row": 217,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SMALL BUSINESS CHECKING (5504) - 45884 06/10/2026 $900.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "df73122e81293ac404ed",
+                "company": "NGASW",
+                "account": "5504",
+                "date": "2026-06-10",
+                "amount": -900.0,
+                "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5504_45884.csv",
+                "row": 202,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:SMALL BUSINESS CHECKING (5354) - 5 06/10/2026 $900.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              },
+              {
+                "id": "e2b342db587884840d9b",
+                "company": "NGASW",
+                "account": "5504",
+                "date": "2026-06-11",
+                "amount": -900.0,
+                "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5504_45884.csv",
+                "row": 206,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:SMALL BUSINESS CHECKING (5354) - 5 06/11/2026 $900.00"
+                ],
+                "gap": 1,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "1c37f87f988258f64bf5",
+              "company": "NGASW",
+              "account": "5354",
+              "date": "2026-06-10",
+              "amount": 950.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx5471",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+              "row": 219,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SMALL BUSINESS CHECKING (5384) - 7776 06/09/2026 $950.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "17cf9f7a303eba49e509",
+                "company": "NGASW",
+                "account": "5471",
+                "date": "2026-06-09",
+                "amount": -950.0,
+                "description": "Account Transfer to Small Bus Ch Account Transfer to Small Bus Checking",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5471_32394.csv",
+                "row": 226,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:SMALL BUSINESS CHECKING (5354) - 5 06/09/2026 $950.00"
+                ],
+                "gap": 1,
+                "rank": 30
+              },
+              {
+                "id": "8265c1b359e5d725cff1",
+                "company": "NGASW",
+                "account": "5471",
+                "date": "2026-06-10",
+                "amount": -950.0,
+                "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5471_32394.csv",
+                "row": 237,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:SMALL BUSINESS CHECKING (5354) - 5 06/10/2026 $950.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "cfc0ee538a401e7a3b30",
+              "company": "NGASW",
+              "account": "5354",
+              "date": "2026-06-10",
+              "amount": 900.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx5420",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+              "row": 221,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SMALL BUSINESS CHECKING (5504) - 45884 06/11/2026 $900.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "8f28247fea660ac21abf",
+                "company": "NGASW",
+                "account": "5420",
+                "date": "2026-06-10",
+                "amount": -900.0,
+                "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5420_14228.csv",
+                "row": 199,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:SMALL BUSINESS CHECKING (5354) - 5 06/10/2026 $900.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          }
+        ],
+        "no_eligible_counterpart": [
+          {
+            "source": {
+              "id": "3b443618dbfc08bb7fd4",
+              "company": "NGASW",
+              "account": "5354",
+              "date": "2026-05-19",
+              "amount": -300.0,
+              "description": "Funds Transfer Internet Transfer to SOUTHSTATE @ WORK I xxx4127 Funds",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+              "row": 93,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: 2445 Due To/From #4127 05/19/2026 $300.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "0864d5cf970997294513",
+              "company": "NGASW",
+              "account": "5354",
+              "date": "2026-06-02",
+              "amount": 200.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx0143",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+              "row": 175,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Deposit: 2410 Due to/from JSB Subways LLC 06/02/2026 $200.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "af677b131eeaa119ffc1",
+              "company": "NGASW",
+              "account": "5354",
+              "date": "2026-06-10",
+              "amount": -4200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx4390 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+              "row": 222,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: 2420 Due to/from Anderson LLC 06/10/2026 $4,200.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "7663fa5313d27b5c66b8",
+              "company": "NGASW",
+              "account": "5354",
+              "date": "2026-08-20",
+              "amount": -200.0,
+              "description": "Funds Transfer Internet Transfer to SOUTHSTATE @ WORK I xxx4127 Funds",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\2_UPLOAD_August_RUN2\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+              "row": 116,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: 2445 Due To/From #4127 08/20/2026 $200.00"
+              ]
+            },
+            "candidates": []
+          }
+        ]
+      }
+    },
+    "Augusta": {
+      "raw_bank_rows": 2332,
+      "date_range": [
+        "2026-05-01",
+        "2026-08-31"
+      ],
+      "rows_with_categorized_evidence": 2331,
+      "reference_rows": 92,
+      "reference_outcomes": {
+        "one_best": 65,
+        "no_eligible_counterpart": 27,
+        "multiple_eligible": 1
+      },
+      "repeated_raw_identity_rows": 38,
+      "ownership_unverified_rows": 0,
+      "primary_engine_states": {
+        "Existing QBO match corroborated": 158,
+        "Account identified - counterpart transaction missing": 68,
+        "Bank transfer matched": 47,
+        "Suggested - not confirmed": 16,
+        "Suggested - repeated rows; not confirmed": 32,
+        "Suggested - multiple options; not confirmed": 6,
+        "No valid suggestion - counterpart missing": 8
+      },
+      "reference_examples": {
+        "one_best": [
+          {
+            "source": {
+              "id": "6fcb4d0b4763aae3dcab",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-04",
+              "amount": -1400.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2397 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 11,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:STORE 15848 (2397) - 1 05/04/2026 $1,400.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "8c03e7c72f9db77b87a9",
+                "company": "Augusta",
+                "account": "2397",
+                "date": "2026-05-04",
+                "amount": 1400.0,
+                "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx2400",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\STORE_15848_2397_1.csv",
+                "row": 15,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: Bank Accounts:GENERAL (2400) - 1 05/04/2026 $1,400.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "7c3ddb4e12ed557b1672",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-04",
+              "amount": -8000.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2394 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 12,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:STORE 12922 (2394) - 1 05/04/2026 $8,000.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "984c9de9d4aa7ee75fcd",
+                "company": "Augusta",
+                "account": "2394",
+                "date": "2026-05-04",
+                "amount": 8000.0,
+                "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx2400",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\STORE_12922_2394_1.csv",
+                "row": 14,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: Bank Accounts:GENERAL (2400) - 1 05/04/2026 $8,000.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "96c00234636559887e27",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-04",
+              "amount": -200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2394 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 13,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:STORE 12922 (2394) - 1 05/04/2026 $200.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "701194bb13e006b3d90e",
+                "company": "Augusta",
+                "account": "2394",
+                "date": "2026-05-04",
+                "amount": 200.0,
+                "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx2400",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\STORE_12922_2394_1.csv",
+                "row": 11,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: Bank Accounts:GENERAL (2400) - 1 05/04/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "7d2c81114a4a8ffaa983",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-18",
+              "amount": 24000.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx2391",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 93,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:STORE 3824 (2391) - 1 05/18/2026 $24,000.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "7540e3b33f89fcfa495c",
+                "company": "Augusta",
+                "account": "2391",
+                "date": "2026-05-18",
+                "amount": -24000.0,
+                "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2400 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\STORE_3824_2391_1.csv",
+                "row": 84,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:GENERAL (2400) - 1 05/18/2026 $24,000.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "c5c05e10ec5a41b57700",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-18",
+              "amount": -11000.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2394 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 98,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:STORE 12922 (2394) - 1 05/18/2026 $11,000.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "51249452ea0d2afe3929",
+                "company": "Augusta",
+                "account": "2394",
+                "date": "2026-05-18",
+                "amount": 11000.0,
+                "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx2400",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\STORE_12922_2394_1.csv",
+                "row": 68,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:GENERAL (2400) - 1 05/18/2026 $11,000.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "cd2bebaf93e0a7ab1aff",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-18",
+              "amount": -9000.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2397 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 101,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:STORE 15848 (2397) - 1 05/18/2026 $9,000.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "f95d4869a8b892ad1e62",
+                "company": "Augusta",
+                "account": "2397",
+                "date": "2026-05-18",
+                "amount": 9000.0,
+                "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx2400",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\STORE_15848_2397_1.csv",
+                "row": 57,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:GENERAL (2400) - 1 05/18/2026 $9,000.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          }
+        ],
+        "no_eligible_counterpart": [
+          {
+            "source": {
+              "id": "354070efa20a04674fbe",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-04",
+              "amount": -10200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2388 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 14,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:STORE 5358 (2388) - 1 05/04/2026 $10,200.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "54b38b6384272fd4463b",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-04",
+              "amount": -5700.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2403 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 17,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:STORE 57589 (2403) - 1 05/04/2026 $5,700.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "d2cd8bbafc5451e5ad7e",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-04",
+              "amount": -100.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2403 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 18,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:STORE 57589 (2403) - 1 05/04/2026 $100.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "cbf0ca1a0369bed190a6",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-04",
+              "amount": -5000.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2388 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 19,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:STORE 5358 (2388) - 1 05/04/2026 $5,000.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "d40c60ef7f4737e21cdc",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-11",
+              "amount": -4000.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2388 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 60,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:STORE 5358 (2388) - 1 05/11/2026 $4,000.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "6ab542bc0f17928aaaea",
+              "company": "Augusta",
+              "account": "2400",
+              "date": "2026-05-18",
+              "amount": -12000.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx2388 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\01. Augusta\\Raw Transactions\\1_UPLOAD_May_June_July_RUN1\\GENERAL_2400_1.csv",
+              "row": 92,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:STORE 3824 (2391) - 1 05/18/2026 $12,000.00"
+              ]
+            },
+            "candidates": []
+          }
+        ]
+      }
+    },
+    "Anderson": {
+      "raw_bank_rows": 1815,
+      "date_range": [
+        "2026-05-01",
+        "2026-10-09"
+      ],
+      "rows_with_categorized_evidence": 1291,
+      "reference_rows": 56,
+      "reference_outcomes": {
+        "no_eligible_counterpart": 36,
+        "one_best": 20,
+        "multiple_eligible": 2
+      },
+      "repeated_raw_identity_rows": 16,
+      "ownership_unverified_rows": 0,
+      "primary_engine_states": {
+        "Account identified - counterpart transaction missing": 123,
+        "Existing QBO match corroborated": 6,
+        "Bank transfer matched": 84,
+        "Suggested - not confirmed": 12,
+        "Suggested - repeated rows; not confirmed": 14,
+        "Suggested - multiple options; not confirmed": 6
+      },
+      "reference_examples": {
+        "no_eligible_counterpart": [
+          {
+            "source": {
+              "id": "53f421079ffcb1ef9a6c",
+              "company": "Anderson",
+              "account": "4432",
+              "date": "2026-07-22",
+              "amount": 1630.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx4390",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_20461_4432.csv",
+              "row": 365,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SouthState - General (4390) 07/22/2026 $1,630.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "9908420bd87ee5184c58",
+              "company": "Anderson",
+              "account": "4426",
+              "date": "2026-05-01",
+              "amount": 4100.0,
+              "description": "Internet Transfer from SMALL BUSINESS CHECKING xxx4390 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_2127_4426.csv",
+              "row": 9,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SouthState - General (4390) 05/01/2026 $4,100.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "83c41c41b3b599ccd593",
+              "company": "Anderson",
+              "account": "4426",
+              "date": "2026-05-05",
+              "amount": -2100.0,
+              "description": "Internet Transfer to SMALL BUSINESS CHECKING xxx4390 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_2127_4426.csv",
+              "row": 19,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SouthState - General (4390) 05/05/2026 $2,100.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "36440da0816cfe70c22c",
+              "company": "Anderson",
+              "account": "4426",
+              "date": "2026-05-06",
+              "amount": -150.0,
+              "description": "Internet Transfer to SMALL BUSINESS CHECKING xxx4390 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_2127_4426.csv",
+              "row": 23,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SouthState - General (4390) 05/06/2026 $150.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "5c11e605aa583fb11944",
+              "company": "Anderson",
+              "account": "4426",
+              "date": "2026-05-07",
+              "amount": -600.0,
+              "description": "Internet Transfer to SMALL BUSINESS CHECKING xxx4390 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_2127_4426.csv",
+              "row": 28,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SouthState - General (4390) 05/07/2026 $600.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "426e1e0cacbd0ea0e7a2",
+              "company": "Anderson",
+              "account": "4426",
+              "date": "2026-05-08",
+              "amount": 850.0,
+              "description": "Internet Transfer from SMALL BUSINESS CHECKING xxx4447 Funds Transfer via Online",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_2127_4426.csv",
+              "row": 38,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SouthState - 41804 (4447) 05/08/2026 $850.00"
+              ]
+            },
+            "candidates": []
+          }
+        ],
+        "one_best": [
+          {
+            "source": {
+              "id": "efe452bc4ac9bb6294a1",
+              "company": "Anderson",
+              "account": "4426",
+              "date": "2026-05-08",
+              "amount": 1700.0,
+              "description": "Internet Transfer from SMALL BUSINESS CHECKING xxx4432 Funds Transfer via Online",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_2127_4426.csv",
+              "row": 37,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:SouthState - 20461 (4432) 05/08/2026 $1,700.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "2ed66e217f42db120046",
+                "company": "Anderson",
+                "account": "4432",
+                "date": "2026-05-08",
+                "amount": -1700.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_20461_4432.csv",
+                "row": 32,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: Bank Accounts:SouthState - 2127 (4426) 05/08/2026 $1,700.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "bf92541539f2b0961899",
+              "company": "Anderson",
+              "account": "4426",
+              "date": "2026-05-21",
+              "amount": -140.0,
+              "description": "Internet Transfer to SMALL BUSINESS CHECKING xxx4432 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_2127_4426.csv",
+              "row": 96,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Bank Accounts:SouthState - 20461 (4432) 05/21/2026 $140.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "8a5d68f4908da108e9db",
+                "company": "Anderson",
+                "account": "4432",
+                "date": "2026-05-21",
+                "amount": 140.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_20461_4432.csv",
+                "row": 95,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Bank Accounts:SouthState - 2127 (4426) 05/21/2026 $140.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "552815af1666636a9a01",
+              "company": "Anderson",
+              "account": "4426",
+              "date": "2026-06-24",
+              "amount": -50.0,
+              "description": "Internet Transfer to SMALL BUSINESS CHECKING xxx4432 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_2127_4426.csv",
+              "row": 254,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Bank Accounts:SouthState - 20461 (4432) 06/24/2026 $50.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "9570b461262c3f97bfa3",
+                "company": "Anderson",
+                "account": "4432",
+                "date": "2026-06-22",
+                "amount": 50.0,
+                "description": "Network Suusg",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_20461_4432.csv",
+                "row": 215,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Deposit: Deposits From Stores:Subway Gift Card 06/22/2026 $50.00"
+                ],
+                "gap": 2,
+                "rank": 30
+              },
+              {
+                "id": "d7c3adea4d7fbd3113f7",
+                "company": "Anderson",
+                "account": "4432",
+                "date": "2026-06-24",
+                "amount": 50.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_SouthState_20461_4432.csv",
+                "row": 230,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: Bank Accounts:SouthState - 2127 (4426) 06/24/2026 $50.00"
+                ],
+                "gap": 0,
+                "rank": 100
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "31bf17c278a0a37fda61",
+              "company": "Anderson",
+              "account": "2496",
+              "date": "2026-05-11",
+              "amount": 467.24,
+              "description": "Transfer from xxx2685 Funds Tran Transfer from xxx2685 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_United_Community_PAYROLL_2496.csv",
+              "row": 10,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Deposit: Due to/from JSB Subways LLC 05/11/2026 $467.24"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "e447e9c9508e2b80c1bb",
+                "company": "JSB",
+                "account": "2685",
+                "date": "2026-05-11",
+                "amount": -467.24,
+                "description": "Transfer to xxx2496 Funds Transf Transfer to xxx2496 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_UCBI_General_2685.csv",
+                "row": 18,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Due to/from Anderson SW LLC 05/11/2026 $467.24"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "b3f5eea872461e9bea66",
+              "company": "Anderson",
+              "account": "2496",
+              "date": "2026-05-12",
+              "amount": 50.0,
+              "description": "Transfer from xxx2685 Funds Tran Transfer from xxx2685 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN1_MayJunJul_United_Community_PAYROLL_2496.csv",
+              "row": 11,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Deposit: Due to/from JSB Subways LLC 05/12/2026 $50.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "288e74c8c812df13cd37",
+                "company": "JSB",
+                "account": "2685",
+                "date": "2026-05-12",
+                "amount": -50.0,
+                "description": "Transfer to xxx2496 Funds Transf Transfer to xxx2496 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_UCBI_General_2685.csv",
+                "row": 25,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: Due to/from Anderson SW LLC 05/12/2026 $50.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "3734676697d9201283ac",
+              "company": "Anderson",
+              "account": "2496",
+              "date": "2026-08-04",
+              "amount": -19000.0,
+              "description": "Transfer to xxx2685 Funds Transf Transfer to xxx2685 Funds Transfer via Mobile",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\03. Anderson\\Raw Transactions\\RUN2_Aug_United_Community_PAYROLL_2496.csv",
+              "row": 7,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: Due to/from JSB Subways LLC 08/04/2026 $19,000.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "944722250efa7c5b0b7b",
+                "company": "JSB",
+                "account": "2685",
+                "date": "2026-08-04",
+                "amount": 19000.0,
+                "description": "Transfer from xxx2496 Funds Tran Transfer from xxx2496 Funds Transfer via Mobile",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN2_Aug_UCBI_General_2685.csv",
+                "row": 2,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Deposit: Due to/from Anderson SW LLC 08/04/2026 $19,000.00"
+                ],
+                "gap": 0,
+                "rank": 90
+              },
+              {
+                "id": "63e980b3caa7490dc78e",
+                "company": "JSB",
+                "account": "2685",
+                "date": "2026-08-05",
+                "amount": 19000.0,
+                "description": "Regular Deposit",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN2_Aug_UCBI_General_2685.csv",
+                "row": 6,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Deposit: Due To/From Augusta 08/05/2026 $19,000.00"
+                ],
+                "gap": 1,
+                "rank": 30
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "JSB": {
+      "raw_bank_rows": 8642,
+      "date_range": [
+        "2026-05-01",
+        "2026-08-31"
+      ],
+      "rows_with_categorized_evidence": 8642,
+      "reference_rows": 269,
+      "reference_outcomes": {
+        "no_eligible_counterpart": 16,
+        "one_best": 247,
+        "multiple_eligible": 48,
+        "tied_best": 6
+      },
+      "repeated_raw_identity_rows": 78,
+      "ownership_unverified_rows": 0,
+      "primary_engine_states": {
+        "Bank transfer matched": 1005,
+        "Suggested - not confirmed": 115,
+        "Suggested - multiple options; not confirmed": 50,
+        "Suggested - repeated rows; not confirmed": 199,
+        "Account identified - counterpart transaction missing": 6,
+        "No valid suggestion - counterpart missing": 54
+      },
+      "reference_examples": {
+        "no_eligible_counterpart": [
+          {
+            "source": {
+              "id": "076bbc30aa7edaeef337",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-01",
+              "amount": -600.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx4390 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 2,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: Due to/from Anderson SW LLC 05/01/2026 $600.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "6fbf3f565189b8735a15",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-11",
+              "amount": -553.11,
+              "description": "Internet Transfer Internet Transfer to COMMERCIAL LOAN xxx7604",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 74,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: SOUTH STATE CREDIT LINE 05/11/2026 $553.11"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "e46850a225f0e482aae5",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-14",
+              "amount": -12600.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx4390 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 123,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Due to/from Anderson SW LLC 05/14/2026 $12,600.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "3e0e0a607d7d2ba85da6",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-20",
+              "amount": -170.0,
+              "description": "Funds Transfer Internet Transfer to SOUTHSTATE @ WORK I xxx4127 Funds",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 147,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: Brett Cohee Distribution 05/20/2026 $170.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "4b8f5a285b57a6fa281d",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-20",
+              "amount": -21500.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx4390 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 152,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Due to/from Anderson SW LLC 05/20/2026 $21,500.00"
+              ]
+            },
+            "candidates": []
+          },
+          {
+            "source": {
+              "id": "4d4ec1071040f0060b55",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-20",
+              "amount": -1000.0,
+              "description": "Funds Transfer Internet Transfer to SOUTHSTATE @ WORK I xxx4127 Funds",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 165,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Brett Cohee Distribution 05/20/2026 $1,000.00"
+              ]
+            },
+            "candidates": []
+          }
+        ],
+        "one_best": [
+          {
+            "source": {
+              "id": "17b4718e819b955b0551",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-01",
+              "amount": 2000.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx0128",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 7,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Subway 13142 - (0128) 05/01/2026 $2,000.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "66927f86b69514c5b8c7",
+                "company": "JSB",
+                "account": "0128",
+                "date": "2026-05-01",
+                "amount": -2000.0,
+                "description": "Funds Transfer Internet Transfer to BASIC BUSINESS CHECKING xxx5847 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_13142_0128.csv",
+                "row": 3,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: General Account - (5847) 05/01/2026 $2,000.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "59e4b25f61abd4f5acbe",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-01",
+              "amount": -1500.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx0239 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 8,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Subway 73329 - (0239) 05/01/2026 $1,500.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "2e8f8a8be26c6c12346c",
+                "company": "JSB",
+                "account": "0239",
+                "date": "2026-05-01",
+                "amount": 1500.0,
+                "description": "Funds Transfer Internet Transfer from BASIC BUSINESS CHECKING xxx5847",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_73329_0239.csv",
+                "row": 4,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: General Account - (5847) 05/01/2026 $1,500.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "08677355606acf4be139",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-05",
+              "amount": -1200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx0134 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 18,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Subway 13979 - (0134) 05/05/2026 $1,200.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "baa428435a1df5e63b7a",
+                "company": "JSB",
+                "account": "0134",
+                "date": "2026-05-05",
+                "amount": 1200.0,
+                "description": "Funds Transfer Internet Transfer from BASIC BUSINESS CHECKING xxx5847",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_13979_0134.csv",
+                "row": 19,
+                "duplicate_count": 1,
+                "coding": [
+                  "Matched to:  Transfer: General Account - (5847) 05/05/2026 $1,200.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "55243c07e1a0adaf1522",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-05",
+              "amount": 2000.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx0170",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 19,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Subway 18094 - (0170) 05/05/2026 $2,000.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "b4bced7c40b193ae8fb1",
+                "company": "JSB",
+                "account": "0170",
+                "date": "2026-05-05",
+                "amount": -2000.0,
+                "description": "Funds Transfer Internet Transfer to BASIC BUSINESS CHECKING xxx5847 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_18094_0170.csv",
+                "row": 23,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: General Account - (5847) 05/05/2026 $2,000.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "8dafaae6e514bef22d35",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-11",
+              "amount": 1350.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx0188",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 61,
+              "duplicate_count": 1,
+              "coding": [
+                "Matched to:  Transfer: Subway 18414 - (0188) 05/11/2026 $1,350.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "b1bfabeada5e31b8748a",
+                "company": "JSB",
+                "account": "0188",
+                "date": "2026-05-11",
+                "amount": -1350.0,
+                "description": "Funds Transfer Internet Transfer to BASIC BUSINESS CHECKING xxx5847 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_18414_0188.csv",
+                "row": 53,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: General Account - (5847) 05/11/2026 $1,350.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "da68b0af8b0eebea4bf3",
+              "company": "JSB",
+              "account": "5847",
+              "date": "2026-05-11",
+              "amount": 4600.0,
+              "description": "Funds Transfer Internet Transfer from SMALL BUSINESS CHECKING xxx5354",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_General_Account_5847.csv",
+              "row": 62,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Due to/from NGASW LLC 05/11/2026 $4,600.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "d2c674ca2b07feb07c99",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-11",
+                "amount": -4600.0,
+                "description": "Funds Transfer Internet Transfer to BASIC BUSINESS CHECKING xxx5847 F",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 55,
+                "duplicate_count": 1,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/11/2026 $4,600.00"
+                ],
+                "gap": 0,
+                "rank": 50
+              }
+            ]
+          }
+        ],
+        "tied_best": [
+          {
+            "source": {
+              "id": "7d43e1402ffe9b12aa9a",
+              "company": "JSB",
+              "account": "0077",
+              "date": "2026-05-18",
+              "amount": -200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_11738_0077.csv",
+              "row": 86,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Due to/from NGASW LLC 05/18/2026 $200.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "5ae804bb1d5e6199b364",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 81,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "07fe45294869503d627a",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 82,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "d719248f1e1262671080",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 83,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "f302d113e1a243d20861",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 84,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "4cc7b813c0da471ac3d7",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 87,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "0d693cd528dc99b6f488",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 89,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "893add983757986e5b1e",
+              "company": "JSB",
+              "account": "0128",
+              "date": "2026-05-18",
+              "amount": -200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_13142_0128.csv",
+              "row": 78,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Due to/from NGASW LLC 05/18/2026 $200.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "5ae804bb1d5e6199b364",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 81,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "07fe45294869503d627a",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 82,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "d719248f1e1262671080",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 83,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "f302d113e1a243d20861",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 84,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "4cc7b813c0da471ac3d7",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 87,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "0d693cd528dc99b6f488",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 89,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "6f7ea97cafe0b7cf9a9e",
+              "company": "JSB",
+              "account": "0134",
+              "date": "2026-05-18",
+              "amount": -200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_13979_0134.csv",
+              "row": 90,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Transfer: Due to/from NGASW LLC 05/18/2026 $200.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "5ae804bb1d5e6199b364",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 81,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "07fe45294869503d627a",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 82,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "d719248f1e1262671080",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 83,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "f302d113e1a243d20861",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 84,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "4cc7b813c0da471ac3d7",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 87,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "0d693cd528dc99b6f488",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 89,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "b2a0bb7246816b6bba76",
+              "company": "JSB",
+              "account": "0143",
+              "date": "2026-05-18",
+              "amount": -200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_15047_0143.csv",
+              "row": 90,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: Due to/from NGASW LLC 05/18/2026 $200.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "5ae804bb1d5e6199b364",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 81,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "07fe45294869503d627a",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 82,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "d719248f1e1262671080",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 83,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "f302d113e1a243d20861",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 84,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "4cc7b813c0da471ac3d7",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 87,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "0d693cd528dc99b6f488",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 89,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "541df5bac8b3c7406667",
+              "company": "JSB",
+              "account": "0215",
+              "date": "2026-05-18",
+              "amount": -200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_34894_0215.csv",
+              "row": 66,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: Due to/from NGASW LLC 05/18/2026 $200.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "5ae804bb1d5e6199b364",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 81,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "07fe45294869503d627a",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 82,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "d719248f1e1262671080",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 83,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "f302d113e1a243d20861",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 84,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "4cc7b813c0da471ac3d7",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 87,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "0d693cd528dc99b6f488",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 89,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              }
+            ]
+          },
+          {
+            "source": {
+              "id": "8b86f73310108799d0ac",
+              "company": "JSB",
+              "account": "0218",
+              "date": "2026-05-18",
+              "amount": -200.0,
+              "description": "Funds Transfer Internet Transfer to SMALL BUSINESS CHECKING xxx5354 F",
+              "file": "Accu_VBO\\VBO\\Raw Data from QBO\\04. JSB\\Raw Transactions\\RUN1_MayJunJul_Subway_46640_0218.csv",
+              "row": 84,
+              "duplicate_count": 1,
+              "coding": [
+                "Added to:  Expense: Due to/from NGASW LLC 05/18/2026 $200.00"
+              ]
+            },
+            "candidates": [
+              {
+                "id": "5ae804bb1d5e6199b364",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 81,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "07fe45294869503d627a",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 82,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "d719248f1e1262671080",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 83,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "f302d113e1a243d20861",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 84,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "4cc7b813c0da471ac3d7",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 87,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              },
+              {
+                "id": "0d693cd528dc99b6f488",
+                "company": "NGASW",
+                "account": "5354",
+                "date": "2026-05-18",
+                "amount": 200.0,
+                "description": "Funds Transfer",
+                "file": "Accu_VBO\\VBO\\Raw Data from QBO\\02. NGASW\\NGASW - Raw Entries\\1_UPLOAD_May_June_July_RUN1\\SMALL_BUSINESS_CHECKING_5354_5.csv",
+                "row": 89,
+                "duplicate_count": 6,
+                "coding": [
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00",
+                  "Added to:  Transfer: 2410 Due to/from JSB Subways LLC 05/18/2026 $200.00"
+                ],
+                "gap": 0,
+                "rank": 30
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

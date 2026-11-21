@@ -2,6 +2,7 @@ from .transactions import router as transaction_router,decorate_groups
 from .notes import router as notes_router
 from .import_templates import router as import_template_router
 from .qbo_routes import router as qbo_router
+from .posting_routes import router as posting_router
 from .version import APP_VERSION
 from .transfer_desk import router as transfer_desk_router
 from .pending_sync import router as pending_router,PendingBoundaryMiddleware
@@ -94,6 +95,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(notification_router)
     app.include_router(inbox_router)
     app.include_router(qbo_router)
+    app.include_router(posting_router)
     app.include_router(pending_router)
     from fastapi.exceptions import RequestValidationError
     from fastapi.exception_handlers import request_validation_exception_handler
@@ -233,10 +235,14 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         return {'items':items}
 
     @app.get('/api/runs/{identifier}/transactions')
-    def transactions(identifier:str,kind:Literal['Interbank','Intercompany','Unclassified']|None=None,status:Literal['all','matched','suggested','missing','manual']|None=None,
+    def transactions(identifier:str,kind:Literal['Interbank','Intercompany','Unclassified']|None=None,status:Literal['all','matched','suggested','low_review','held','missing','manual']|None=None,
                      query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=250)):
         result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
-        groups=decorate_groups(storage,transaction_groups(result,kind,status,query,account,month))
+        groups=decorate_groups(storage,transaction_groups(result,kind,None if status in ('held','manual') else status,query,account,month))
+        if status in ('held','manual'):
+            from .transfer_desk import view_state
+            decisions=storage.reviews(identifier)
+            groups=[g for g in groups if view_state({**g,'run_id':identifier},decisions)=='held']
         from .registry import list_registry
         co=next((c for c in list_registry(storage)['companies'] if c['code']==result['focus_company']),{})
         return {'items':groups[(page-1)*page_size:page*page_size],'total':len(groups),'page':page,'page_size':page_size,'count_breakdown':count_breakdown(result),
@@ -270,22 +276,26 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         except ValueError as exc:raise HTTPException(422,str(exc))
 
     @app.get('/api/runs/{identifier}/export.xlsx')
-    def export(identifier:str,kind:Literal['Interbank','Intercompany','Unclassified']|None=None,status:Literal['all','matched','suggested','missing','manual']|None=None,
+    def export(identifier:str,kind:Literal['Interbank','Intercompany','Unclassified']|None=None,status:Literal['all','matched','suggested','low_review','held','missing','manual']|None=None,
                query:str='',account:str|None=None,month:str|None=None,decisions_only:bool=False,
-               review_status:Literal['all','ready','matched','suggested','missing','manual','approved','posted','excluded']|None=None,
+               review_status:Literal['all','ready','matched','suggested','low_review','held','missing','manual','approved','posted','existing','excluded']|None=None,
                date_from:calendar_date|None=None,date_to:calendar_date|None=None):
         result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
         if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
         decisions=storage.reviews(identifier)
-        groups=decorate_groups(storage,transaction_groups(result,kind,status,query,account,month))
+        groups=decorate_groups(storage,transaction_groups(result,kind,None if status in ('held','manual') else status,query,account,month))
+        if status in ('held','manual'):
+            from .transfer_desk import view_state
+            groups=[g for g in groups if view_state({**g,'run_id':identifier},decisions)=='held']
         if review_status:
             from .transfer_desk import view_state,review_for_group
             def included(group):
                 scoped={**group,'run_id':identifier}
                 state=view_state(scoped,decisions)
                 if review_status=='approved':return review_for_group(scoped,decisions).get('decision')=='Reviewed'
-                if review_status=='manual':return state in ('manual','missing')
-                return state!='excluded' if review_status=='all' else state in ('matched','approved') if review_status=='ready' else state==review_status
+                if review_status=='manual':return state=='held'
+                if review_status=='low_review':return state in ('low_review','missing')
+                return state!='excluded' if review_status=='all' else state=='matched' if review_status=='ready' else state==review_status
             groups=[g for g in groups if included(g)]
         rows=[r for g in groups if (not date_from or g['source']['date']>=date_from.isoformat()) and (not date_to or g['source']['date']<=date_to.isoformat()) for r in g['options']]
         body=result_workbook(rows,decisions,decisions_only)

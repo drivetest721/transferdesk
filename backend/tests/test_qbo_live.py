@@ -20,7 +20,7 @@ def live(admin,monkeypatch):
     co=company(admin);bank=account(admin,co)
     records={'Account':[{'Id':'31','Name':'Real Checking','FullyQualifiedName':'Bank:Real Checking','AccountType':'Bank','Active':True,'AcctNum':'1000','CurrencyRef':{'value':'USD'}}]}
     calls=[]
-    def oauth(url,data):
+    def oauth(url,data,config=None):
         calls.append((url,dict(data)))
         return {} if url==api.REVOKE_URL else {'access_token':'private-access','refresh_token':'private-refresh','expires_in':3600,'x_refresh_token_expires_in':8640000}
     def get(realm,environment,token,path,params=None):
@@ -65,6 +65,24 @@ def connected(live):
     assert 'Authorized.' in response.text,response.text
     response=client.post('/api/qbo/companies/'+co['id']+'/confirm',json={'realm_id':'123456789'})
     assert response.status_code==200,response.text
+
+def test_customer_app_is_used_for_authorization_refresh_and_disconnect(live,monkeypatch,tmp_path):
+    client,co,*_=live
+    path=tmp_path/'customer-apps.json'
+    path.write_text(json.dumps({'customers':{co['customer_id']:{'client_id':'customer-app','client_secret':'customer-secret','environment':'production'}}}))
+    monkeypatch.setenv('QBO_CUSTOMER_CREDENTIALS_FILE',str(path))
+    original=api.oauth_request;profiles=[]
+    def oauth(url,data,config=None):
+        profiles.append((url,config['client_id']))
+        return original(url,data,config)
+    monkeypatch.setattr(api,'oauth_request',oauth)
+    connected(live)
+    api.access_token(client.app.state.storage,co['id'],force=True,used_token='private-access')
+    assert profiles==[(api.TOKEN_URL,'customer-app'),(api.TOKEN_URL,'customer-app')]
+    status=client.get('/api/qbo/companies/'+co['id'])
+    assert 'customer-secret' not in status.text
+    assert client.post('/api/qbo/companies/'+co['id']+'/disconnect',json={}).status_code==200
+    assert profiles[-1]==(api.REVOKE_URL,'customer-app')
 
 def mapped(live):
     connected(live);client,co,bank,*_=live
@@ -193,7 +211,7 @@ def test_oauth_state_is_bound_to_the_original_session(live):
 
 def test_disconnect_failure_preserves_connection_for_retry(live,monkeypatch):
     connected(live);client,co,*_=live;original=api.oauth_request
-    def failure(url,data):
+    def failure(url,data,config=None):
         if url==api.REVOKE_URL:raise HTTPException(502,'Intuit unavailable')
         return original(url,data)
     monkeypatch.setattr(api,'oauth_request',failure)

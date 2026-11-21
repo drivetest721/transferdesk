@@ -196,6 +196,9 @@ class MatchingMixin:
             companies = set().union(*(owners[acct] for acct in refs)) if refs else historical_companies or ({a['company']} if historical_accounts else {b['company'] for priority, b, p in options})
             if refs and (not companies) and historical_companies:
                 companies = historical_companies
+            if options:
+                # Actual eligible company identities outrank a globally ambiguous suffix.
+                companies = {candidate['company'] for _, candidate, _ in options}
             if companies == {self.FOCUS_COMPANY}:
                 sheet = 'Interbank'
             elif companies and self.FOCUS_COMPANY not in companies:

@@ -146,9 +146,12 @@ class ReferencesMixin:
         return (evidence, owners, metadata, inventory, supplemental)
 
     def bank_transfer_references(self, description, signed_amount):
-        hits = re.findall('\\btransfer\\s+(to|from)\\b[^;\\n]{0,120}?(?<!x)x{3}(\\d{4})(?!\\d)', str(description), re.I)
+        mask = r'(?:x{2,}|\*{2,})\s*(\d{4})(?!\d)'
+        hits = re.findall(r'\btransfer\s+(to|from)\b[^;\n]{0,160}?' + mask, str(description), re.I)
         refs = {number for direction, number in hits}
-        refs.update(re.findall('\\b(?:checking|savings)\\s+(?<!x)x{3}(\\d{4})(?!\\d)', str(description), re.I))
+        refs.update(re.findall(r'\b(?:checking|savings|account|acct)\b[^;\n]{0,35}?' + mask, str(description), re.I))
+        refs.update(re.findall(r'\b(?:account|acct)(?:\s+(?:number|no\.?))?\s*(?:ending\s+(?:in\s+)?|[#:]\s*)(\d{4})(?!\d)', str(description), re.I))
+        hits.extend(re.findall(r'\btransfer\s+(to|from)\b[^;\n]{0,160}?\b(?:account|acct)(?:\s+(?:number|no\.?))?\s*(?:ending\s+(?:in\s+)?|[#:]\s*)(\d{4})(?!\d)', str(description), re.I))
         expected = 'to' if signed_amount < 0 else 'from'
         return (refs, any((direction.lower() != expected for direction, _ in hits)))
 
@@ -216,12 +219,15 @@ class ReferencesMixin:
         return self.historical_pair_allowed(a, b) or bool(ar or br)
 
     def exact_date_transfer_support(self, a, b):
-        """No-reference evidence; acceptance also requires a mutual unique best pair."""
-        return (a['date'] == b['date'] and a['cents'] != 0 and a['cents'] == -b['cents']
+        """Strong no-reference evidence within the supported two-day window.
+
+        Kept under its existing method name for notebook compatibility. Acceptance
+        still requires the mutual unique best counterpart, not amount/date alone.
+        """
+        return (abs((a['date'] - b['date']).days) <= self.DATE_WINDOW_DAYS and a['cents'] != 0 and a['cents'] == -b['cents']
                 and all(t.get('origin') == 'Raw' and t.get('ownership_verified')
                         and t['duplicate_count'] == 1 and self.transfer_evidence(t)
                         and 'inferred' not in t.get('direction_basis', '').lower()
-                        and len(self.verified_bank_owners.get(t['account'], set())) == 1
                         for t in (a, b))
                 and not (a['currency'] and b['currency'] and a['currency'] != b['currency'])
                 and all(not any(self.bank_transfer_references(t['description'], t['cents'])) for t in (a, b))
@@ -238,8 +244,8 @@ class ReferencesMixin:
                 return None
             if t.get('direction_basis') not in ('Explicit Spent/Received', 'Negative signed amount') and (not self.recorded_company_action_agrees(t, other['company'])):
                 return None
-        if any((len(self.__dict__.get('verified_bank_owners', {}).get(t['account'], set())) != 1 for t in (a, b))):
-            return None
+        # Company + bank identifies an account. Equal last-four suffixes in
+        # different companies are resolved by mutual candidate uniqueness.
         if a['cents'] != -b['cents'] or abs((a['date'] - b['date']).days) > self.DATE_WINDOW_DAYS:
             return None
         if a['currency'] and b['currency'] and (a['currency'] != b['currency']):
@@ -253,7 +259,7 @@ class ReferencesMixin:
         if ar or br:
             return 'Explicit bank-description reference; counterpart identity must be uniquely resolved'
         if self.exact_date_transfer_support(a, b):
-            return 'Exact date and opposite amount; transfer evidence on both verified banks; mutual unique pairing required'
+            return 'Date within two days and exact opposite amount; transfer evidence on both verified banks; mutual unique pairing required'
         if self.existing_qbo_match_corroborated(a, b):
             return 'Existing QBO account/date/amount corroborated on both sides'
         if self.cross_company_corroborated(a, b):

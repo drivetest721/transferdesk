@@ -151,12 +151,11 @@ def test_exact_date_unique_transfers_without_account_numbers_are_high_confidence
         assert result[0]['Counterpart Company']==company
 
 
-def test_exact_date_rule_keeps_ties_date_gaps_unverified_and_inferred_in_review():
+def test_transfer_window_rule_keeps_ties_unverified_and_inferred_in_review():
     a=tx('a','5354',-90000,'Funds Transfer')
     b=tx('b','5504',90000,'Funds Transfer received')
     variants=[
         [a,b,tx('c','5504',90000,'Transfer credit')],
-        [a,{**b,'date':b['date'].replace(day=26)}],
         [a,{**b,'ownership_verified':False}],
         [a,{**b,'direction_basis':'Inferred direction'}],
         [a,{**b,'duplicate_count':2}],
@@ -164,3 +163,12 @@ def test_exact_date_rule_keeps_ties_date_gaps_unverified_and_inferred_in_review(
     for dataset in variants:
         result=rows(synthetic(dataset),'5354',-90000)
         assert result and all(r['Mapping Status'].startswith('Suggested') for r in result)
+
+
+def test_unique_account_free_transfers_are_supported_through_two_days():
+    for gap in (0,1,2):
+        a=tx('a','5354',-90000,'Funds Transfer')
+        b=tx('b','5504',90000,'Funds Transfer received',day='2026-08-'+str(25+gap))
+        result=rows(synthetic([a,b]),'5354',-90000)[0]
+        assert result['Evidence Score']==.95
+        assert result['Mapping Status']=='Bank transfer matched'

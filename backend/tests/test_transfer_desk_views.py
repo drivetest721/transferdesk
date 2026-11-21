@@ -33,7 +33,7 @@ def test_excel_tracks_review_state_and_date_filters(client):
         assert response.status_code==200,response.text
         return list(openpyxl.load_workbook(BytesIO(response.content))['Intercompany'].values)
     assert len(rows(review_status='approved'))==2
-    assert len(rows(review_status='ready'))==2
+    assert len(rows(review_status='ready'))==1  # Approved is a separate queue.
     assert len(rows(review_status='posted'))==1
     assert len(rows(review_status='missing'))==1
     assert len(rows(review_status='approved',date_from='2026-06-11'))==1

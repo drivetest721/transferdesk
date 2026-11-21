@@ -14,15 +14,15 @@ Upload an Excel or CSV transaction file for each selected bank. Check file detai
 
 ### 3. Transfer matching
 
-Find transfers within a company and between companies using amounts, dates and account numbers in descriptions. Compare possible matches and clearly see missing entries or transactions needing manual review.
+Find transfers within a company and between companies using amounts, dates and account numbers in descriptions. Clear bank-reference matches receive priority. Repeated transfers can be reconciled as a balanced group, with every entry shown and no invented individual links. Earlier statement months remain available when newer files are added.
 
 ### 4. Accountant review
 
-View both sides of a transfer, understand why it was suggested and preview the accounting entry. Record your decision and notes, then download the results in Excel. Company date restrictions and Manager permissions help control reviews.
+View both sides of a transfer and preview the accounting entry. Edit proposed descriptions with the AV_ prefix while bank details and amounts stay unchanged. See matched, failed and not-applicable checks, with a count of applicable checks passed. Review stronger and limited-evidence suggestions separately, mark entries for manual processing or hold them for follow-up. Compare similar past transactions for context. Balanced groups are reviewed together. Record your decision and notes, then download the results in Excel. Company date restrictions and Manager permissions help control reviews.
 
 ### 5. Dashboard insights
 
-See processed transactions, existing mappings, approvals unchanged, approvals with human input and remaining manual work. Compare bank activity by month and estimated time saved.
+See processed transactions, existing mappings, approvals unchanged, approvals with human input, suggestions and accountant-held work as separate counts. Compare bank activity by month and estimated time saved.
 
 ### 6. Team access and activity
 

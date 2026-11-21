@@ -92,7 +92,7 @@ def test_all_companies_latest_runs_and_review_identity(admin):
     assert len(list(openpyxl.load_workbook(BytesIO(approved.content))['Intercompany'].values))==2
     workbook=admin.get('/api/transfers/export.xlsx',params={**params,'review_status':'ready'})
     assert workbook.status_code==200,workbook.text
-    assert len(list(openpyxl.load_workbook(BytesIO(workbook.content))['Intercompany'].values))==4
+    assert len(list(openpyxl.load_workbook(BytesIO(workbook.content))['Intercompany'].values))==3
     latest=matching_run(admin,'NGASW',[a,b],banks,transfer=False)
     single=admin.get('/api/transfers',params={**params,'company':'NGASW'}).json()
     assert single['run_ids']==[latest] # never silently resurrect an older matching run

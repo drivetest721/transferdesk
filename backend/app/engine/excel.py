@@ -20,6 +20,16 @@ class ExcelMixin:
         return value if hasattr(value, 'year') else value
 
     def export_workbook(self, path, tables):
+        # Notebook exports must describe balanced groups exactly as API exports
+        # do, rather than reverting to arbitrary candidate rows from the tables.
+        if hasattr(self,'input_metadata'):
+            result=self.result()
+            if result.summary.get('reconciled_groups'):
+                from .downloads import result_workbook
+                represented={a['focus_id'] for a in self.export_row_audit}
+                rows=[r for r in result.rows if r['kind'] in tables and r['sourceId'] in represented]
+                Path(path).write_bytes(result_workbook(rows))
+                return
         book = openpyxl.Workbook()
         book.remove(book.active)
         audit_lookup = {(a['sheet'], a['excel_row']): a for a in self.export_row_audit}
@@ -67,7 +77,7 @@ class ExcelMixin:
                 heading = str(col[0].value)
                 width = 50 if 'Description' in heading else 65 if heading in ('Reason', 'Coding Review') else 35 if heading == 'Mapping Status' else 22
                 s.column_dimensions[col[0].column_letter].width = width
-            s.cell(1, 12).comment = Comment('Rule-based evidence score, not accuracy or certainty. Green >90%, red <50%, yellow 50-90%. A green candidate is NOT automatically mapped. See Mapping Status.', 'Mapping policy')
+            s.cell(1, 12).comment = Comment('Rule-based evidence score, not accuracy or certainty. Green >=95%, red <75%, yellow 75% to below 95%. A green candidate is NOT automatically mapped. See Mapping Status.', 'Mapping policy')
             s.cell(1, 7).comment = Comment('Check Mapping Status. Existing QBO match corroborated recognizes an already recorded match whose other account/date/amount agree on both sides. Bank transfer matched identifies a unique compatible raw bank pair. Coding Review independently flags prior accounting conflicts. Valid but uncertain counterparts are shown as Suggested - not confirmed, with one row per option. No valid counterpart means blank fields. No new posting or approval is created.', 'Mapping policy')
         book.save(path)
         check = openpyxl.load_workbook(path, read_only=True, data_only=False)

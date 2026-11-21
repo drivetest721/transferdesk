@@ -12,10 +12,13 @@ router=APIRouter(prefix='/api')
 def flags(storage):
     with storage.connection() as db:
         opened=set(db.sa.execute(select(audit_events.c.entity_id).where(audit_events.c.action=='transaction.opened')).scalars())
-        records=list(db.sa.execute(select(reviews).order_by(reviews.c.time.desc())).mappings())
+        records=list(db.sa.execute(select(reviews,candidates.c.data.label('candidate_data')).outerjoin(
+            candidates,(reviews.c.run_id==candidates.c.run_id)&(reviews.c.candidate_id==candidates.c.id))
+            .order_by(reviews.c.time.desc())).mappings())
     approved={}
     for r in records:
-        for identifier in (r['source_id'],r['counterpart_id']):
+        group=(json.loads(r['candidate_data']) if r['candidate_data'] else {}).get('groupReconciliation')
+        for identifier in group['memberIds'] if group else (r['source_id'],r['counterpart_id']):
             if identifier and identifier not in approved:approved[identifier]=r['decision']=='Reviewed'
     return opened,approved
 
@@ -98,6 +101,12 @@ class OpenRequest(BaseModel):
     run_id:str
     candidate_id:str
 
+
+@router.get('/runs/{run_id}/transactions/{source_id}/similar-history')
+def similar_transactions(run_id:str,source_id:str,request:Request,candidate_id:str|None=None):
+    from .services.similar_history import similar_history
+    return similar_history(request.app.state.storage,run_id,source_id,candidate_id)
+
 @router.post('/transactions/{source_id}/opened')
 def open_raw(source_id:str,request:Request):
     storage=request.app.state.storage
@@ -139,10 +148,14 @@ def opened(payload:OpenRequest,request:Request):
     enforce_pending_scope(json.loads(run['config']).get('_source_snapshot',{}))
     row=next((r for r in storage.result(run)['rows'] if r['id']==payload.candidate_id),None)
     if not row:raise HTTPException(404,'Transaction not found')
+    group=row.get('groupReconciliation')
+    identifiers=group['memberIds'] if group else list(filter(None,[row['sourceId'],row.get('counterpartId')]))
     with storage.connection(immediate=True) as db:
-        for identifier in filter(None,[row['sourceId'],row.get('counterpartId')]):
-            event(db,'transaction.opened','transaction',identifier,details={'run_id':run['id'],'transaction':row,'source_id':identifier,'company':row['company'],'otherCompany':row.get('otherCompany')})
-    return {'opened_ids':list(filter(None,[row['sourceId'],row.get('counterpartId')]))}
+        for identifier in identifiers:
+            leg=next((t for t in group['outgoing']+group['incoming'] if t['sourceId']==identifier),None) if group else None
+            transaction={**row,**leg,'provenance':{'source':leg['provenance']}} if leg else row
+            event(db,'transaction.opened','transaction',identifier,details={'run_id':run['id'],'transaction':transaction,'source_id':identifier,'company':transaction['company'],'otherCompany':row.get('otherCompany')})
+    return {'opened_ids':identifiers}
 
 @router.get('/storage-metrics')
 def storage_metrics(request:Request):

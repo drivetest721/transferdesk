@@ -40,25 +40,25 @@ def public_connection(row):
     return {key:row[key] for key in ('company_id','environment','realm_id','status','expires_at','created','updated')}|{'company_info':json.loads(row['company_info'])}
 
 def require_connection(storage,identifier):
-    local_company(storage,identifier,active=True)
+    co=local_company(storage,identifier,active=True)
     row=connection(storage,identifier)
     if not row or row['status']!='connected':raise HTTPException(409,'Connect and confirm this company before accessing its QBO records.')
-    if row['environment']!=api.ready()['environment']:raise HTTPException(409,'QBO environment changed. Restore it or disconnect and reconnect.')
+    if row['environment']!=api.ready(co['customer_id'])['environment']:raise HTTPException(409,'QBO environment changed. Restore it or disconnect and reconnect.')
     return row
 
 @router.get('/companies/{company_id}')
 def status(company_id:str,request:Request):
-    storage=request.app.state.storage;local_company(storage,company_id)
+    storage=request.app.state.storage;co=local_company(storage,company_id)
     with storage.connection() as db:
         history=db.sa.execute(select(qbo_fetches).where(qbo_fetches.c.company_id==company_id).order_by(qbo_fetches.c.created.desc()).limit(20)).mappings().all()
         links=db.sa.execute(select(qbo_bank_links).where(qbo_bank_links.c.company_id==company_id)).mappings().all()
-    return {'setup':api.setup_status(),'connection':public_connection(connection(storage,company_id)),
+    return {'setup':api.setup_status(co['customer_id']),'connection':public_connection(connection(storage,company_id)),
         'mappings':[dict(row) for row in links], 'history':[{key:row[key] for key in ('id','created','status','start_date','end_date','bank_count','row_count','realm_id','environment')} for row in history],
         'capabilities':{'pending_bank_feed':False,'bank_rule_origin':False,'ledger_writes':False,'entities':api.ENTITIES}}
 
 @router.post('/companies/{company_id}/authorize')
 def authorize(company_id:str,request:Request):
-    manager(request);storage=request.app.state.storage;co=local_company(storage,company_id,True);config=api.ready()
+    manager(request);storage=request.app.state.storage;co=local_company(storage,company_id,True);config=api.ready(co['customer_id'])
     if request.url.hostname!=urlparse(config['redirect_uri']).hostname:
         raise HTTPException(409,'The QBO callback hostname differs from the API hostname used for this sign-in. Open the app using '+config['frontend_url']+' and sign in again. Use the same hostname (localhost or 127.0.0.1) for the frontend, API and registered QBO callback; then restart the connection.')
     token=secrets.token_urlsafe(32)
@@ -84,12 +84,13 @@ def callback_page(message,success=False,status_code=200):
 @router.get('/callback')
 def callback(request:Request):
     try:
-        manager(request);config=api.ready();storage=request.app.state.storage
+        manager(request);storage=request.app.state.storage
         params=getattr(request.state,'qbo_callback_params',dict(request.query_params));state=params.get('state','')
         if not state or len(state)>200:raise HTTPException(400,'This authorization attempt is invalid. Start again from Transfer Desk.')
         digest=hashlib.sha256(state.encode()).hexdigest()
         with storage.connection(immediate=True) as db:
             row=db.sa.execute(select(qbo_oauth_states).where(qbo_oauth_states.c.state_hash==digest).with_for_update()).mappings().first()
+            config=api.ready(local_company(storage,row['company_id'],True)['customer_id']) if row else None
             if not row or row['consumed'] or row['expires']<=now() or row['user_id']!=request.state.user['id'] or row['session_hash']!=hashlib.sha256(request.cookies.get(COOKIE,'').encode()).hexdigest() or row['environment']!=config['environment']:
                 raise HTTPException(400,'Authorization expired or belongs to another session. Start again from Transfer Desk.')
             changed=db.sa.execute(qbo_oauth_states.update().where(qbo_oauth_states.c.state_hash==digest,qbo_oauth_states.c.consumed==False).values(consumed=True))
@@ -104,7 +105,8 @@ def callback(request:Request):
         with storage.connection() as db:
             duplicate=db.sa.execute(select(qbo_connections.c.company_id).where(qbo_connections.c.realm_id==realm,qbo_connections.c.environment==config['environment'],qbo_connections.c.company_id!=company_id)).first()
             if duplicate:raise HTTPException(409,'This QBO realm is already assigned to a different local company.')
-        tokens=api.oauth_request(api.TOKEN_URL,{'grant_type':'authorization_code','code':code,'redirect_uri':config['redirect_uri']})
+        tokens=api.oauth_request(api.TOKEN_URL,{'grant_type':'authorization_code','code':code,'redirect_uri':config['redirect_uri']},config)
+        tokens['_client_id']=config['client_id']
         data=api.response_data(api.api_get(realm,config['environment'],tokens['access_token'],'companyinfo/'+realm))
         info=data.get('CompanyInfo')
         # CompanyInfo.Id is an entity ID (often "1"), not the OAuth realm ID.
@@ -140,12 +142,13 @@ def confirm(company_id:str,body:Confirm,request:Request):
 
 @router.post('/companies/{company_id}/disconnect')
 def disconnect(company_id:str,request:Request):
-    manager(request);storage=request.app.state.storage;local_company(storage,company_id)
+    manager(request);storage=request.app.state.storage;co=local_company(storage,company_id)
+    config=api.ready(co['customer_id'])
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
         row=db.sa.execute(select(qbo_connections).where(qbo_connections.c.company_id==company_id).with_for_update()).mappings().first()
         if not row or row['status']=='disconnected':raise HTTPException(409,'This company is not connected.')
-        tokens=api.decrypt_tokens(row['tokens_encrypted']);api.oauth_request(api.REVOKE_URL,{'token':tokens['refresh_token']})
+        tokens=api.decrypt_tokens(row['tokens_encrypted']);api.oauth_request(api.REVOKE_URL,{'token':tokens['refresh_token']},config)
         # Delete the connection row so this realm can be assigned correctly after disconnect.
         db.sa.execute(delete(qbo_connections).where(qbo_connections.c.company_id==company_id))
         db.sa.execute(delete(qbo_bank_links).where(qbo_bank_links.c.company_id==company_id))

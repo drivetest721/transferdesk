@@ -93,7 +93,22 @@ def flagged_result(storage,result):
             if condition=='amount_below':return amount<rule.get('threshold',0)
             if condition=='description_contains':return rule.get('keyword','').casefold() in ((row.get('description') or '')+' '+(row.get('otherDescription') or '')).casefold()
             return True
-        hits=[r for r in rules if applies(r)]
+        if row.get('groupReconciliation'):
+            group = row['groupReconciliation']
+            hits = []
+            # Evaluate all potential bank legs; group membership must never
+            # bypass a restriction simply because it has no invented pair.
+            for outgoing in group['outgoing']:
+                for incoming in group['incoming']:
+                    source=lookup.get((outgoing['company'], str(outgoing['account'])))
+                    target=lookup.get((incoming['company'], str(incoming['account'])))
+                    original=row
+                    row={**outgoing, 'otherDescription':incoming['description']}
+                    hits.extend(r for r in rules if applies(r))
+                    row=original
+            hits=list({r['code']:r for r in hits}.values())
+        else:
+            hits=[r for r in rules if applies(r)]
         if not hits:continue
         row['exceptionCodes']=[r['code'] for r in hits]
         row['exceptions']=[{'code':r['code'],'name':r['name'],'notes':r['notes'],'action':r.get('action','require_note')} for r in hits]
@@ -101,6 +116,6 @@ def flagged_result(storage,result):
         row['managerRequired']=any(r.get('action')=='require_manager' for r in hits)
         row['originalMatchStatus']=row['matchStatus']
         row['originalStatus']=row['status']
-        if row['matchStatus']=='matched' and any(r.get('action','require_note')!='warn' for r in hits):row['matchStatus']='suggested';row['status']='Suggested - bank exception triggered; review required'
+        if row['matchStatus'] in ('matched','group_matched') and any(r.get('action','require_note')!='warn' for r in hits):row['matchStatus']='suggested';row['status']='Suggested - bank exception triggered; review required'
         row['reason']=(row.get('reason') or '')+'; Bank exception: '+', '.join(r['code']+' - '+r['name'] for r in hits)
     return result

@@ -172,4 +172,14 @@ class Storage:
 
     def reviews(self,run_id):
         with self.connection() as db:
-            return {r['source_id']:r for r in db.execute('SELECT * FROM reviews WHERE run_id=?',(run_id,))}
+            records={r['source_id']:r for r in db.execute('SELECT * FROM reviews WHERE run_id=?',(run_id,))}
+            history=db.execute('SELECT data FROM review_history WHERE run_id=? ORDER BY id DESC',(run_id,))
+            seen=set()
+            for item in history:
+                value=json.loads(item['data']);key=value['source_id']
+                if key in seen:continue
+                seen.add(key)
+                if key in records and value.get('version')==records[key]['version'] and value.get('candidate_id')==records[key]['candidate_id']:
+                    records[key]['entry_descriptions']=value.get('entry_descriptions',{})
+                    records[key]['entry_descriptions_edited']=value.get('entry_descriptions_edited',False)
+            return records

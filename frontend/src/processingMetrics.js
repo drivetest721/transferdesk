@@ -5,7 +5,9 @@ export const PROCESS_SERIES=[
  ['approvedUnchanged','Approved without changes','#318b4b'],
  ['approvedWithInput','Approved with human input','#298c91'],
  ['enginePending','Engine match - check pending','#347fb1'],
- ['manual','Manual work required','#cf7864'],
+ ['suggestions','Needs review - stronger suggestions','#d4a236'],
+ ['limited','Needs review - limited evidence','#cf7864'],
+ ['manual','Held for review','#9472ad'],
  ['approvalUnknown','Approval details unavailable','#9472ad'],
 ];
 export const isAlreadyMapped=row=>row.existingMapped===true||/^Existing QBO match corroborated/i.test(row.originalStatus||row.status||'');
@@ -14,10 +16,10 @@ export function processingMetrics(groups,reviews={},unclassified=[],month='',his
  const base=ownerMetrics(groups,reviews,month,history),seen=new Set(),entries=[];
  for(const entry of base.entries){if(seen.has(entry.id))continue;seen.add(entry.id);
   const approval=ownerMetrics([entry],reviews,'',history);
-  const bucket=isAlreadyMapped(entry.source)?'existing':entry.decision==='Reviewed'?(approval.approvedUnchanged?'approvedUnchanged':approval.approvedWithHumanInput?'approvedWithInput':'approvalUnknown'):entry.state==='matched'&&!entry.attention?'enginePending':'manual';
+  const bucket=isAlreadyMapped(entry.source)?'existing':entry.decision==='Reviewed'?(approval.approvedUnchanged?'approvedUnchanged':approval.approvedWithHumanInput?'approvedWithInput':'approvalUnknown'):['Held for review','Check again later','Manual Processing'].includes(entry.decision)?'manual':entry.state==='matched'?'enginePending':entry.source.score>=.75?'suggestions':'limited';
   entries.push({...entry,bucket});
  }
- for(const row of unclassified){if(seen.has(row.id)||month&&!row.date?.startsWith(month))continue;seen.add(row.id);entries.push({id:row.id,source:{...row,kind:'Needs classification',matchStatus:'unresolved'},options:[],state:'missing',decision:'',bucket:'manual'});}
+ for(const row of unclassified){if(seen.has(row.id)||month&&!row.date?.startsWith(month))continue;seen.add(row.id);entries.push({id:row.id,source:{...row,kind:'Needs classification',matchStatus:'unresolved'},options:[],state:'missing',decision:'',bucket:'limited'});}
  const counts=Object.fromEntries(PROCESS_SERIES.map(([key])=>[key,entries.filter(e=>e.bucket===key).length]));
  const months=[...new Set(entries.map(e=>e.source.date?.slice(0,7)).filter(Boolean))].sort().map(month=>({month,total:entries.filter(e=>e.source.date?.startsWith(month)).length}));
  const banks=[...new Set(entries.map(e=>String(e.source.account||'Unknown')))].sort().map(account=>({account,total:entries.filter(e=>String(e.source.account||'Unknown')===account).length}));

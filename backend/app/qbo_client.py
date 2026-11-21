@@ -8,7 +8,8 @@ import httpx
 from cryptography.fernet import Fernet,InvalidToken
 from fastapi import HTTPException
 from sqlalchemy import select
-from .database import qbo_connections
+from .database import qbo_connections,companies
+from .qbo_credentials import customer_credentials
 from .storage import now
 
 TOKEN_URL='https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer'
@@ -16,14 +17,18 @@ REVOKE_URL='https://developer.api.intuit.com/v2/oauth2/tokens/revoke'
 AUTHORIZE_URL='https://appcenter.intuit.com/connect/oauth2'
 ENTITIES=('Transfer','Purchase','Deposit','JournalEntry','Payment','BillPayment','SalesReceipt','RefundReceipt')
 
-def configuration():
-    return {'environment':os.environ.get('QBO_API_ENVIRONMENT','production').strip(),
+def configuration(customer_id=None):
+    config={'environment':os.environ.get('QBO_API_ENVIRONMENT','production').strip(),
         'client_id':os.environ.get('QBO_CLIENT_ID','').strip(),'client_secret':os.environ.get('QBO_CLIENT_SECRET','').strip(),
         'redirect_uri':os.environ.get('QBO_REDIRECT_URI','').strip(),'frontend_url':os.environ.get('QBO_FRONTEND_URL','').strip(),
         'key':os.environ.get('QBO_OAUTH_DATA_KEY','').strip()}
+    if customer_id is not None:
+        profile=customer_credentials(customer_id)
+        if profile is not None:config.update(profile)
+    return config
 
-def setup_status():
-    c=configuration();missing=[name for name in ('client_id','client_secret','redirect_uri','frontend_url','key') if not c[name]]
+def setup_status(customer_id=None):
+    c=configuration(customer_id);missing=[name for name in ('client_id','client_secret','redirect_uri','frontend_url','key') if not c[name]]
     problems=[]
     if c['environment'] not in ('sandbox','production'):problems.append('QBO_API_ENVIRONMENT must be production or sandbox.')
     for name in ('redirect_uri','frontend_url'):
@@ -34,18 +39,18 @@ def setup_status():
         except (ValueError,TypeError):problems.append('QBO_OAUTH_DATA_KEY must be a Fernet encryption key.')
     return {'ready':not missing and not problems,'missing':missing,'problems':problems,'environment':c['environment'],'redirect_uri':c['redirect_uri']}
 
-def ready():
-    status=setup_status()
-    if not status['ready']:raise HTTPException(503,'Configure the Intuit app credentials, callback, frontend URL and OAuth encryption key in backend/.env. See QBO_LIVE_CONNECTION_GUIDE.md.')
-    return configuration()
+def ready(customer_id=None):
+    status=setup_status(customer_id)
+    if not status['ready']:raise HTTPException(503,'Configure the customer Intuit app profile, callback, frontend URL and OAuth encryption key. See Documents/CUSTOMER_QBO_CREDENTIALS.md.')
+    return configuration(customer_id)
 
-def encrypt_tokens(data):return Fernet(ready()['key'].encode()).encrypt(json.dumps(data).encode()).decode()
+def encrypt_tokens(data):return Fernet(configuration()['key'].encode()).encrypt(json.dumps(data).encode()).decode()
 def decrypt_tokens(data):
-    try:return json.loads(Fernet(ready()['key'].encode()).decrypt(data.encode()))
+    try:return json.loads(Fernet(configuration()['key'].encode()).decrypt(data.encode()))
     except (InvalidToken,ValueError,TypeError):raise HTTPException(503,'Stored QBO credentials cannot be read. Restore the OAuth encryption key or reconnect.')
 
-def oauth_request(url,data):
-    c=ready()
+def oauth_request(url,data,config=None):
+    c=config or ready()
     try:
         response=httpx.post(url,data=data,auth=(c['client_id'],c['client_secret']),headers={'Accept':'application/json'},timeout=30,follow_redirects=False)
     except httpx.RequestError:raise HTTPException(502,'Intuit could not be reached. Retry the connection.')
@@ -63,11 +68,16 @@ def access_token(storage,company_id,force=False,used_token=None):
     with storage.connection(immediate=True) as db:
         record=db.sa.execute(select(qbo_connections).where(qbo_connections.c.company_id==company_id).with_for_update()).mappings().first()
         if not record or record['status']!='connected' or not record['tokens_encrypted']:raise HTTPException(409,'Connect and confirm this QBO company before fetching.')
-        if record['environment']!=ready()['environment']:raise HTTPException(409,'The configured QBO environment changed. Restore it or disconnect and reconnect.')
+        customer_id=db.sa.execute(select(companies.c.customer_id).where(companies.c.id==company_id)).scalar_one()
+        config=ready(customer_id)
+        if record['environment']!=config['environment']:raise HTTPException(409,'The configured QBO environment changed. Restore it or disconnect and reconnect.')
         tokens=decrypt_tokens(record['tokens_encrypted'])
+        if tokens.get('_client_id',config['client_id'] if customer_credentials(customer_id) is None else '')!=config['client_id']:
+            raise HTTPException(409,'The customer Intuit app changed. Disconnect and reconnect this QBO company.')
         should_refresh=datetime.fromisoformat(record['expires_at'])<=datetime.now(timezone.utc)+timedelta(seconds=60)
         if should_refresh or (force and tokens['access_token']==used_token):
-            tokens=oauth_request(TOKEN_URL,{'grant_type':'refresh_token','refresh_token':tokens['refresh_token']})
+            tokens=oauth_request(TOKEN_URL,{'grant_type':'refresh_token','refresh_token':tokens['refresh_token']},config)
+            tokens['_client_id']=config['client_id']
             db.sa.execute(qbo_connections.update().where(qbo_connections.c.company_id==company_id).values(tokens_encrypted=encrypt_tokens(tokens),expires_at=expiry(tokens),updated=now()))
         return tokens['access_token'],dict(record)
 
@@ -103,8 +113,16 @@ def query_all(storage,company_id,entity,where):
         query=data.get('QueryResponse')
         if not isinstance(query,dict):raise HTTPException(502,'QuickBooks did not return a query result; no partial results were saved.')
         page=query.get(entity,[])
-        if not isinstance(page,list):raise HTTPException(502,'QuickBooks returned an invalid entity list.')
+        if not isinstance(page,list) or any(not isinstance(record,dict) for record in page):raise HTTPException(502,'QuickBooks returned an invalid entity list.')
+        if 'startPosition' in query and (type(query['startPosition']) is not int or query['startPosition']!=offset):
+            raise HTTPException(502,'QuickBooks returned an unexpected query page; no partial results were saved.')
+        if 'maxResults' in query and (type(query['maxResults']) is not int or query['maxResults']!=len(page)):
+            raise HTTPException(502,'QuickBooks returned an incomplete query page; no partial results were saved.')
+        if 'totalCount' in query and (type(query['totalCount']) is not int or query['totalCount']<0):
+            raise HTTPException(502,'QuickBooks returned an invalid query count; no partial results were saved.')
         records.extend(page)
         if len(records)>5000:raise HTTPException(422,'The query exceeds the 5,000-record pilot limit. Use a smaller date range.')
-        if len(page)<500:return records
+        if len(page)<500:
+            if query.get('totalCount',len(records))>len(records):raise HTTPException(502,'QuickBooks query ended before all records were received; no partial results were saved.')
+            return records
     raise HTTPException(422,'The query is too large. Use a smaller date range.')

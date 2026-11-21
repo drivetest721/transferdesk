@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {accountingEntry} from './accountingEntry.js';
+import {accountingEntry,postingDescription} from './accountingEntry.js';
 const registry={companies:[{id:'a',code:'A',name:'Company A',customer_id:'customer'},{id:'b',code:'B',name:'Company B',customer_id:'customer'}],accounts:[{company_code:'A',last_four:'4471',name:'Chase Operating',currency:'USD'},{company_code:'B',last_four:'3307',name:'BofA Operating',currency:'USD'},{company_code:'A',last_four:'0143',name:'Savings',currency:'USD'}]};
 const row={company:'A',account:'4471',amount:-80000,otherCompany:'B',otherAccount:'3307',otherAmount:80000};
 const pairs=[{company_a:'b',company_b:'a',account_a:'Due to A',account_b:'Due from B'}];
@@ -19,4 +19,18 @@ test('missing counterpart, unequal amounts and conflicting currencies cannot cre
  assert.equal(accountingEntry({...row,otherAmount:12},registry,pairs).lines.length,0);
  const foreign={...registry,accounts:registry.accounts.map(a=>a.company_code==='B'?{...a,currency:'EUR'}:a)};
  assert.equal(accountingEntry(row,foreign,pairs).lines.length,0);
+});
+
+test('accounting lines retain the description belonging to their actual bank side',()=>{
+ const detailed={...row,description:'Payment to Company B',otherDescription:'Receipt from Company A'};
+ const cross=accountingEntry(detailed,registry,pairs);
+ assert.deepEqual(cross.lines.map(line=>line.description),['Payment to Company B','Payment to Company B','Receipt from Company A','Receipt from Company A']);
+ const own=accountingEntry({...detailed,otherCompany:'A',otherAccount:'0143'},registry);
+ assert.deepEqual(own.lines.map(line=>line.description),['Payment to Company B','Receipt from Company A']);
+});
+
+test('proposed descriptions have one AV_ prefix and preserve typing spaces',()=>{
+ assert.equal(postingDescription('Transfer out'),'AV_Transfer out');
+ assert.equal(postingDescription('AV_AV_Transfer out'),'AV_Transfer out');
+ assert.equal(postingDescription('Transfer '),'AV_Transfer ');
 });

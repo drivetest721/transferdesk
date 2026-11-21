@@ -27,7 +27,7 @@ def result_workbook(rows,reviews=None,decisions_only=False):
                        ('Yes' if review['candidate_id']==row['id'] else 'No') if review else None,
                        datetime.fromisoformat(review['time']).replace(tzinfo=None) if review else None]
             sheet.append(values)
-            colour='C6EFCE' if row['score']>.90 else 'FFC7CE' if row['score']<.5 else 'FFEB9C'
+            colour='C6EFCE' if row['score']>=.95 else 'FFC7CE' if row['score']<.75 else 'FFEB9C'
             for cell in sheet[sheet.max_row]:
                 if cell.data_type=='f':cell.data_type='s'
                 cell.fill=PatternFill('solid',fgColor=colour)
@@ -42,4 +42,23 @@ def result_workbook(rows,reviews=None,decisions_only=False):
         for i,header in enumerate(HEADERS,1):
             sheet.column_dimensions[openpyxl.utils.get_column_letter(i)].width=55 if header in ('Reason','Coding Review') else 45 if 'Description' in header or header=='Review Note' else 24
         sheet.freeze_panes='G2';sheet.auto_filter.ref=sheet.dimensions;sheet.row_dimensions[1].height=32
+    groups={r['groupReconciliation']['id']:r['groupReconciliation'] for r in rows if r.get('groupReconciliation')}
+    if groups:
+        sheet=book.create_sheet('Group members')
+        sheet.append(['Sr no','Group reference','Company','Bank account','Date','Description','Signed amount','Currency','Source file','Source row'])
+        ordinal=0
+        for group in groups.values():
+            for member in group['outgoing']+group['incoming']:
+                ordinal+=1
+                sheet.append([ordinal,group['id'],member['company'],member['account'],
+                              datetime.fromisoformat(member['date']),member['description'],member['amount'],member['currency'],
+                              member['provenance']['filename'],member['provenance']['row']])
+                sheet.cell(sheet.max_row,5).number_format='mm/dd/yyyy - ddd'
+                sheet.cell(sheet.max_row,7).number_format='#,##0.00;(#,##0.00)'
+                for cell in sheet[sheet.max_row]:
+                    if cell.data_type=='f':cell.data_type='s'
+        for cell in sheet[1]:
+            cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='256D1B')
+        for column in range(1,11):sheet.column_dimensions[openpyxl.utils.get_column_letter(column)].width=50 if column in (6,9) else 25
+        sheet.freeze_panes='A2';sheet.auto_filter.ref=sheet.dimensions
     buffer=BytesIO();book.save(buffer);return buffer.getvalue()

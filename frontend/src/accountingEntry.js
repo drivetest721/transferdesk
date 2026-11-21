@@ -1,3 +1,5 @@
+export const postingDescription=value=>'AV_'+String(value||'').replace(/^(?:AV_\s*)+/i,'');
+
 export function accountingEntry(row,registry,pairs=[]){
  if(!row||row.otherAmount==null||!row.otherCompany||!row.otherAccount)return {lines:[],issues:['A counterpart bank transaction is required to preview the entry.']};
  const cents=value=>Math.round(Number(value)*100),amount=cents(row.amount),other=cents(row.otherAmount);
@@ -11,8 +13,8 @@ export function accountingEntry(row,registry,pairs=[]){
  if(a.currency&&b.currency&&a.currency!==b.currency)return {lines:[],issues:['The banks have different currencies. A currency conversion entry must be prepared separately.']};
  if(!a.currency||!b.currency)issues.push('Currency is not configured for both banks; verify it before using this preview.');
  const companyName=c=>c.pseudoname||c.name||c.code,bankName=b=>`${b.pseudoname||b.name} - ${b.last_four}`;
- const line=(c,account,signed)=>({company:companyName(c),account,debit:signed>0?Math.abs(signed)/100:0,credit:signed<0?Math.abs(signed)/100:0,currency});
- if(source.id===target.id)return {lines:[line(source,bankName(a),amount),line(target,bankName(b),other)],issues};
+ const line=(c,account,signed,description=c.id===source.id?row.description:row.otherDescription)=>({company:companyName(c),account,description:description||'',debit:signed>0?Math.abs(signed)/100:0,credit:signed<0?Math.abs(signed)/100:0,currency});
+ if(source.id===target.id)return {lines:[line(source,bankName(a),amount,row.description),line(target,bankName(b),other,row.otherDescription)],issues};
  if(source.customer_id!==target.customer_id)return {lines:[],issues:['The companies belong to different customers; verify the selected pair.']};
  const pair=pairs.find(p=>p.company_a===source.id&&p.company_b===target.id||p.company_b===source.id&&p.company_a===target.id);
  const sourceLabel=pair?.[pair.company_a===source.id?'account_a':'account_b'],targetLabel=pair?.[pair.company_a===target.id?'account_a':'account_b'];

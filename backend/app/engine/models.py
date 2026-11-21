@@ -13,6 +13,7 @@ class InputFile:
     account_type: str = 'Bank'
     currency: str = ''
     ownership_verified: bool = False
+    excluded_date_ranges: tuple = ()
 
 
 @dataclass(frozen=True)

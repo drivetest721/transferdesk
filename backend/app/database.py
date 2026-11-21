@@ -154,3 +154,26 @@ statement_transactions=Table('statement_transactions',metadata,
     Column('import_id',String(32),ForeignKey('imports.id'),primary_key=True),Column('source_id',String(32),primary_key=True),
     Column('company_code',String(80),nullable=False),Column('account',String(100),nullable=False),
     Column('bank_account_id',String(32),ForeignKey('bank_accounts.id')),Column('data',longtext,nullable=False),stamp('created'))
+
+# Posting plans are local records. A plan is never a QBO write receipt.
+posting_intents=Table('qbo_posting_intents',metadata,
+    Column('id',String(64),primary_key=True),Column('run_id',String(32),ForeignKey('runs.id'),nullable=False),
+    Column('source_id',String(32),nullable=False),Column('approval_version',Integer,nullable=False),
+    Column('revision',Integer,nullable=False),Column('status',String(24),nullable=False),
+    Column('plan',longtext,nullable=False),Column('approval_hash',String(64),nullable=False),stamp('created'),stamp('updated'))
+posting_operations=Table('qbo_posting_operations',metadata,
+    Column('id',String(32),primary_key=True),Column('intent_id',String(64),ForeignKey('qbo_posting_intents.id'),nullable=False),
+    Column('revision',Integer,nullable=False),Column('company_id',String(32),ForeignKey('companies.id'),nullable=False),
+    Column('environment',String(16),nullable=False),Column('realm_id',String(40),nullable=False),
+    Column('action',String(24),nullable=False),Column('status',String(24),nullable=False),
+    Column('request_id',String(36),nullable=False),Column('payload_hash',String(64),nullable=False),
+    Column('data',longtext,nullable=False),stamp('created'),
+    UniqueConstraint('intent_id','revision','company_id',name='uq_posting_intent_revision_company'),
+    UniqueConstraint('environment','realm_id','request_id',name='uq_posting_realm_request'))
+posting_source_links=Table('qbo_posting_source_links',metadata,
+    Column('source_key',String(64),primary_key=True),Column('intent_id',String(64),ForeignKey('qbo_posting_intents.id'),nullable=False),
+    Column('company_id',String(32),ForeignKey('companies.id'),nullable=False),Column('source_id',String(32),nullable=False),
+    Column('identity_basis',String(40),nullable=False),stamp('created'))
+posting_attempts=Table('qbo_posting_attempts',metadata,
+    Column('id',String(32),primary_key=True),Column('operation_id',String(32),ForeignKey('qbo_posting_operations.id'),nullable=False),
+    Column('outcome',String(24),nullable=False),Column('details',longtext,nullable=False),stamp('created'))

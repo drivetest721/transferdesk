@@ -19,10 +19,7 @@ export function scopeBankChart(entries){
  for(const entry of entries){
   const r=entry.source,key=r.sourceId||entry.id;
   if(!seen.has(key)){seen.add(key);rows.push(entry);}
-  const paired=r.matchStatus==='matched'||entry.decision==='Reviewed'||r.existingMapped===true;
-  if(paired&&r.counterpartId&&r.otherDate&&r.otherAmount!=null&&!seen.has(r.counterpartId)){
-   seen.add(r.counterpartId);rows.push({...entry,id:entry.id+':counterpart',source:{...r,company:r.otherCompany,account:r.otherCompany+' / '+r.otherAccount,date:r.otherDate,amount:r.otherAmount}});
-  }
+  // Only actual selected source entries contribute to charts and KPI totals.
  }
  const banks=[...new Set(rows.map(r=>r.source.account))].sort().map(account=>({account,total:rows.filter(r=>r.source.account===account).length}));
  const months=[...new Set(rows.map(r=>r.source.date?.slice(0,7)).filter(Boolean))].sort().map(month=>({month,total:rows.filter(r=>r.source.date?.startsWith(month)).length}));

@@ -94,15 +94,27 @@ class ReconciliationEngine(LoadersMixin, ReferencesMixin, MatchingMixin, Scoring
                        unclassified_count=len(self.unclassified), posting_approvals=0)
         from ..services.results import include_unmatched_entries
         include_unmatched_entries({'rows':rows,'summary':summary,'unclassified':self.unclassified,'focus_company':self.FOCUS_COMPANY},self.transactions)
+        from .groups import reconcile_groups
+        groups = reconcile_groups(self, rows)
+        grouped_ids = {key for group in groups for key in group['memberIds']}
+        self.unclassified[:] = [r for r in self.unclassified if r['id'] not in grouped_ids]
+        summary.update(reconciled_groups=len(groups), rows=len(rows),
+                       unclassified_count=len(self.unclassified),
+                       statuses=dict(Counter(r['matchStatus'] for r in rows)))
         result = ReconciliationResult(rows,summary,self.unclassified,self.tables,self.export_row_audit)
         validate_result(result, self)
         return result
 
     def provenance(self,t):
         meta = self.input_metadata.get(str(Path(t['file']).resolve()))
+        references,bad=self.bank_transfer_references(t['description'],t['cents'])
         return {'filename':meta.filename if meta else Path(t['file']).name,'sheet':t['sheet'],
                 'row':t['source_row'],'sha256':t['file_sha256'],'origin':t.get('origin'),
-                'direction_basis':t.get('direction_basis'),'ownership_verified':t.get('ownership_verified',False)}
+                'direction_basis':t.get('direction_basis'),'ownership_verified':t.get('ownership_verified',False),
+                'duplicate_count':t.get('duplicate_count'),'bank_references':sorted(references),
+                'reference_direction_conflict':bad,'currency':t.get('currency',''),
+                'categorized_evidence':bool(self.categorized_evidence.get(t['id'])),
+                'transfer_evidence':bool(self.transfer_evidence(t))}
 
     def import_summary(self):
         coverage=[]
@@ -116,6 +128,7 @@ class ReconciliationEngine(LoadersMixin, ReferencesMixin, MatchingMixin, Scoring
         if self.reference_direction_unknown:
             warnings.append(f'{self.reference_direction_unknown} categorized rows have unknown direction and cannot support matching. Raw rows are retained.')
         return {'imported_rows':len(raw),'rejected_rows':0,'duplicate_rows':sum(t['duplicate_count']>1 for t in raw),
+                'equal_looking_distinct_rows':sum(t.get('repeated_identity_count',1)>1 and t['duplicate_count']==1 for t in raw),
                 'date_excluded_rows':len(self.date_exclusions),'coverage':coverage,
                 'supplemental_rows':len(self.supplemental_counterparts),
                 'ownership_unverified_rows':sum(not t.get('ownership_verified') for t in raw),

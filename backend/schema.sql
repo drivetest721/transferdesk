@@ -314,6 +314,23 @@ CREATE TABLE qbo_oauth_states (
 
 ;
 
+CREATE TABLE qbo_posting_intents (
+	id VARCHAR(64) NOT NULL, 
+	run_id VARCHAR(32) NOT NULL, 
+	source_id VARCHAR(32) NOT NULL, 
+	approval_version INTEGER NOT NULL, 
+	revision INTEGER NOT NULL, 
+	status VARCHAR(24) NOT NULL, 
+	plan LONGTEXT NOT NULL, 
+	approval_hash VARCHAR(64) NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	updated VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(run_id) REFERENCES runs (id)
+)
+
+;
+
 CREATE TABLE review_history (
 	id INTEGER NOT NULL AUTO_INCREMENT, 
 	run_id VARCHAR(32) NOT NULL, 
@@ -408,6 +425,42 @@ CREATE TABLE qbo_bank_links (
 
 ;
 
+CREATE TABLE qbo_posting_operations (
+	id VARCHAR(32) NOT NULL, 
+	intent_id VARCHAR(64) NOT NULL, 
+	revision INTEGER NOT NULL, 
+	company_id VARCHAR(32) NOT NULL, 
+	environment VARCHAR(16) NOT NULL, 
+	realm_id VARCHAR(40) NOT NULL, 
+	action VARCHAR(24) NOT NULL, 
+	status VARCHAR(24) NOT NULL, 
+	request_id VARCHAR(36) NOT NULL, 
+	payload_hash VARCHAR(64) NOT NULL, 
+	data LONGTEXT NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_posting_intent_revision_company UNIQUE (intent_id, revision, company_id), 
+	CONSTRAINT uq_posting_realm_request UNIQUE (environment, realm_id, request_id), 
+	FOREIGN KEY(intent_id) REFERENCES qbo_posting_intents (id), 
+	FOREIGN KEY(company_id) REFERENCES companies (id)
+)
+
+;
+
+CREATE TABLE qbo_posting_source_links (
+	source_key VARCHAR(64) NOT NULL, 
+	intent_id VARCHAR(64) NOT NULL, 
+	company_id VARCHAR(32) NOT NULL, 
+	source_id VARCHAR(32) NOT NULL, 
+	identity_basis VARCHAR(40) NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (source_key), 
+	FOREIGN KEY(intent_id) REFERENCES qbo_posting_intents (id), 
+	FOREIGN KEY(company_id) REFERENCES companies (id)
+)
+
+;
+
 CREATE TABLE statement_transactions (
 	import_id VARCHAR(32) NOT NULL, 
 	source_id VARCHAR(32) NOT NULL, 
@@ -476,6 +529,18 @@ CREATE TABLE pending_observations (
 	last_seen_at VARCHAR(40) NOT NULL, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(mapping_id) REFERENCES pending_bank_mappings (id)
+)
+
+;
+
+CREATE TABLE qbo_posting_attempts (
+	id VARCHAR(32) NOT NULL, 
+	operation_id VARCHAR(32) NOT NULL, 
+	outcome VARCHAR(24) NOT NULL, 
+	details LONGTEXT NOT NULL, 
+	created VARCHAR(40) NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(operation_id) REFERENCES qbo_posting_operations (id)
 )
 
 ;

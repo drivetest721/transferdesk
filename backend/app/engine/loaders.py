@@ -112,6 +112,10 @@ class LoadersMixin:
                         r = dict(zip(headers, values))
                         field = 'date'
                         day = self.parse_date(r.get('date'))
+                        source = self.input_metadata[str(path.resolve())]
+                        if any(self.parse_date(first) <= day <= self.parse_date(last) for first, last in source.excluded_date_ranges):
+                            excluded.append({'company':company,'file':str(path),'row':source_row,'reason':'Superseded date coverage from a newer bank statement'})
+                            continue
                         field = 'amount'
                         amount = self.parse_cents(r.get('amount')) if 'amount' in r else (self.parse_cents(r.get('received')) or 0) - (self.parse_cents(r.get('spent')) or 0)
                         if amount is None or amount == 0:
@@ -157,6 +161,12 @@ class LoadersMixin:
         if len({t['id'] for t in rows}) != len(rows):
             raise ValueError('Transaction identity collision; use distinct filenames or explicit account identifiers')
         counts = Counter((t['identity'] for t in rows))
+        sources = defaultdict(set)
         for t in rows:
-            t['duplicate_count'] = counts[t['identity']]
+            sources[t['identity']].add((t['file_sha256'], t['sheet']))
+        for t in rows:
+            # Equal-looking lines within one export can be separate bank entries.
+            # Overlapping exports remain uncertain until a stable bank ID proves identity.
+            t['repeated_identity_count'] = counts[t['identity']]
+            t['duplicate_count'] = len(sources[t['identity']])
         return (rows, inventory, excluded)

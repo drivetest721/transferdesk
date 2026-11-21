@@ -11,7 +11,7 @@ from .auth import public_user
 router=APIRouter(prefix='/api')
 DEFAULT_PROFILE={'email':'','timezone':'Asia/Kolkata','date_format':'MM/DD/YYYY','landing_status':'all'}
 DEFAULT_ALERTS={'digest':False,'stale':False,'failures':False,'approvals':False,'digest_time':'08:00','stale_days':5}
-DEFAULT_POLICY={'review_threshold':85,'intrabank_method':'transfer','intercompany_method':'paired_journal',
+DEFAULT_POLICY={'review_threshold':95,'intrabank_method':'transfer','intercompany_method':'paired_journal',
                 'second_approval':True,'approval_limit_cents':5000000,'block_closed':True,'auto_post':False}
 
 
@@ -137,11 +137,16 @@ def save_workspace(request,key,value,version):
 
 
 @router.get('/settings/policy')
-def get_policy(request:Request):return {**workspace(request.app.state.storage,'posting_policy',DEFAULT_POLICY),'qbo_connected':False,'date_window_days':2}
+def get_policy(request:Request):
+    saved=workspace(request.app.state.storage,'posting_policy',DEFAULT_POLICY)
+    return {**saved,'value':{**saved['value'],'review_threshold':95},'qbo_connected':False,'date_window_days':2}
 
 
 @router.post('/settings/policy')
-def set_policy(request:Request,body:Policy):return save_workspace(request,'posting_policy',body.model_dump(exclude={'expected_version'}),body.expected_version)
+def set_policy(request:Request,body:Policy):
+    values=body.model_dump(exclude={'expected_version'})
+    values['review_threshold']=95  # Compatibility field; actual acceptance is a fixed evidence policy.
+    return save_workspace(request,'posting_policy',values,body.expected_version)
 
 
 @router.get('/settings/intercompany-accounts')

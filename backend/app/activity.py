@@ -25,14 +25,23 @@ def entries(storage,user=None):
         raw_records=list(db.sa.execute(select(statement_transactions)).mappings())
         book_fetches=list(db.sa.execute(select(qbo_fetches,companies.c.code).join(companies,companies.c.id==qbo_fetches.c.company_id).where(qbo_fetches.c.status=='completed')).mappings())
     candidate_sources={(rid,r.get('sourceId')) for (rid,_),r in lookup.items()}
-    result=[];previous={}
+    result=[];previous={};seen_group_reviews=set()
     for h in histories:
         value=json.loads(h['data']);r=lookup.get((h['run_id'],value['candidate_id']))
         key=(h['run_id'],h['source_id'])
         result.append({'id':'review-'+str(h['id']),'time':h['time'],'actor':value.get('actor_name','Imported review'),
             'action':value['decision'],'note':value['note'],'run_id':h['run_id'],'transaction_id':h['source_id'],
+            'entry_descriptions':value.get('entry_descriptions',{}),'entry_descriptions_edited':value.get('entry_descriptions_edited',False),
             'from_status':previous.get(key,{'matched':'Ready to review','suggested':'Needs review'}.get((r or {}).get('matchStatus'),'No match found')),'to_status':value['decision'],'transaction':r,'outcome':'success'})
         previous[key]=value['decision']
+        group=(r or {}).get('groupReconciliation')
+        group_key=(h['run_id'],(group or {}).get('id'),value.get('version'))
+        if group and group_key not in seen_group_reviews:
+            seen_group_reviews.add(group_key)
+            for leg in group['outgoing']+group['incoming']:
+                if (h['run_id'],leg['sourceId']) in candidate_sources:continue
+                result.append({**result[-1],'id':'review-group-'+str(h['id'])+'-'+leg['sourceId'],
+                               'transaction_id':leg['sourceId'],'transaction':{**r,**leg,'provenance':{'source':leg['provenance']}}})
         if r and r.get('counterpartId'):
             other_key=(h['run_id'],r['counterpartId'])
             result.append({**result[-1],'id':result[-1]['id']+'-other','transaction_id':r['counterpartId'],'transaction':opposite(r),
@@ -40,7 +49,7 @@ def entries(storage,user=None):
             previous[other_key]=value['decision']
     # One visible matching event per source; a matched reciprocal pair is shown together.
     for run_id,audit in completed.items():
-        seen=set()
+        seen=set();seen_groups=set()
         for (candidate_run,_),row in lookup.items():
             if candidate_run!=run_id:continue
             source=row.get('sourceId');other=row.get('counterpartId')
@@ -50,11 +59,18 @@ def entries(storage,user=None):
             seen.add(key)
             from .services.results import status_category
             status=status_category(row)
-            label={'matched':'Matched','suggested':'Needs review','manual':'Manual review required'}.get(status,'No match found')
+            label={'matched':'Matched','suggested':'Needs review (75%–below 95%)','low_review':'Needs review (below 75%)'}.get(status,'No match found')
             result.append({'id':f'match-{run_id}-{source}','time':audit['time'],'actor':'Automatic matching',
                 'action':label,'note':row.get('reason',''),'run_id':run_id,'transaction_id':source,
-                'from_status':'New','to_status':{'matched':'Ready to Post','suggested':'Needs review','manual':'Manual review required'}.get(status,'No match found'),
+                'from_status':'New','to_status':{'matched':'Ready to Post','suggested':'Needs review (75%–below 95%)','low_review':'Needs review (below 75%)'}.get(status,'No match found'),
                 'transaction':row,'outcome':'success'})
+            group=row.get('groupReconciliation')
+            if group and group['id'] not in seen_groups:
+                seen_groups.add(group['id'])
+                for leg in group['outgoing']+group['incoming']:
+                    if (run_id,leg['sourceId']) in candidate_sources:continue
+                    result.append({**result[-1],'id':f'match-{run_id}-{leg["sourceId"]}',
+                                   'transaction_id':leg['sourceId'],'transaction':{**row,**leg,'provenance':{'source':leg['provenance']}}})
             if paired and (run_id,other) not in candidate_sources:
                 result.append({**result[-1],'id':f'match-{run_id}-{other}','transaction_id':other,'transaction':opposite(row)})
     import_actors={a['entity_id']:a['actor_name'] for a in audits if a['action']=='import.validated'}
@@ -73,6 +89,14 @@ def entries(storage,user=None):
             row=details.get('transaction') or {};source=details.get('source_id')
             if row.get('counterpartId')==source:row=opposite(row)
             result.append({'id':item['id'],'time':item['time'],'actor':item['actor_name'],'action':'Transaction opened','note':'Viewed bank entry','run_id':details.get('run_id'),'transaction_id':source,'transaction':row,'from_status':'','to_status':'Opened','outcome':item['outcome'],'open_transfer':bool(row.get('id'))})
+            continue
+        if item['action'] in ('posting.plan_prepared','posting.plan_superseded') and item['entity_type']=='transfer':
+            run_id,_,source=item['entity_id'].partition(':')
+            row=next((r for (rid,_),r in lookup.items() if rid==run_id and r.get('sourceId')==source),None)
+            result.append({'id':item['id'],'time':item['time'],'actor':item['actor_name'],
+                'action':'QBO posting plan prepared' if item['action']=='posting.plan_prepared' else 'QBO posting plan superseded',
+                'note':'Local preflight only; no QuickBooks entry was posted.','run_id':run_id,'transaction_id':source,
+                'transaction':row,'from_status':'','to_status':details.get('status','superseded'),'outcome':item['outcome']})
             continue
         if item['action']=='note.created' and item['entity_type']=='transfer':
             run_id,_,source=item['entity_id'].partition(':')
@@ -160,6 +184,7 @@ def transfer_history(request:Request,run_id:str,source_id:str):
         if entry['run_id']==run_id and entry['transaction_id']==source_id:
             row=entry.get('transaction') or {}
             if row.get('counterpartId') and (row.get('matchStatus')=='matched' or entry['action']=='Reviewed'):related.add(row['counterpartId'])
+            if row.get('groupReconciliation'):related.update(row['groupReconciliation']['memberIds'])
     own=sorted([e for e in items if e['transaction_id']==source_id],key=lambda e:e['time'])
     other=sorted([e for e in items if e['transaction_id'] in related-{source_id}],key=lambda e:e['time'])
     return {'items':own,'counterpart_items':other}

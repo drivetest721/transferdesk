@@ -73,3 +73,36 @@ def test_time_benchmarks_persist_in_profile_with_version_conflict(admin):
     assert admin.post('/api/preferences/dashboard-benchmarks', json=body).status_code == 409
     body.update(manualSeconds=-1, expected_version=saved.json()['version'])
     assert admin.post('/api/preferences/dashboard-benchmarks', json=body).status_code == 422
+
+
+def test_earlier_months_survive_new_statement_and_overlaps_are_replaced(admin):
+    a,b=company(admin,'NGASW'),company(admin,'JSB')
+    ba,bb=account(admin,a,'5354'),account(admin,b,'0143')
+    old=upload(admin,b,bb,200,'5354')
+    manifest={'focus_company':'JSB','files':[{'company':'JSB','bank_account_id':bb['id']}]}
+    august=admin.post('/api/imports',data={'manifest':json.dumps(manifest)},files=[('files',('august.csv','Date,Description,Amount\n2026-08-10,Transfer from CHECKING xxx5354,300\n'))]).json()
+    assert august['status']=='validated'
+    current=upload(admin,a,ba,-200,'0143')
+    run=run_sync(admin,current)
+    groups=admin.get(f'/api/runs/{run}/transactions').json()['items']
+    assert groups[0]['source']['otherAmount']==200
+    result=admin.app.state.storage.result(admin.app.state.storage.get_run(run))
+    assert len(result['statement_sources'])==3
+    # A replacement for June supersedes June, while preserving August.
+    upload(admin,b,bb,250,'5354')
+    run=run_sync(admin,current)
+    groups=admin.get(f'/api/runs/{run}/transactions').json()['items']
+    assert groups[0]['source']['otherAmount'] is None
+
+
+def test_harmless_bank_name_edit_does_not_drop_saved_counterpart(admin):
+    a,b=company(admin,'NGASW'),company(admin,'JSB')
+    ba,bb=account(admin,a,'5354'),account(admin,b,'0143')
+    upload(admin,b,bb,200,'5354')
+    from sqlalchemy import update
+    from backend.app.database import accounts
+    with admin.app.state.storage.connection(immediate=True) as db:
+        db.sa.execute(update(accounts).where(accounts.c.id==bb['id']).values(name='Renamed bank',version=bb['version']+1))
+    current=upload(admin,a,ba,-200,'0143')
+    run=run_sync(admin,current)
+    assert admin.get(f'/api/runs/{run}/transactions').json()['items'][0]['source']['otherAmount']==200

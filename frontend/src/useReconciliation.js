@@ -19,9 +19,9 @@ export function useReconciliation(){
   }catch(e){if(mounted.current&&ticket===generation.current){setError(e.message);setBusy(false);}}
  }
 
- async function review(group,candidate,decision,note){
+ async function review(group,candidate,decision,note,entryDescriptions){
   const runId=group.run_id||run.id,sourceId=group.transaction_id||group.id;
-  try{const record=await post(`/api/runs/${runId}/reviews`,{transaction_id:sourceId,candidate_id:candidate.id,decision,note,expected_version:decisions[group.id]?.version||0});setDecisions(current=>({...current,[group.id]:{...record,candidateId:record.candidate_id}}));return record;}
+  try{const record=await post(`/api/runs/${runId}/reviews`,{transaction_id:sourceId,candidate_id:candidate.id,decision,note,entry_descriptions:entryDescriptions,expected_version:decisions[group.id]?.version||0});setDecisions(current=>{const next={...current,[group.id]:{...record,candidateId:record.candidate_id}};for(const related of record.group_records||[]){const target=groups.find(g=>(g.run_id||run.id)===runId&&g.source.sourceId===related.source_id);if(target)next[target.id]={...related,candidateId:related.candidate_id};}return next;});return record;}
   catch(e){if(e.status===404){clear();throw e;}if(run?.is_scope)await selectCompany(run.scope.company,run.scope.customer_id);else await loadReviews(runId);throw e;}
  }
 

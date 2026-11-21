@@ -15,7 +15,7 @@ if __package__ in (None, ''):
 
 from .app.settings import ROOT, database_url
 from .app.storage import Storage
-from .app.database import metadata, runs
+from .app.database import metadata, runs, posting_intents
 
 TABLES = {
     'imports', 'uploaded_files', 'runs', 'transaction_observations',
@@ -29,6 +29,8 @@ TABLES = {
 def reset(storage, apply=False):
     tables = [t for t in reversed(metadata.sorted_tables) if t.name in TABLES]
     with storage.engine.begin() as db:
+        if apply and db.execute(select(func.count()).select_from(posting_intents)).scalar_one():
+            raise RuntimeError('Posting plans exist. Operational reset is blocked to preserve posting identities and duplicate-prevention history.')
         if db.execute(select(func.count()).select_from(runs).where(runs.c.status.in_(['queued','running']))).scalar_one():
             raise RuntimeError('Matching is queued or running. Finish those runs before resetting.')
         counts = {t.name: db.execute(select(func.count()).select_from(t)).scalar_one() for t in tables}

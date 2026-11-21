@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal
+from typing import Literal, Annotated
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -58,6 +58,7 @@ class ReviewRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     transaction_id: str
     candidate_id: str
-    decision: Literal['Reviewed','Held for review','Candidate rejected','Not a transfer','Check again later']
+    decision: Literal['Reviewed','Held for review','Manual Processing','Candidate rejected','Not a transfer','Check again later']
     note: str = Field(default='',max_length=4000)
     expected_version: int = Field(default=0,ge=0)
+    entry_descriptions: dict[str,Annotated[str,Field(max_length=1000)]] | None = Field(default=None,max_length=4)

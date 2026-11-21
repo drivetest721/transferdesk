@@ -10,25 +10,28 @@ export function companyColor(code,registry){
 export function decisionFor(group,decisions){
  if(decisions[group.id])return decisions[group.id];
  const row=group.source;
+ if(!row.sourceId||!row.counterpartId)return undefined;
  return Object.values(decisions).find(d=>(!group.run_id||d.run_id===group.run_id)&&d.source_id===row.counterpartId&&d.counterpart_id===row.sourceId);
 }
 export function transferState(group,decisions){
  const decision=decisionFor(group,decisions)?.decision;
  if(decision==='Not a transfer')return 'excluded';
  if(decision==='Candidate rejected')return 'missing';
- if(['Held for review','Check again later'].includes(decision))return 'suggested';
- if(group.source.existingMapped===true)return 'posted';
+ if(['Held for review','Check again later','Manual Processing'].includes(decision))return 'held';
  if(decision==='Reviewed')return 'approved';
+ if(group.source.existingMapped===true)return 'existing';
  return category(group.source);
 }
-export const transferLabels={ready:'Ready to Post',matched:'Ready to Post',suggested:'Needs review',manual:'Manual review required',missing:'No match found',approved:'Approved',posted:'Posted',excluded:'Not a transfer'};
-export function inTransferView(group,decisions,view){const state=transferState(group,decisions);return view==='all'?state!=='excluded':view==='approved'?decisionFor(group,decisions)?.decision==='Reviewed':view==='ready'?['matched','approved'].includes(state):view==='manual'?['manual','missing'].includes(state):state===view;}
+export const TRANSFER_TILE_ORDER=['suggested','low_review','held','ready','approved','posted'];
+export const transferLabels={ready:'Ready to Post',matched:'Ready to Post',suggested:'Needs review (75%–below 95%)',low_review:'Needs review (below 75%)',held:'Held for review',manual:'Held for review',missing:'No counterpart found',approved:'Approved Only',posted:'Approved and Posted',existing:'Already recorded — verify',excluded:'Not a transfer'};
+export function inTransferView(group,decisions,view){const state=transferState(group,decisions);return view==='all'?state!=='excluded':view==='approved'?decisionFor(group,decisions)?.decision==='Reviewed':view==='ready'?state==='matched':view==='low_review'?['low_review','missing'].includes(state):view==='manual'?state==='held':state===view;}
 export function uniqueTransferGroups(groups){
  const seen=new Set();return groups.filter(group=>{const row=group.source;const key=row.matchStatus==='matched'&&row.counterpartId?JSON.stringify([row.sourceId,row.counterpartId].sort()):JSON.stringify([row.sourceId||group.id]);if(seen.has(key))return false;seen.add(key);return true;});
 }
-export const activityLabel=value=>({'Reviewed':'Approved','Candidate rejected':'Not a match','Held for review':'Held for review'}[value]||value);
+export const activityLabel=value=>({'Reviewed':'Approved','Candidate rejected':'Manual Processing','Held for review':'Held for review'}[value]||value);
 export function transferLegs(row){
  const source={company:row.company,account:row.account,date:row.date,amount:row.amount,description:row.description};
+ if(row.groupReconciliation){const group=row.groupReconciliation,opposite=row.amount<0?group.incoming:group.outgoing;const summary={company:opposite[0].company,account:`Group (${opposite.length} entries)`,date:opposite[0].date,amount:row.amount<0?group.total:-group.total,description:'Balanced group; no individual row assignment'};return row.amount<0?{out:source,in:summary}:{out:summary,in:source};}
  const counterpart=row.otherAmount==null?null:{company:row.otherCompany,account:row.otherAccount,date:row.otherDate,amount:row.otherAmount,description:row.otherDescription};
  return {out:source.amount<0?source:counterpart,in:source.amount>0?source:counterpart};
 }
