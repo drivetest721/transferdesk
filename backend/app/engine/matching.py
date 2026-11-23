@@ -20,11 +20,11 @@ class MatchingMixin:
         eliminated = eliminated or set()
         by_amount = defaultdict(list)
         for t in rows:
-            if t['account_type'] == 'Bank' and t['id'] not in eliminated:
+            if t['account_type'] == 'Bank' and t['id'] not in eliminated and not t.get('posting_reserved'):
                 by_amount[t['cents']].append(t)
         pairs = []
         for a in rows:
-            if a['company'] != focus_company or a['account_type'] != 'Bank' or a['id'] in eliminated:
+            if a['company'] != focus_company or a['account_type'] != 'Bank' or a['id'] in eliminated or a.get('posting_reserved'):
                 continue
             for b in by_amount[-a['cents']]:
                 if abs((a['date'] - b['date']).days) > window:

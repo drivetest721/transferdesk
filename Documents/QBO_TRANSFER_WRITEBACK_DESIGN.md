@@ -1,8 +1,8 @@
 # QBO transfer posting: existing entries, duplicate prevention and bank-feed matching
 
-Status: design and implementation sequence, 20 November 2026. Live write-back is not implemented or enabled by this change. The current application connects to QBO and reads accounting data; approvals are saved locally. The browser extension collects observations and never changes QBO.
+Status: implementation updated 21 November 2026. The original design below records the accounting requirements and implementation sequence. The guarded create/link/correct workflow, verified receipts, stable bank identities, intercompany recovery and React controls are now implemented. Writes remain disabled by default. Live sandbox acceptance is still required before enabling production.
 
-Implementation update, 21 November 2026: **stage 1 is implemented**. Approved pair reviews can prepare and persist a read-only posting plan from the transfer panel. Plans query current QBO books and retain their evidence, approval version, proposed payload and operation identity. No accounting create/update endpoint is enabled. Sandbox write transport, verified receipts, correction execution and intercompany execution remain outstanding; the details below still govern those stages.
+See [the current cycle audit and operator runbook](QBO_POSTING_CYCLE_AUDIT.md) for supported boundaries, verification evidence and remaining deployment checks. Section 10 describes the historical read-only first stage; its outstanding-work list is superseded by that audit.
 
 ## 1. The important distinction
 

@@ -1,5 +1,7 @@
 # QBO Connection & Posting — Technical Reference
 
+> Historical reference from the source migration project. Paths and manual token steps below describe that project, not the current Transfer Desk. Current implementation uses `backend/app/qbo_client.py`, `qbo_routes.py`, `posting_routes.py`, `services/posting_plans.py` and `services/posting_execution.py`, with in-app OAuth and migration 0015. Follow [the current posting cycle audit and runbook](QBO_POSTING_CYCLE_AUDIT.md) for setup, supported operations and verification status.
+
 How this project connects to **QuickBooks Online (QBO)** and posts (creates) data in it
 through the official **Intuit QBO REST API v3**.
 

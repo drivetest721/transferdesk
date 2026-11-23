@@ -54,7 +54,7 @@ def register(storage,customer_id,company=''):
             if t['id'] in items:continue
             f=file_maps[r['import_id']].get(t.get('file'),{})
             items[t['id']]={'id':t['id'],'company':t['company'],'account':t['account'],'date':str(t['date']),
-                           'description':t.get('description',''),'amount':t['cents']/100,'currency':t.get('currency',''),
+                           'description':t.get('description',''),'bank_reference':t.get('bank_reference'),'amount':t['cents']/100,'currency':t.get('currency',''),
                            'filename':f.get('filename',''),'uploaded':r['created'],'isNew':t['id'] not in opened,
                            'flag':'AV_ done transfer' if approved.get(t['id']) else ''}
         # Previously saved completed runs remain visible without reparsing source files.
@@ -70,14 +70,26 @@ def register(storage,customer_id,company=''):
                 except HTTPException:permitted_runs[r['run_id']]=False
             if not permitted_runs[r['run_id']]:continue
             if r['id'] in items:continue
-            t=json.loads(r['data']);items[r['id']]={'id':r['id'],'company':r['company_code'],'account':r['account'],'date':r['date'],'description':t.get('description',''),'amount':r['cents']/100,'currency':t.get('currency',''),'filename':Path(t.get('file','')).name,'uploaded':None,'isNew':r['id'] not in opened,'flag':'AV_ done transfer' if approved.get(r['id']) else ''}
+            t=json.loads(r['data']);items[r['id']]={'id':r['id'],'company':r['company_code'],'account':r['account'],'date':r['date'],'description':t.get('description',''),'bank_reference':t.get('bank_reference'),'amount':r['cents']/100,'currency':t.get('currency',''),'filename':Path(t.get('file','')).name,'uploaded':None,'isNew':r['id'] not in opened,'flag':'AV_ done transfer' if approved.get(r['id']) else ''}
         company_lookup={c['id']:c['code'] for c in registry['companies'] if c['code'] in allowed}
         fetches=db.sa.execute(select(qbo_fetches).where(qbo_fetches.c.company_id.in_(company_lookup),qbo_fetches.c.status=='completed').order_by(qbo_fetches.c.created.desc())).mappings()
         for fetch in fetches:
             for row in json.loads(fetch['details']).get('rows',[]):
                 if row['id'] in items:continue
                 items[row['id']]={'id':row['id'],'company':company_lookup[fetch['company_id']],'account':row.get('account',''),'date':row['date'],'description':row.get('description',''),'amount':float(row['amount']),'currency':row.get('currency',''),'filename':'QuickBooks recorded books: '+row.get('entity_type',''),'uploaded':fetch['created'],'isNew':row['id'] not in opened,'flag':'Recorded in QuickBooks'}
-    return sorted(items.values(),key=lambda r:(r['date'],r['id']),reverse=True)
+    from .services.posting_execution import annotations
+    posted=annotations(storage,list(items));company_ids={c['code']:c['id'] for c in registry['companies']}
+    unique={}
+    for row in items.values():
+        posting=posted.get((company_ids.get(row['company']),row['id']))
+        if posting:
+            row['qboPosting']=posting
+            if posting['source_status']=='posted':row['flag']='Verified QBO posting'
+            elif posting['source_status']=='linked':row['flag']='Verified existing QBO entry'
+            elif posting['status'] in ('partial','uncertain','executing'):row['flag']='QBO posting needs recovery'
+        identity=('verified',row['company'],posting['identity_id']) if posting else (row['company'],row['account'],row.get('bank_reference')) if row.get('bank_reference') else (row['company'],row['id'])
+        if identity not in unique:unique[identity]=row
+    return sorted(unique.values(),key=lambda r:(r['date'],r['id']),reverse=True)
 
 @router.get('/transactions')
 def all_transactions(request:Request,customer_id:str,company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500),

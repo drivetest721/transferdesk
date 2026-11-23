@@ -2,6 +2,8 @@
 import json
 import os
 import re
+import time
+from email.utils import parsedate_to_datetime
 from datetime import datetime,timedelta,timezone
 from urllib.parse import urlparse
 import httpx
@@ -84,7 +86,7 @@ def access_token(storage,company_id,force=False,used_token=None):
 def api_get(realm,environment,token,path,params=None):
     if not re.fullmatch(r'\d{1,40}',realm):raise HTTPException(409,'Invalid QBO company identity. Reconnect.')
     host='https://quickbooks.api.intuit.com' if environment=='production' else 'https://sandbox-quickbooks.api.intuit.com'
-    try:return httpx.get(f'{host}/v3/company/{realm}/{path}',params=params,headers={'Authorization':'Bearer '+token,'Accept':'application/json'},timeout=30,follow_redirects=False)
+    try:return httpx.get(f'{host}/v3/company/{realm}/{path}',params={**(params or {}),'minorversion':75},headers={'Authorization':'Bearer '+token,'Accept':'application/json'},timeout=30,follow_redirects=False)
     except httpx.RequestError:raise HTTPException(502,'QuickBooks could not be reached. Retry the read; no partial results were saved.')
 
 def response_data(response):
@@ -126,3 +128,60 @@ def query_all(storage,company_id,entity,where):
             if query.get('totalCount',len(records))>len(records):raise HTTPException(502,'QuickBooks query ended before all records were received; no partial results were saved.')
             return records
     raise HTTPException(422,'The query is too large. Use a smaller date range.')
+
+
+class WriteError(Exception):
+    def __init__(self,message,uncertain=False,correlation_id=None):
+        super().__init__(message);self.uncertain=uncertain;self.correlation_id=correlation_id
+
+
+def write_enabled(environment):
+    enabled=os.environ.get('QBO_WRITE_ENABLED','false').strip().lower()=='true'
+    return enabled and (environment=='sandbox' or environment=='production' and os.environ.get('QBO_PRODUCTION_WRITE_ENABLED','false').strip().lower()=='true')
+
+
+def write(storage,company_id,entity,payload,request_id,expected_binding):
+    """Only explicit accounting operations; replay always keeps the same ID/body."""
+    if entity not in ('Transfer','JournalEntry','Purchase','Deposit'):raise WriteError('Unsupported accounting write type.')
+    if entity in ('Purchase','Deposit') and not payload.get('Id'):raise WriteError('Expense and deposit creation is outside the supported transfer posting treatments.')
+    if payload.get('Id') and payload.get('SyncToken') is None:raise WriteError('A supported correction requires the current SyncToken.')
+    if not re.fullmatch(r'[A-Za-z0-9-]{1,50}',request_id):raise WriteError('Invalid durable QBO request identity.')
+    if not write_enabled(expected_binding['environment']):raise WriteError('QBO writes are disabled for this environment.')
+    try:token,conn=access_token(storage,company_id)
+    except Exception:raise WriteError('QBO authorization is unavailable. Reconnect the same company before retrying this saved operation.')
+    if (conn['realm_id'],conn['environment'])!=(expected_binding['realm_id'],expected_binding['environment']):raise WriteError('QBO company binding changed. Prepare a fresh plan.')
+    if not re.fullmatch(r'\d{1,40}',conn['realm_id']):raise WriteError('Invalid QBO realm identity.')
+    host='https://quickbooks.api.intuit.com' if conn['environment']=='production' else 'https://sandbox-quickbooks.api.intuit.com'
+    refreshed=False
+    for attempt in range(3):
+        try:
+            response=httpx.post(f"{host}/v3/company/{conn['realm_id']}/{entity.lower()}",json=payload,params={'requestid':request_id,'minorversion':75},
+                headers={'Authorization':'Bearer '+token,'Accept':'application/json','Content-Type':'application/json'},timeout=30,follow_redirects=False)
+        except httpx.RequestError:raise WriteError('QBO write outcome is unknown. Retry this saved operation; do not create a new request.',True)
+        correlation=response.headers.get('intuit_tid','')[:100]
+        if response.status_code==401 and not refreshed:
+            try:token,conn=access_token(storage,company_id,force=True,used_token=token)
+            except Exception:raise WriteError('QBO authorization could not be refreshed. Reconnect the same company before retrying.')
+            refreshed=True
+            if (conn['realm_id'],conn['environment'])!=(expected_binding['realm_id'],expected_binding['environment']):raise WriteError('QBO binding changed during authorization refresh.',True,correlation)
+            continue
+        if response.status_code==429:
+            try:delay=max(0,float(response.headers.get('Retry-After',2**attempt)))
+            except ValueError:
+                try:delay=max(0,(parsedate_to_datetime(response.headers['Retry-After'])-datetime.now(timezone.utc)).total_seconds())
+                except (ValueError,TypeError,KeyError):delay=2**attempt
+            if attempt<2 and delay<=5:time.sleep(delay);continue
+            raise WriteError('QBO rate limit reached. Retry this same operation later.',False,correlation)
+        if response.status_code>=500:raise WriteError('QBO server error left the write outcome unknown. Retry this saved operation.',True,correlation)
+        if response.status_code>=300:
+            # Store codes, never arbitrary provider text that might echo secrets.
+            codes=[]
+            try:codes=[str(e.get('code',''))[:12] for e in response.json().get('Fault',{}).get('Error',[]) if isinstance(e,dict)]
+            except (ValueError,TypeError,AttributeError):pass
+            raise WriteError('QBO rejected the operation'+(' (codes '+', '.join(codes)+')' if codes else '')+'. Refresh the preview for validation or SyncToken conflicts.',bool(set(codes)&{'600','630'}) or response.status_code<400,correlation)
+        try:
+            data=response.json();record=data[entity]
+            if not isinstance(record,dict) or not record.get('Id') or record.get('SyncToken') is None or data.get('Fault'):raise ValueError()
+        except (ValueError,KeyError,TypeError):raise WriteError('QBO returned an unverifiable write response. Retry this saved operation.',True,correlation)
+        return record,correlation
+    raise WriteError('QBO authorization could not be refreshed. Reconnect before retrying this saved operation.')

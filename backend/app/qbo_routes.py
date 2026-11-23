@@ -19,6 +19,18 @@ from .qbo_normalize import bank_legs
 
 router=APIRouter(prefix='/api/qbo')
 
+def unfinished_postings(storage,company_id):
+    from .database import posting_operations,posting_intents
+    with storage.connection() as db:
+        return [dict(r) for r in db.sa.execute(select(posting_operations).join(posting_intents,posting_operations.c.intent_id==posting_intents.c.id)
+            .where(posting_operations.c.company_id==company_id,posting_operations.c.status!='superseded',
+                   posting_intents.c.status.in_(('partial','executing','uncertain')))).mappings()]
+
+def preserve_posting_binding(storage,company_id,environment,realm_id=None):
+    pending=unfinished_postings(storage,company_id)
+    if any(r['environment']!=environment or realm_id is not None and r['realm_id']!=realm_id for r in pending):
+        raise HTTPException(409,'Unfinished accounting operations must be recovered in their original QBO environment and company. A different realm cannot replace that connection.')
+
 def manager(request):
     if not getattr(request.state,'user',None) or request.state.user['role'] not in ('manager','developer'):raise HTTPException(403,'A Manager or Developer must manage QBO connections and bank mappings.')
 
@@ -59,6 +71,7 @@ def status(company_id:str,request:Request):
 @router.post('/companies/{company_id}/authorize')
 def authorize(company_id:str,request:Request):
     manager(request);storage=request.app.state.storage;co=local_company(storage,company_id,True);config=api.ready(co['customer_id'])
+    preserve_posting_binding(storage,company_id,config['environment'])
     if request.url.hostname!=urlparse(config['redirect_uri']).hostname:
         raise HTTPException(409,'The QBO callback hostname differs from the API hostname used for this sign-in. Open the app using '+config['frontend_url']+' and sign in again. Use the same hostname (localhost or 127.0.0.1) for the frontend, API and registered QBO callback; then restart the connection.')
     token=secrets.token_urlsafe(32)
@@ -100,6 +113,7 @@ def callback(request:Request):
         if params.get('error'):raise HTTPException(400,'Intuit authorization was cancelled or denied. You can start again.')
         realm=params.get('realmId','');code=params.get('code','')
         if not realm.isdigit() or len(realm)>40 or not code or len(code)>4096:raise HTTPException(400,'Intuit did not return a valid company authorization.')
+        preserve_posting_binding(storage,company_id,config['environment'],realm)
         expected=json.loads(co.get('details') or '{}').get('qbo_realm_id','').strip()
         if expected and expected!=realm:raise HTTPException(409,'The authorized QBO company does not match the realm ID recorded in Settings. No connection was saved.')
         with storage.connection() as db:
@@ -148,10 +162,17 @@ def disconnect(company_id:str,request:Request):
         storage.lock_admin(db)
         row=db.sa.execute(select(qbo_connections).where(qbo_connections.c.company_id==company_id).with_for_update()).mappings().first()
         if not row or row['status']=='disconnected':raise HTTPException(409,'This company is not connected.')
+        from .database import posting_realm_locks,posting_operations
+        lease=db.sa.execute(select(posting_realm_locks.c.id).join(posting_operations,posting_realm_locks.c.operation_id==posting_operations.c.id).where(posting_operations.c.company_id==company_id,posting_realm_locks.c.expires>now())).first()
+        if lease:raise HTTPException(409,'A QBO operation is in flight. Wait for its result before disconnecting.')
+        pending=unfinished_postings(storage,company_id)
         tokens=api.decrypt_tokens(row['tokens_encrypted']);api.oauth_request(api.REVOKE_URL,{'token':tokens['refresh_token']},config)
         # Delete the connection row so this realm can be assigned correctly after disconnect.
-        db.sa.execute(delete(qbo_connections).where(qbo_connections.c.company_id==company_id))
-        db.sa.execute(delete(qbo_bank_links).where(qbo_bank_links.c.company_id==company_id))
+        if pending:
+            db.sa.execute(qbo_connections.update().where(qbo_connections.c.company_id==company_id).values(status='disconnected',tokens_encrypted=None,updated=now()))
+        else:
+            db.sa.execute(delete(qbo_connections).where(qbo_connections.c.company_id==company_id))
+            db.sa.execute(delete(qbo_bank_links).where(qbo_bank_links.c.company_id==company_id))
         db.sa.execute(qbo_oauth_states.update().where(qbo_oauth_states.c.company_id==company_id).values(consumed=True))
         event(db,'qbo.disconnected','company',company_id,details={'realm_id':row['realm_id']})
     return {'status':'disconnected'}
@@ -179,6 +200,9 @@ def map_bank(company_id:str,body:BankLink,request:Request):
     if not account:raise HTTPException(422,'Choose an active Bank account returned by this QBO company.')
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
+        if unfinished_postings(storage,company_id):
+            original=db.sa.execute(select(qbo_bank_links).where(qbo_bank_links.c.company_id==company_id,qbo_bank_links.c.bank_account_id==body.bank_account_id,qbo_bank_links.c.qbo_account_id==body.qbo_account_id)).first()
+            if not original:raise HTTPException(409,'Recover unfinished posting operations before changing their QBO bank mappings.')
         bank=db.sa.execute(select(accounts).where(accounts.c.id==body.bank_account_id,accounts.c.company_id==company_id,accounts.c.status=='active',accounts.c.account_type=='Bank')).mappings().first()
         if not bank:raise HTTPException(422,'Choose an active local bank belonging to this company.')
         currency=(account.get('CurrencyRef') or {}).get('value')

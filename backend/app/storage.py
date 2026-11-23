@@ -151,6 +151,8 @@ class Storage:
                 tx=[json.loads(data) for data in db.sa.execute(select(observations.c.data).where(
                     observations.c.run_id==run['id'],observations.c.company_code==focus,observations.c.origin=='Raw')).scalars()]
             include_unmatched_entries(payload,tx)
+        from .services.posting_execution import annotate_result
+        annotate_result(self,payload)
         return payload
 
     def save_result(self,identifier,payload,transactions):

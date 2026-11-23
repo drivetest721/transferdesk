@@ -6,8 +6,6 @@ export function scopeDashboardData(data){
   const prior=decisionFor(group,reviews);
   if(prior&&!reviews[group.id]){
    reviews[group.id]={...prior,candidate_id:group.source.id,counterpart_id:group.source.counterpartId};
-   const mirrored=group.run_id+':'+prior.source_id;
-   history.push(...history.filter(item=>item.source_id===mirrored).map(item=>({...item,source_id:group.id})));
   }
   return {...group,source:{...group.source,rawAccount:group.source.account,account:group.source.company+' / '+group.source.account}};
  });

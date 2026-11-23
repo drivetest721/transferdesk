@@ -44,3 +44,12 @@ test('editing a proposed description counts as human input even when the matched
  assert.equal(metrics.approvedUnchanged,0);
  assert.equal(metrics.approvedWithHumanInput,1);
 });
+
+
+test('unrelated matching runs do not change unchanged-approval savings',()=>{
+ const source={id:'candidate',sourceId:'a',counterpartId:'b',kind:'Interbank',date:'2026-06-10',matchStatus:'matched',score:.99};
+ const group={id:'current:a',run_id:'current',source,options:[source]};
+ const review={source_id:'a',counterpart_id:'b',candidate_id:'candidate',decision:'Reviewed',run_id:'current'};
+ const m=ownerMetrics([group],{'current:a':review},'',[{run_id:'old',source_id:'a',decision:'Candidate rejected'}]);
+ assert.equal(m.approvedUnchanged,1);
+});

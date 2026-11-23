@@ -1,7 +1,7 @@
 import {category,reference} from './review.js';
 import {decisionFor} from './transferPresentation.js';
 export const STATUS_KEYS=['matched','suggested','missing'];
-export const STATUS_LABELS={matched:'Engine matched',suggested:'Suggestions',missing:'Counterpart missing'};
+export const STATUS_LABELS={matched:'Match found',suggested:'Suggestions',missing:'No matching bank entry'};
 export function matchState(row){const state=category(row);return state==='low_review'?'suggested':state==='manual'?'missing':state;}
 
 export function dashboardMetrics(groups,reviews={},month=''){
@@ -35,7 +35,15 @@ export function ownerMetrics(groups,reviews={},month='',history=[]){
   const review=entry.review,accepted=entry.options.find(row=>row.matchStatus==='matched'&&row.counterpartId);
   if(!review?.candidate_id&&!review?.counterpart_id){approvalUnclassified++;continue;}
   const samePair=accepted&&(review.counterpart_id?review.counterpart_id===accepted.counterpartId:review.candidate_id===accepted.id);
-  const changedBefore=review.entry_descriptions_edited||history.some(item=>item.source_id===entry.id&&(item.entry_descriptions_edited||item.decision==='Candidate rejected'||(accepted&&item.counterpart_id&&item.counterpart_id!==accepted.counterpartId)));
+  const changedBefore=review.entry_descriptions_edited||entry.source.qboPosting?.human_input||history.some(item=>{
+   if(entry.run_id&&item.run_id&&entry.run_id!==item.run_id)return false;
+   const ownId=entry.source.sourceId||entry.id,otherId=entry.source.counterpartId;
+   const own=[entry.id,ownId,entry.run_id&&entry.run_id+':'+ownId].includes(item.source_id);
+   const reciprocal=otherId&&[otherId,entry.run_id&&entry.run_id+':'+otherId].includes(item.source_id);
+   if(!own&&!reciprocal)return false;
+   const expectedOther=reciprocal?ownId:accepted?.counterpartId;
+   return item.entry_descriptions_edited||item.decision==='Candidate rejected'||(expectedOther&&item.counterpart_id&&item.counterpart_id!==expectedOther);
+  });
   if((samePair||entry.source.groupReconciliation&&review?.candidate_id===entry.source.id)&&!changedBefore)approvedUnchanged++;else approvedWithHumanInput++;
  }
  return {...base,approvedUnchanged,approvedWithHumanInput,approvalUnclassified,pending:base.total-base.reviewed,ready,investigate,banks:[...banks.values()].sort((a,b)=>b.pending-a.pending||a.account.localeCompare(b.account))};
@@ -43,7 +51,7 @@ export function ownerMetrics(groups,reviews={},month='',history=[]){
 
 export function hasBankReference(row){return reference(row)!==null;}
 export function referenceOutcomes(entries){
- return [{key:'referenced',label:'Account in description'},{key:'unreferenced',label:'No account in description'}].map(group=>{
+ return [{key:'referenced',label:'Bank account named in description'},{key:'unreferenced',label:'No bank account named in description'}].map(group=>{
   const selected=entries.filter(e=>hasBankReference(e.source)===(group.key==='referenced'));
   return {...group,total:selected.length,...Object.fromEntries(STATUS_KEYS.map(key=>[key,selected.filter(e=>e.state===key).length]))};
  });

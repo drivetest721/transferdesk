@@ -8,7 +8,7 @@ from .runner import FIELDS
 HEADERS=['Date','Transaction','Source Company','Source Account','Source Description','Source Amount',
          'Counterpart Company','Counterpart Account','Counterpart Date','Counterpart Description','Counterpart Amount',
          'Evidence Score','Mapping Status','Reason','Coding Review','Accountant Decision','Review Note',
-         'Reviewed Candidate','Review Saved At']
+         'Reviewed Candidate','Review Saved At','QBO Accounting Status','Verified QBO IDs','QBO Verified At','Bank-feed Matching']
 
 
 def result_workbook(rows,reviews=None,decisions_only=False):
@@ -26,6 +26,10 @@ def result_workbook(rows,reviews=None,decisions_only=False):
             values += [review['decision'] if review else None,review['note'] if review else None,
                        ('Yes' if review['candidate_id']==row['id'] else 'No') if review else None,
                        datetime.fromisoformat(review['time']).replace(tzinfo=None) if review else None]
+            posting=row.get('qboPosting') or {};receipts=posting.get('receipts',[])
+            values += [posting.get('source_status',posting.get('status')),', '.join((r.get('company','')+': '+r.get('entity_type','')+' #'+r.get('qbo_id','')).strip() for r in receipts),
+                       max((r.get('verified_at','') for r in receipts),default=''),
+                       'Match downloaded bank items in QBO' if receipts else '']
             sheet.append(values)
             colour='C6EFCE' if row['score']>=.95 else 'FFC7CE' if row['score']<.75 else 'FFEB9C'
             for cell in sheet[sheet.max_row]:

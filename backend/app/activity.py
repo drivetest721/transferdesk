@@ -12,6 +12,9 @@ def opposite(row):
     return result
 LABELS={'run.queued':'Matching requested','run.started':'Matching started','run.completed':'Matching completed',
         'run.failed':'Matching failed','import.validated':'Files imported','import.invalid':'Import needs attention','excel.exported':'Excel downloaded','transaction.opened':'Transaction opened','note.created':'Note added','qbo.fetch_completed':'QuickBooks fetch completed','qbo.fetch_failed':'QuickBooks fetch failed'}
+LABELS.update({'posting.plan_prepared':'QBO posting plan prepared','posting.plan_configured':'QBO accounting preview approved',
+    'posting.plan_superseded':'QBO posting plan superseded','posting.identity_reused':'Existing posting identity reused',
+    'posting.identity_resolved':'QBO accounting outcome resolved','posting.draft_discarded':'QBO draft discarded','posting.confirmed':'QBO accounting verified','posting.failed':'QBO operation failed','posting.uncertain':'QBO outcome requires recovery'})
 
 
 def entries(storage,user=None):
@@ -90,12 +93,12 @@ def entries(storage,user=None):
             if row.get('counterpartId')==source:row=opposite(row)
             result.append({'id':item['id'],'time':item['time'],'actor':item['actor_name'],'action':'Transaction opened','note':'Viewed bank entry','run_id':details.get('run_id'),'transaction_id':source,'transaction':row,'from_status':'','to_status':'Opened','outcome':item['outcome'],'open_transfer':bool(row.get('id'))})
             continue
-        if item['action'] in ('posting.plan_prepared','posting.plan_superseded') and item['entity_type']=='transfer':
+        if item['action'].startswith('posting.') and item['entity_type']=='transfer':
             run_id,_,source=item['entity_id'].partition(':')
             row=next((r for (rid,_),r in lookup.items() if rid==run_id and r.get('sourceId')==source),None)
             result.append({'id':item['id'],'time':item['time'],'actor':item['actor_name'],
-                'action':'QBO posting plan prepared' if item['action']=='posting.plan_prepared' else 'QBO posting plan superseded',
-                'note':'Local preflight only; no QuickBooks entry was posted.','run_id':run_id,'transaction_id':source,
+                'action':LABELS.get(item['action'],item['action']),
+                'note':details.get('error') or (('Verified QBO ID '+str(details['qbo_id'])) if details.get('qbo_id') else details.get('reason','Local posting workflow; no bank-feed matching is claimed.')),'run_id':run_id,'transaction_id':source,
                 'transaction':row,'from_status':'','to_status':details.get('status','superseded'),'outcome':item['outcome']})
             continue
         if item['action']=='note.created' and item['entity_type']=='transfer':

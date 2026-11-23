@@ -12,7 +12,7 @@ test('visible unclassified entries count once as missing in dashboard totals and
  assert.equal(result.counts.manual,0);
  assert.equal(result.types.length,1);
  assert.equal(result.types[0].missing,1);
- assert.equal(result.types[0].label,'Classification not identified');
+ assert.equal(result.types[0].label,'Transfer type not identified');
 });
 
 test('processing buckets reconcile and separate existing mappings, approvals and outstanding manual work',()=>{
@@ -22,7 +22,7 @@ test('processing buckets reconcile and separate existing mappings, approvals and
  const unclassified=[{id:'unknown',date:'2026-07-01',account:'5504'},{id:'missing',date:'2026-06-10',account:'5354'}];
  const result=processingMetrics([...rows,rows[0],{...rows[0],source:{...rows[0].source,kind:'Intercompany'}}],reviews,unclassified);
  assert.equal(result.total,8);assert.equal(result.processed,7);
- assert.deepEqual(result.counts,{existing:1,approvedUnchanged:1,approvedWithInput:1,enginePending:2,suggestions:0,limited:2,manual:0,approvalUnknown:1});
+ assert.deepEqual(result.counts,{existing:1,posted:0,partial:0,excluded:0,approvedUnchanged:1,approvedWithInput:1,enginePending:1,suggestions:1,limited:2,manual:0,approvalUnknown:1});
  assert.equal(Object.values(result.counts).reduce((a,b)=>a+b,0),result.total);
  assert.equal(result.counts.existing+result.processed,result.total);
  assert.equal(result.banks.reduce((a,b)=>a+b.total,0),result.total);
@@ -56,4 +56,24 @@ test('only explicit human holds enter the held bucket; both review bands stay se
  assert.equal(metrics.counts.limited,2);
  assert.equal(metrics.counts.manual,2);
  assert.equal(metrics.counts.enginePending,0);
+});
+
+test('review bands use the engine rounding and missing-state rules',()=>{
+ const metrics=processingMetrics([group('rounded','suggested',{score:.74999999999}),group('missing-high','unresolved',{score:.99,counterpartId:null}),group('below','suggested',{score:.7499})]);
+ assert.equal(metrics.counts.suggestions,1);
+ assert.equal(metrics.counts.limited,2);
+});
+
+test('selected-period savings reconcile credited approvals and the selected runtime share',()=>{
+ const all={processed:10},selected={processed:4,counts:{approvedUnchanged:2},postedUnchanged:1};
+ const result=timeEstimate(selected,all,{processing_seconds:50},120,20);
+ assert.equal(result.perEntry,5);
+ assert.equal(result.assisted,25);
+ assert.equal(result.credited,3);
+ assert.equal(result.manualTotal,360);
+ assert.equal(result.saved,280); // 3 * (120 - 20) - 4 * 5
+ assert.equal(result.savedPercent,280/360*100);
+ const slow=timeEstimate(selected,all,{processing_seconds:1000},30,20);
+ assert.equal(slow.saved,-370);
+ for(const timing of [null,{processing_seconds:-1},{processing_seconds:Infinity}])assert.equal(timeEstimate(selected,all,timing,120,20).saved,null);
 });

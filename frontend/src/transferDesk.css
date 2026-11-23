@@ -190,3 +190,5 @@ body:has(.sidebar-collapsed) .keyboard-help-button::before { content:'\2328';fon
 .transfer-count-explanation small{display:block;margin-top:6px}.transfer-classification{margin:12px 16px;padding:16px}.transfer-classification>summary{font-weight:700;cursor:pointer}.transfer-classification .page-note{margin:12px 0}
 
 .transfer-status-card.state-manual{border-bottom-color:#b6443d}.transfer-state.state-manual{background:#fff0ee;color:#a7352d}.transfer-list-row.state-manual{border-left:3px solid #cf7864}
+
+.posting-json-preview{max-width:100%;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8f6;padding:12px;border-radius:6px;font-size:12px}.posting-confirmation{display:flex;align-items:flex-start;gap:8px;margin:12px 0}.posting-confirmation input{flex:none;margin-top:3px}

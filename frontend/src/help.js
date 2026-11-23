@@ -21,7 +21,7 @@ const columns={
  Role:'Workspace permissions: Viewer, Reviewer, Manager or Developer. Role changes require signing in again.',
  'Customer access':'Customers a Viewer or Reviewer can access. Managers and Developers automatically have access to all customers.',
  Companies:'Company responsibilities within the workspace. Access to customer data is controlled separately by Customer access.',
- 'Posting limit':'Saved allowance for future QBO posting. Posting is not currently enabled.',
+ 'Posting limit':'Maximum posting allowance for an authorized Manager or Developer; server write guards and independent approval still apply.',
  'Last sign-in':'Most recent successful sign-in recorded for this team member.',
  Actions:'Available actions for this record. Some actions require a Manager or Developer role.',
  When:'Time the event was recorded, shown in AM/PM format.',
@@ -60,7 +60,7 @@ export function columnHelp(table,column){
   if(descriptions[column])return descriptions[column];
  }
  if(column==='Status'){
-  if(table==='Transfers')return 'Ready to Post contains identified or approved pairs awaiting the posting workflow. Posted identifies corroborated entries already recorded in QuickBooks. Needs review and No match found require attention. Transfer Desk does not create QuickBooks entries in this version.';
+  if(table==='Transfers')return 'Ready for approval means a matching pair was found and still needs approval. Approved, not posted means the review is saved locally. Approved and Posted requires verified QuickBooks receipts. Already recorded in QuickBooks is an existing entry, not a new posting. Posting needs attention means an unfinished operation requires review.';
   if(table==='Team')return 'Active members can sign in; Paused members cannot sign in.';
   if(table==='Notifications')return 'Unread means you have not opened this alert. Opening it saves a read receipt for your account.';
   if(table==='Email deliveries')return 'Delivery state: waiting for configuration, pending, sending, sent or failed. This is separate from whether an in-app alert was read.';
@@ -76,7 +76,7 @@ const actions={
  'Companies & banks':'Manage customers, companies and the bank accounts owned by each company.',
  'Team access':'Manage local sign-ins, roles, customer access and company responsibilities.',
  'Intercompany accounts':'Set Due from/to account labels for each company pair. This does not change bank matching.',
- 'Matching preferences':'Set review highlighting and future posting preferences. Core matching checks stay on.',
+ 'Matching preferences':'Set review highlighting and posting preferences. Core matching checks stay on.',
  Notifications:'Read your alerts or configure notification rules and personal preferences.',
  'Audit history':'Inspect recorded changes, including who acted and before and after values.',
  'Request logs':'Developer-only view of API requests, status codes and processing time.',
@@ -191,7 +191,7 @@ export const fieldHelp={
  'Rule name':'Name used to identify this notification rule.',
  'Email recipients':'Email addresses that should receive the alert. Separate multiple addresses with commas.',
  'Email subject':'Email subject template. You can use {rule}, {company} and {event}.',
- 'Second approval amount':'Saved amount at which a future posting would need another approval. QBO posting is not enabled.',
+ 'Second approval amount':'Saved amount at which a future posting would need another approval. QBO execution also enforces independent approval and server write guards.',
  'Full bank account number (optional)':'Stored encrypted and masked in the app. The last four digits must agree with the registered suffix.',
  'Last four digits':'Bank account suffix used to identify ownership and interpret account references in transaction descriptions.',
  'Short name / pseudoname':'Short display name used around the app instead of the full name.',

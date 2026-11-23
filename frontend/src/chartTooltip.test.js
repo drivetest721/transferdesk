@@ -9,7 +9,7 @@ test('bank hover values reconcile to selected bank and month',()=>{
  const tip=bankTooltip(metrics.entries,'5354','2026-05','Maple Bank / 5354','May 2026',96),rows=Object.fromEntries(tip.rows);
  assert.equal(rows['Processed entries'],39);
  assert.equal(rows['Accountant verified']+rows['Awaiting verification'],39);
- assert.equal(rows['Engine matched']+rows.Suggested+rows['Counterpart missing'],39);
+ assert.equal(rows['Match found']+rows['Possible match']+rows['No matching bank entry'],39);
  assert.equal(rows['Share of month'],'40.6%');
 });
 test('matching hover percentages distinguish category and total denominators',()=>{

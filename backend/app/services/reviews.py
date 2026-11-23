@@ -11,6 +11,8 @@ def save_review(storage,run,request):
     result=flagged_result(storage,storage.result(run))
     row=next((r for r in result['rows'] if r['sourceId']==request.transaction_id and r['id']==request.candidate_id),None)
     if not row:raise ValueError('This candidate does not belong to the selected transaction and run')
+    if row.get('qboPosting',{}).get('status') in ('posted','linked','partial','uncertain','executing'):
+        raise ReviewConflict('Accounting operations already started for this bank entry. Use posting receipts/recovery and add a separate note instead of replacing its approval.')
     if row.get('groupReconciliation'):
         if request.entry_descriptions:raise ValueError('A balanced group has no invented individual accounting lines to edit')
         return save_group_review(storage, run, request, result, row)

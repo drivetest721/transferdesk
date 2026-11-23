@@ -143,6 +143,10 @@ class LoadersMixin:
                         identity = [company, account, str(day), amount, description]
                         tid = hashlib.sha256(json.dumps([identity, digest, sheet, source_row], sort_keys=True).encode()).hexdigest()[:20]
                         t = {'id': tid, 'company': company, 'account': account, 'date': day, 'cents': amount, 'description': description, 'account_type': kind, 'currency': currency, 'metadata_status': 'Explicit override' if override else 'Inferred/read from source; verify', 'file': str(path), 'sheet': sheet, 'source_row': source_row, 'file_sha256': digest, 'identity': tuple(identity)}
+                        bank_reference=str(r.get('transactionid') or r.get('bankreference') or r.get('sourceid') or '').strip()
+                        if bank_reference:
+                            if len(bank_reference)>200:raise ValueError('Bank transaction reference exceeds 200 characters')
+                            t['bank_reference']=bank_reference
                         if start and day < start or (end and day > end):
                             excluded.append({'id': tid, 'company': company, 'reason': 'Outside configured date range'})
                         else:
@@ -161,6 +165,8 @@ class LoadersMixin:
         if len({t['id'] for t in rows}) != len(rows):
             raise ValueError('Transaction identity collision; use distinct filenames or explicit account identifiers')
         counts = Counter((t['identity'] for t in rows))
+        references=[(t['company'],t['account'],t['bank_reference']) for t in rows if t.get('bank_reference')]
+        if len(set(references))!=len(references):raise ValueError('A bank transaction reference occurs more than once in the imported bank data')
         sources = defaultdict(set)
         for t in rows:
             sources[t['identity']].add((t['file_sha256'], t['sheet']))

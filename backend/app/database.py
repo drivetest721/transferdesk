@@ -177,3 +177,22 @@ posting_source_links=Table('qbo_posting_source_links',metadata,
 posting_attempts=Table('qbo_posting_attempts',metadata,
     Column('id',String(32),primary_key=True),Column('operation_id',String(32),ForeignKey('qbo_posting_operations.id'),nullable=False),
     Column('outcome',String(24),nullable=False),Column('details',longtext,nullable=False),stamp('created'))
+
+posting_identities=Table('qbo_posting_identities',metadata,
+    Column('id',String(64),primary_key=True),Column('company_id',String(32),ForeignKey('companies.id'),nullable=False),
+    Column('bank_account_id',String(32),ForeignKey('bank_accounts.id'),nullable=False),
+    Column('reference',String(200),nullable=False),Column('facts',longtext,nullable=False),
+    Column('intent_id',String(64),ForeignKey('qbo_posting_intents.id'),nullable=False),stamp('created'))
+posting_aliases=Table('qbo_posting_aliases',metadata,
+    Column('id',String(64),primary_key=True),Column('identity_id',String(64),ForeignKey('qbo_posting_identities.id'),nullable=False),
+    Column('source_id',String(32),nullable=False),Column('company_id',String(32),ForeignKey('companies.id'),nullable=False),stamp('created'))
+posting_receipts=Table('qbo_posting_receipts',metadata,
+    Column('operation_id',String(32),ForeignKey('qbo_posting_operations.id'),primary_key=True),
+    Column('intent_id',String(64),ForeignKey('qbo_posting_intents.id'),nullable=False),
+    Column('environment',String(16),nullable=False),Column('realm_id',String(40),nullable=False),
+    Column('entity_type',String(24),nullable=False),Column('qbo_id',String(80),nullable=False),
+    Column('kind',String(24),nullable=False),Column('data',longtext,nullable=False),stamp('verified_at'),
+    UniqueConstraint('environment','realm_id','entity_type','qbo_id',name='uq_posting_receipt_entity'))
+posting_realm_locks=Table('qbo_posting_realm_locks',metadata,
+    Column('id',String(64),primary_key=True),Column('operation_id',String(32),ForeignKey('qbo_posting_operations.id'),nullable=False),
+    Column('claim',String(32),nullable=False),stamp('expires'))

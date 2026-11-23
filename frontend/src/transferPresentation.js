@@ -14,6 +14,10 @@ export function decisionFor(group,decisions){
  return Object.values(decisions).find(d=>(!group.run_id||d.run_id===group.run_id)&&d.source_id===row.counterpartId&&d.counterpart_id===row.sourceId);
 }
 export function transferState(group,decisions){
+ const posting=group.source.qboPosting;
+ if(posting?.status==='posted'&&posting.receipts?.length)return 'posted';
+ if(posting?.status==='linked'&&posting.receipts?.length)return 'existing';
+ if(['partial','uncertain','executing'].includes(posting?.status))return 'partial';
  const decision=decisionFor(group,decisions)?.decision;
  if(decision==='Not a transfer')return 'excluded';
  if(decision==='Candidate rejected')return 'missing';
@@ -23,8 +27,8 @@ export function transferState(group,decisions){
  return category(group.source);
 }
 export const TRANSFER_TILE_ORDER=['suggested','low_review','held','ready','approved','posted'];
-export const transferLabels={ready:'Ready to Post',matched:'Ready to Post',suggested:'Needs review (75%–below 95%)',low_review:'Needs review (below 75%)',held:'Held for review',manual:'Held for review',missing:'No counterpart found',approved:'Approved Only',posted:'Approved and Posted',existing:'Already recorded — verify',excluded:'Not a transfer'};
-export function inTransferView(group,decisions,view){const state=transferState(group,decisions);return view==='all'?state!=='excluded':view==='approved'?decisionFor(group,decisions)?.decision==='Reviewed':view==='ready'?state==='matched':view==='low_review'?['low_review','missing'].includes(state):view==='manual'?state==='held':state===view;}
+export const transferLabels={partial:'Posting needs attention',ready:'Ready for approval',matched:'Ready for approval',suggested:'Needs review (75%–below 95%)',low_review:'Needs review (below 75%)',held:'Held for review',manual:'Held for review',missing:'No matching bank entry',approved:'Approved, not posted',posted:'Approved and Posted',existing:'Already recorded in QuickBooks',excluded:'Not a transfer'};
+export function inTransferView(group,decisions,view){const state=transferState(group,decisions);return view==='all'?state!=='excluded':view==='approved'?state==='approved':view==='ready'?state==='matched':view==='low_review'?['low_review','missing'].includes(state):view==='manual'?state==='held':state===view;}
 export function uniqueTransferGroups(groups){
  const seen=new Set();return groups.filter(group=>{const row=group.source;const key=row.matchStatus==='matched'&&row.counterpartId?JSON.stringify([row.sourceId,row.counterpartId].sort()):JSON.stringify([row.sourceId||group.id]);if(seen.has(key))return false;seen.add(key);return true;});
 }

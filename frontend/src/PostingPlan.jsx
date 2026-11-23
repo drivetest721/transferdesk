@@ -1,37 +1,97 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {post} from './api.js';
+import {request,post} from './api.js';
 import {decisionFor} from './transferPresentation.js';
+import {dateTime,dateOnly} from './time.js';
+import CustomSelect from './CustomSelect.jsx';
+import DateInput from './DateInput.jsx';
+import ModalCard from './ModalCard.jsx';
 import {formatMoney} from './currency.js';
-import {dateTime} from './time.js';
 
-const actions={'link-existing':'Existing entry found — confirm identity','create-missing':'New Transfer proposed',blocked:'Posting blocked'};
+const labels={create:'Create accounting entry',link:'Link existing entry',correct:'Correct existing entry','link-existing':'Existing entry found','create-missing':'New entry proposed',blocked:'Needs accounting review'};
 
-export default function PostingPlan({group,row,decisions,runId,allowed,profile}){
- const review=decisionFor(group,decisions),[plan,setPlan]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const generation=useRef(0);
- useEffect(()=>{generation.current++;setPlan(null);setError('');setBusy(false);return()=>{generation.current++;};},[runId,group.id,row.id,review?.version]);
- const approved=review?.decision==='Reviewed'&&(review.candidate_id===row.id||review.source_id===row.counterpartId&&review.counterpart_id===row.sourceId);
- async function check(){
-  const ticket=++generation.current;setBusy(true);setError('');setPlan(null);
-  try{const result=await post('/api/qbo/posting-plans',{run_id:runId,transaction_id:review.source_id,candidate_id:review.candidate_id,expected_version:review.version});if(ticket===generation.current)setPlan(result);}
-  catch(e){if(ticket===generation.current)setError(e.message);}
-  finally{if(ticket===generation.current)setBusy(false);}
+function AccountingPreview({operation:o}){
+ const p=o.payload,bank=id=>id?(o.evidence?.account_labels?.[id]||'QBO account')+' ('+id+')':'No account on this line';
+ const field=value=>value==null?'Not set':typeof value==='object'?value.value||JSON.stringify(value):String(value);
+ const changes=[];
+ for(const [key,diff] of Object.entries(o.changes||{})){
+  if(key==='Line')for(const after of diff.after||[]){const before=(diff.before||[]).find(line=>line.Id===after.Id)||{},detail=line=>line.JournalEntryLineDetail||line.AccountBasedExpenseLineDetail||line.DepositLineDetail||{};
+   const beforeAccount=detail(before).AccountRef?.value,afterAccount=detail(after).AccountRef?.value;
+   if(beforeAccount!==afterAccount)changes.push([`Line ${after.Id}: account`,bank(beforeAccount),bank(afterAccount)]);
+   if(before.Description!==after.Description)changes.push([`Line ${after.Id}: description`,before.Description,after.Description]);
+  }else changes.push([{TxnDate:'Accounting date',PrivateNote:'Transfer memo',FromAccountRef:'Sending bank',ToAccountRef:'Receiving bank',Amount:'Transfer amount',CurrencyRef:'Currency'}[key]||key,field(diff.before),field(diff.after)]);
  }
- return <details className="accounting-entry-preview" open><summary>QuickBooks posting check</summary><div className="accounting-entry-body">
-  <p>Check current QuickBooks books before recording this transfer. Preparing a plan saves the check locally and does not post an entry.</p>
-  {!approved&&<p>Approve the selected bank pair first, then check its saved accounting descriptions against QuickBooks.</p>}
-  <div className="admin-actions"><button type="button" className="button" disabled={!allowed||!approved||busy||!!row.groupReconciliation} onClick={check}>{busy?'Checking QuickBooks...':'Check QBO posting plan'}</button></div>
-  {row.groupReconciliation&&<p>Group posting requires an approved accounting representation and is not available yet.</p>}
+ return <div className="posting-accounting-preview"><dl className="metadata-grid"><div><dt>Accounting entity</dt><dd>{o.entity_type}{o.target_id?' #'+o.target_id:''}</dd></div><div><dt>Accounting date</dt><dd>{dateOnly(o.accounting_date||p?.TxnDate)}</dd></div><div><dt>Currency</dt><dd>{o.currency||p?.CurrencyRef?.value||'Needs verification'}</dd></div></dl>
+  {o.entity_type==='Transfer'&&p&&<p><b>Transfer:</b> {formatMoney(Number(p.Amount),o.currency||p.CurrencyRef?.value)} from {bank(p.FromAccountRef?.value)} to {bank(p.ToAccountRef?.value)}.</p>}
+  {p?.PrivateNote&&<p><b>Single Transfer memo:</b> {p.PrivateNote}</p>}
+  {o.expected_effects&&<div className="accounting-static-table-scroll"><table className="accounting-static-table" aria-label={'Approved accounting effects for '+o.company}><thead><tr><th>QBO account</th><th>Debit</th><th>Credit</th></tr></thead><tbody>{Object.entries(o.expected_effects).map(([id,amount])=><tr key={id}><td>{bank(id)}</td><td>{amount>0?formatMoney(amount/100,o.currency):''}</td><td>{amount<0?formatMoney(-amount/100,o.currency):''}</td></tr>)}</tbody></table></div>}
+  {p?.Line&&<div className="accounting-static-table-scroll"><table className="accounting-static-table" aria-label={'Actual accounting lines for '+o.company}><thead><tr><th>Line</th><th>QBO account</th><th>Description</th><th>Amount</th></tr></thead><tbody>{p.Line.map((line,i)=>{const d=line.JournalEntryLineDetail||line.AccountBasedExpenseLineDetail||line.DepositLineDetail||{};return <tr key={line.Id||i}><td>{i+1}{d.PostingType?' / '+d.PostingType:''}</td><td>{bank(d.AccountRef?.value)}</td><td>{line.Description}</td><td>{formatMoney(Number(line.Amount),o.currency)}</td></tr>;})}</tbody></table></div>}
+  {changes.length>0&&<div className="accounting-static-table-scroll"><table className="accounting-static-table" aria-label={'Exact correction changes for '+o.company}><thead><tr><th>Changed field</th><th>Before</th><th>After</th></tr></thead><tbody>{changes.map(([label,before,after],i)=><tr key={i}><td>{label}</td><td>{before||'Not set'}</td><td>{after||'Not set'}</td></tr>)}</tbody></table></div>}
+ </div>;
+}
+
+export default function PostingPlan({group,row,decisions,runId,allowed,canManage=false,profile,onChanged}){
+ const review=decisionFor(group,decisions),[plan,setPlan]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [refs,setRefs]=useState({}),[choices,setChoices]=useState({}),[days,setDays]=useState({}),[accounts,setAccounts]=useState({}),[lines,setLines]=useState({});
+ const [reason,setReason]=useState(''),[memo,setMemo]=useState(''),[identityConfirmed,setIdentityConfirmed]=useState(false),[absence,setAbsence]=useState(false),[distinct,setDistinct]=useState(false),[groupConfirmed,setGroupConfirmed]=useState(false),[dirty,setDirty]=useState(false),[confirm,setConfirm]=useState(null),[resolutionIds,setResolutionIds]=useState({}),[resolutionConfirmed,setResolutionConfirmed]=useState({});
+ const generation=useRef(0);
+ const approved=review?.decision==='Reviewed'&&(row.groupReconciliation||review.candidate_id===row.id||review.source_id===row.counterpartId&&review.counterpart_id===row.sourceId);
+ function adopt(value){
+  setPlan(value);setDirty(false);
+  if(!value)return;
+  setRefs(Object.fromEntries(value.statement_dates.map(s=>[s.source_id,s.bank_reference||''])));
+  setChoices(Object.fromEntries(value.operations.map(o=>[o.company_id,{company_id:o.company_id,mode:['create','link','correct'].includes(o.action)?o.action:o.existing_entry?'link':'create',entity_type:o.entity_type,qbo_id:o.target_id||o.existing_entry?.qbo_id||'',due_account_id:o.due_account_id||'',unreconciled_confirmed:false,line_changes:[]}])));
+  setDays(Object.fromEntries(value.operations.map(o=>[o.company_id,o.accounting_date||o.payload?.TxnDate||''])));
+  setReason(value.reason||'');setMemo(value.operations.find(o=>o.entity_type==='Transfer')?.payload?.PrivateNote||'');
+ }
+ useEffect(()=>{const ticket=++generation.current;setPlan(null);setError('');setBusy(false);setAccounts({});setLines({});setConfirm(null);setIdentityConfirmed(false);setAbsence(false);setDistinct(false);setGroupConfirmed(false);
+  request('/api/qbo/posting-plans?'+new URLSearchParams({run_id:runId,source_id:group.transaction_id||group.source.sourceId})).then(data=>{if(ticket===generation.current)adopt(data.plan);}).catch(e=>{if(ticket===generation.current)setError(e.message);});
+  return()=>{generation.current++;};
+ },[runId,group.id,row.id,review?.version]);
+ async function task(work){const ticket=++generation.current;setBusy(true);setError('');try{const result=await work();if(ticket!==generation.current)return;adopt(result);return result;}catch(e){if(ticket===generation.current)setError(e.message);}finally{if(ticket===generation.current)setBusy(false);}}
+ async function check(){await task(()=>post('/api/qbo/posting-plans',{run_id:runId,transaction_id:review.source_id,candidate_id:review.candidate_id,expected_version:review.version}));}
+ function edit(company,key,value){setDirty(true);setChoices(previous=>({...previous,[company]:{...previous[company],[key]:value}}));}
+ async function loadAccounts(company){const ticket=generation.current;setError('');try{const data=await request('/api/qbo/posting-plans/accounts/'+company);if(ticket!==generation.current)return;setAccounts(previous=>({...previous,[company]:data.items}));}catch(e){if(ticket===generation.current)setError(e.message);}}
+ async function loadEntity(company){const ticket=generation.current;setError('');try{const choice=choices[company],data=await request(`/api/qbo/posting-plans/${plan.id}/entity?`+new URLSearchParams({company_id:company,entity_type:choice.entity_type,qbo_id:choice.qbo_id}));if(ticket!==generation.current)return;setLines(previous=>({...previous,[company]:data}));edit(company,'line_changes',[]);}catch(e){if(ticket===generation.current)setError(e.message);}}
+ function editLine(company,line,key,value){const current=choices[company].line_changes||[],existing=current.find(c=>c.line_id===line)||{line_id:line};edit(company,'line_changes',[...current.filter(c=>c.line_id!==line),{...existing,[key]:value}]);}
+ async function configure(){const result=await task(()=>post(`/api/qbo/posting-plans/${plan.id}/configure`,{expected_revision:plan.revision,operations:Object.values(choices).map(c=>({...c,qbo_id:c.qbo_id||null,due_account_id:c.due_account_id||null})),source_references:refs,effective_dates:Object.fromEntries(Object.entries(days).filter(([,v])=>v)),memo:memo||null,reason,identities_confirmed:identityConfirmed,absence_confirmed:absence,distinct_transactions_confirmed:distinct,group_representation_confirmed:groupConfirmed}));if(result&&['posted','linked'].includes(result.status))await onChanged?.(result);}
+ async function resolve(o){const result=await task(()=>post(`/api/qbo/posting-plans/${plan.id}/resolve-existing`,{expected_revision:plan.revision,confirmation_hash:plan.confirmation_hash,operation_id:o.id,qbo_id:resolutionIds[o.id]||o.known_qbo_id,reason:'Manual QBO identity verification: '+reason,identity_confirmed:!!resolutionConfirmed[o.id]}));if(result)await onChanged?.(result);}
+ async function execute(){const retry=confirm==='retry';setConfirm(null);const result=await task(()=>post(`/api/qbo/posting-plans/${plan.id}/execute`,{expected_revision:plan.revision,confirmation_hash:plan.confirmation_hash,retry}));if(result)await onChanged?.(result);}
+ const started=plan&&['posted','linked','partial','uncertain','executing','failed'].includes(plan.status),complete=plan&&['posted','linked'].includes(plan.status);
+ return <details id="qbo-posting-panel" className="accounting-entry-preview" open><summary>QuickBooks posting and receipts</summary><div className="accounting-entry-body">
+  <p>Approval is saved locally first. Check the books, confirm the exact accounting preview, then execute as a Manager. Downloaded bank-feed items require matching inside QuickBooks separately.</p>
+  {!approved&&!started&&<p>Approve the selected pair or balanced group before preparing its posting plan.</p>}
+  <div className="admin-actions">{!started&&<button type="button" className="button" disabled={!allowed||!approved||busy} onClick={check}>{busy?'Working...':'Check QBO posting plan'}</button>}{plan&&<button type="button" className="button" disabled={busy} onClick={()=>task(()=>request('/api/qbo/posting-plans/'+plan.id))}>Refresh saved status</button>}</div>
   {error&&<p className="error-message" role="alert">{error}</p>}
-  {plan&&<div aria-live="polite"><p><b>{plan.status==='blocked'?'Posting needs attention':'Posting preview prepared'}</b> · Checked {dateTime(plan.checked_at,profile?.timezone)}</p>
-   {plan.operations.map(operation=><section key={operation.company_id}><h3>{operation.company}: {actions[operation.action]||operation.action}</h3>
-    <p>QBO {operation.environment} · Company ID {operation.realm_id}. {operation.evidence.complete?'Required ledger queries completed.':'Ledger check incomplete; absence has not been established.'}</p>
-    {operation.blockers.length>0&&<ul>{operation.blockers.map(text=><li key={text}>{text}</li>)}</ul>}
-    {operation.existing_entry&&<p>Existing {operation.existing_entry.entity_type} #{operation.existing_entry.qbo_id}. This preview has not linked or changed it.</p>}
-    {operation.payload&&<dl className="metadata-grid"><div><dt>Entity</dt><dd>One same-company Transfer</dd></div><div><dt>Accounting date</dt><dd>{operation.payload.TxnDate||'Requires accountant selection'}</dd></div><div><dt>Amount</dt><dd>{formatMoney(Number(operation.payload.Amount),operation.payload.CurrencyRef.value)}</dd></div><div><dt>From QBO bank</dt><dd>{operation.payload.FromAccountRef.value}</dd></div><div><dt>To QBO bank</dt><dd>{operation.payload.ToAccountRef.value}</dd></div><div><dt>Single Transfer memo</dt><dd>{operation.payload.PrivateNote||'No saved memo'}</dd></div></dl>}
-    {operation.evidence.candidates.length>0&&<details><summary>Possible existing entries ({operation.evidence.candidates.length})</summary><ul>{operation.evidence.candidates.map(c=><li key={c.entity_type+':'+c.qbo_id}>{c.entity_type} #{c.qbo_id} · {c.date} · {c.accounting_effect_matches?'Both bank effects match; identity confirmation required':'Accounting review required'}</li>)}</ul></details>}
+  {plan&&<div aria-live="polite"><p><b>Accounting status: {plan.status}</b> · Checked {dateTime(plan.checked_at,profile?.timezone)}</p>
+   {plan.operations.map(o=><section key={o.company_id}><h3>{o.company}: {labels[o.action]||o.action}</h3><p>QBO {o.environment} · Company ID {o.realm_id}. {o.status==='confirmed'?'Receipt verified.':o.evidence?.complete?'Ledger queries completed.':'Ledger check incomplete.'}</p>
+    {o.blockers?.length>0&&<ul>{o.blockers.map(text=><li key={text}>{text}</li>)}</ul>}{o.last_error&&<p role="alert" className="error-message">{o.last_error}</p>}
+    {o.receipt&&<dl className="metadata-grid"><div><dt>Verified QBO entry</dt><dd>{o.entity_type} #{o.receipt.qbo_id}</dd></div><div><dt>Verified at</dt><dd>{dateTime(o.receipt.verified_at,profile?.timezone)}</dd></div><div><dt>Result</dt><dd>{o.receipt.resolution==='manual_existing_identity'?'Existing entry verified during recovery; earlier write attribution is unknown':o.receipt.kind==='link'?'Existing entry linked; no new entry created':'Accounting operation verified'}</dd></div></dl>}
+    {canManage&&['uncertain','executing'].includes(o.status)&&<details><summary>Resolve a known QBO entry without another write</summary><p>Verify the QBO ID against the bank references and exact saved preview. This performs a read only. Without a saved returned ID, the result is recorded as an existing-entry link, not a claimed application write.</p><label>Verified QBO ID<input value={resolutionIds[o.id]??o.known_qbo_id??''} onChange={e=>setResolutionIds(v=>({...v,[o.id]:e.target.value}))} maxLength={80}/></label><label className="posting-confirmation"><input type="checkbox" checked={!!resolutionConfirmed[o.id]} onChange={e=>setResolutionConfirmed(v=>({...v,[o.id]:e.target.checked}))}/> I verified this exact QBO entry against the bank references and saved accounting preview.</label><button type="button" className="button" disabled={busy||!resolutionConfirmed[o.id]||!(resolutionIds[o.id]||o.known_qbo_id)} onClick={()=>resolve(o)}>Verify and resolve this QBO ID</button></details>}{o.evidence?.candidates.length>0&&<details><summary>Possible existing entries ({o.evidence.candidates.length})</summary><ul>{o.evidence.candidates.map(c=><li key={c.entity_type+':'+c.qbo_id}>{c.entity_type} #{c.qbo_id} · {dateOnly(c.date)} · {c.accounting_effect_matches?'Matching bank effects; confirm identity':'Accounting review required'}</li>)}</ul></details>}
+    {(o.payload||o.expected_effects)&&<details open><summary>Exact accounting entry and approved changes</summary><AccountingPreview operation={o}/></details>}
    </section>)}
-   <p>Accounting posting is not enabled yet. Downloaded bank-feed items still need matching inside QuickBooks.</p>
+   {canManage&&!complete&&plan.status!=='discarded'&&!['uncertain','executing'].includes(plan.status)&&!plan.operations.some(o=>o.status==='uncertain'||o.status==='executing')&&<details open><summary>Confirm bank identities and accounting treatment</summary>
+    <p>Use the bank's stable transaction reference for each entry. Reuse that reference for the same transaction in a revised export. Equal dates and amounts do not establish identity.</p>
+    <div className="settings-form-grid">{plan.statement_dates.map(s=><label key={s.source_id}>{s.company} / {s.account} · {dateOnly(s.date)}<input value={refs[s.source_id]||''} readOnly={!!s.bank_reference} maxLength={200} onChange={e=>{setRefs(v=>({...v,[s.source_id]:e.target.value}));setDirty(true);}} aria-label={'Bank reference for '+s.company+' '+s.account+' '+s.source_id}/></label>)}</div>
+    {plan.operations.map(o=>{const c=choices[o.company_id];if(!c)return null;if(o.status==='confirmed')return <p key={o.company_id}>{o.company}: the verified operation will be retained and skipped.</p>;return <section key={o.company_id}><h3>{o.company} accounting treatment</h3><div className="settings-form-grid">
+     <label>Operation<CustomSelect value={c.mode} onChange={e=>edit(o.company_id,'mode',e.target.value)}><option value="create">Create missing entry</option><option value="link">Link existing entry</option><option value="correct">Correct existing entry</option></CustomSelect></label>
+     <label>Accounting date<DateInput value={days[o.company_id]||''} onChange={e=>{setDays(v=>({...v,[o.company_id]:e.target.value}));setDirty(true);}}/></label>
+     {plan.operations.length>1&&<label>QBO Due to / Due from account<CustomSelect value={c.due_account_id||''} onChange={e=>edit(o.company_id,'due_account_id',e.target.value)}><option value="">Choose verified account</option>{(accounts[o.company_id]||[]).filter(a=>['Other Current Asset','Other Current Liability','OtherCurrentAsset','OtherCurrentLiability'].includes(a.AccountType)).map(a=><option key={a.Id} value={a.Id}>{a.Name} ({a.Id})</option>)}</CustomSelect></label>}
+     {c.mode!=='create'&&<><label>Existing entity type<CustomSelect value={c.entity_type||'Transfer'} onChange={e=>edit(o.company_id,'entity_type',e.target.value)}>{['Transfer','JournalEntry','Purchase','Deposit'].map(type=><option key={type}>{type}</option>)}</CustomSelect></label><label>Existing QBO ID<input value={c.qbo_id||''} onChange={e=>edit(o.company_id,'qbo_id',e.target.value)} maxLength={80}/></label></>}
+    </div><div className="admin-actions"><button type="button" className="button" onClick={()=>loadAccounts(o.company_id)} disabled={busy}>Load QBO accounts</button>{c.mode==='correct'&&<button type="button" className="button" onClick={()=>loadEntity(o.company_id)} disabled={busy||!c.qbo_id}>Inspect correction lines</button>}</div>
+    {c.mode==='correct'&&<><label className="posting-confirmation"><input type="checkbox" checked={c.unreconciled_confirmed} onChange={e=>edit(o.company_id,'unreconciled_confirmed',e.target.checked)}/> I checked this entry in QBO and confirmed it is unreconciled and safe to correct.</label>{lines[o.company_id]?.protected&&<p className="error-message">QBO reports protected or linked information. This correction will be blocked.</p>}{c.entity_type!=='Transfer'&&lines[o.company_id]?.lines.map(line=>{const change=c.line_changes.find(x=>x.line_id===line.id)||{};return <div key={line.id} className="settings-form-grid"><label>Line {line.id}: account<CustomSelect value={change.account_id||line.account_id} onChange={e=>editLine(o.company_id,line.id,'account_id',e.target.value)}><option value={line.account_id}>Current account {line.account_id}</option>{(accounts[o.company_id]||[]).filter(a=>a.Id!==line.account_id).map(a=><option key={a.Id} value={a.Id}>{a.Name} ({a.Id})</option>)}</CustomSelect></label><label>Line {line.id}: description<input value={change.description??line.description} maxLength={1000} onChange={e=>editLine(o.company_id,line.id,'description',e.target.value)}/></label></div>;})}</>}
+    </section>;})}
+    {plan.operations.length===1&&!row.groupReconciliation&&<label>Single Transfer memo (AV_)<textarea value={memo} maxLength={1000} onChange={e=>{setMemo(e.target.value);setDirty(true);}}/></label>}
+    <label>Accounting and identity review note<textarea value={reason} maxLength={5000} onChange={e=>{setReason(e.target.value);setDirty(true);}}/></label>
+    <label className="posting-confirmation"><input type="checkbox" checked={identityConfirmed} onChange={e=>{setIdentityConfirmed(e.target.checked);setDirty(true);}}/> I verified the bank references and identities, including any existing QBO entries selected above.</label>
+    <label className="posting-confirmation"><input type="checkbox" checked={absence} onChange={e=>{setAbsence(e.target.checked);setDirty(true);}}/> For each create, I checked the complete ledger search and confirmed no corresponding entry exists.</label>
+    <label className="posting-confirmation"><input type="checkbox" checked={distinct} onChange={e=>{setDistinct(e.target.checked);setDirty(true);}}/> Any equal-looking entries assigned different references are distinct bank transactions.</label>
+    {row.groupReconciliation&&<label className="posting-confirmation"><input type="checkbox" checked={groupConfirmed} onChange={e=>{setGroupConfirmed(e.target.checked);setDirty(true);}}/> I approve a journal retaining every actual group member as a bank line and the separate QBO bank-feed matching plan.</label>}
+    <div className="admin-actions"><button type="button" className="button" disabled={busy||!identityConfirmed||reason.trim().length<10} onClick={configure}>Prepare final accounting preview</button><button type="button" className="button" disabled={busy||reason.trim().length<10} onClick={()=>task(()=>post(`/api/qbo/posting-plans/${plan.id}/discard`,{expected_revision:plan.revision,reason}))}>Discard unsubmitted draft</button></div>
+   </details>}
+   {!plan.write_enabled&&<p className="page-note">QBO writes are disabled by server configuration. Previews, existing-entry links and verification reads remain available.</p>}
+   {plan.confirmation_hash&&!complete&&canManage&&<div className="admin-actions"><button type="button" className="button primary" disabled={busy||dirty||!plan.execution_allowed} onClick={()=>setConfirm(['partial','uncertain','executing','failed'].includes(plan.status)?'retry':'execute')}>{['partial','uncertain','executing','failed'].includes(plan.status)?'Recover unfinished operations':'Confirm and execute approved preview'}</button>{dirty&&<span>Prepare the final preview again to save your changes.</span>}</div>}
+   {complete&&<p>{plan.status==='posted'?'Accounting posting is verified.':'Existing accounting entries are verified and linked.'} Match the downloaded bank items inside QuickBooks; no bank-feed matching is claimed here.</p>}
   </div>}
+  {confirm&&<ModalCard title="Confirm QuickBooks accounting operation" onClose={()=>setConfirm(null)}><p>This will execute the exact saved preview in {plan.operations.map(o=>o.environment).join(' / ')}. Confirmed operations will be skipped during recovery. Your role, approval, bank mappings, dates and duplicate evidence will be rechecked.</p><p>Bank-feed items will still need matching in QuickBooks.</p><div className="admin-actions"><button type="button" className="button" onClick={()=>setConfirm(null)}>Cancel</button><button type="button" className="button primary" onClick={execute}>Execute this saved preview</button></div></ModalCard>}
  </div></details>;
 }

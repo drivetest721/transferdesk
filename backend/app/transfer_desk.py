@@ -23,6 +23,10 @@ def review_for_group(group,reviews):
 
 def view_state(group,reviews):
     row=group['source'];choice=review_for_group(group,reviews).get('decision')
+    posting=row.get('qboPosting',{})
+    if posting.get('status')=='posted' and posting.get('receipts'):return 'posted'
+    if posting.get('status')=='linked' and posting.get('receipts'):return 'existing'
+    if posting.get('status') in ('partial','uncertain','executing'):return 'partial'
     overrides={'Not a transfer':'excluded','Candidate rejected':'missing','Manual Processing':'held','Held for review':'held','Check again later':'held'}
     if choice in overrides:return overrides[choice]
     if choice=='Reviewed':return 'approved'
@@ -31,7 +35,7 @@ def view_state(group,reviews):
     return status_category(row)
 
 
-def saved_transfers(storage,customer_id,company='',before=None):
+def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pairs'):
     from .access import customer,company as require_company
     customer(customer_id)
     if company:require_company(company)
@@ -64,6 +68,7 @@ def saved_transfers(storage,customer_id,company='',before=None):
             selected=next((r for r in group['options'] if r['id']==(decision or {}).get('candidate_id')),source)
             # Exact reciprocal pairs are one transfer, not two table rows. Ambiguous entries stay separate.
             pair=tuple(sorted([selected['sourceId'],selected['counterpartId']])) if selected.get('matchStatus')=='matched' and selected.get('counterpartId') else (selected['sourceId'],)
+            if entry_basis=='sources':pair=(source['company'],source['sourceId'])
             if pair in seen:continue
             seen.add(pair)
             identifier=f"{record['id']}:{group['id']}"
@@ -85,15 +90,15 @@ def saved_transfers(storage,customer_id,company='',before=None):
 
 
 @router.get('')
-def transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500),before:datetime|None=None):
+def transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500),before:datetime|None=None,entry_basis:Literal['pairs','sources']='pairs'):
     if before and before.tzinfo is None:before=before.replace(tzinfo=timezone.utc)
     before=before or datetime.now(timezone.utc)
-    data=saved_transfers(request.app.state.storage,customer_id,company,before)
+    data=saved_transfers(request.app.state.storage,customer_id,company,before,entry_basis)
     return {'snapshot_before':before.isoformat(),**data,'items':data['items'][(page-1)*page_size:page*page_size],'page':page}
 
 
 @router.get('/export.xlsx')
-def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany','Unclassified']|None=None,review_status:Literal['all','ready','matched','approved','posted','existing','suggested','low_review','held','missing','manual','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
+def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany','Unclassified']|None=None,review_status:Literal['all','ready','matched','approved','posted','existing','partial','suggested','low_review','held','missing','manual','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
     if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
     data=saved_transfers(request.app.state.storage,customer_id,company)
     rows=[];reviews={}
@@ -101,7 +106,7 @@ def export_transfers(request:Request,customer_id:str=Query(min_length=1),company
         source=group['source'];state=view_state(group,data['reviews'])
         if review_status=='all' and state=='excluded':continue
         if review_status=='ready' and state!='matched':continue
-        if review_status=='approved' and review_for_group(group,data['reviews']).get('decision')!='Reviewed':continue
+        if review_status=='approved' and state!='approved':continue
         if review_status=='manual' and state!='held':continue
         if review_status=='low_review' and state not in ('low_review','missing'):continue
         if review_status not in ('all','ready','approved','manual','low_review') and state!=review_status:continue

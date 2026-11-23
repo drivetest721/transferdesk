@@ -241,14 +241,15 @@ def test_plan_read_checks_customer_access(posting):
 
 
 def test_different_statement_dates_require_an_explicit_accounting_date(posting):
-    from backend.app.database import runs
-    client,body,*_=posting
-    with client.app.state.storage.connection() as db:
-        payload=json.loads(db.sa.execute(select(runs.c.result_data).where(runs.c.id==body['run_id'])).scalar_one())
-        for row in payload['rows']:
-            if row['account']=='5354':row['date']='2026-06-11'
-            if row.get('otherAccount')=='5354':row['otherDate']='2026-06-11'
-        db.sa.execute(runs.update().where(runs.c.id==body['run_id']).values(result_data=json.dumps(payload)))
+    client,body,_,_,co,out,incoming,*_=posting
+    manifest={'focus_company':co['code'],'files':[{'company':co['code'],'bank_account_id':incoming['id']}]}
+    imported=client.post('/api/imports',data={'manifest':json.dumps(manifest)},files=[
+        ('files',('different-date.csv','Date,Description,Amount\n2026-06-10,Ordinary receipt,1.00\n2026-06-11,Transfer from CHECKING xxx5504,900.00\n'))]).json()
+    run=run_sync(client,imported)
+    group=next(g for g in client.get(f'/api/runs/{run}/transactions').json()['items'] if g['source']['matchStatus']=='matched')
+    approved=client.post(f'/api/runs/{run}/reviews',json={'transaction_id':group['id'],'candidate_id':group['source']['id'],'decision':'Reviewed','expected_version':0})
+    assert approved.status_code==200,approved.text
+    body.update(run_id=run,transaction_id=group['id'],candidate_id=group['source']['id'])
     plan=prepare(posting)
     assert plan['status']=='blocked'
     assert plan['operations'][0]['payload']['TxnDate'] is None
@@ -328,7 +329,7 @@ def test_additive_migration_preserves_existing_records_and_can_be_reversed(tmp_p
     assert names<=set(inspect(engine).get_table_names())
     with engine.connect() as db:
         assert db.execute(select(application_state.c.version)).scalar_one()==7
-        assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='0014_qbo_posting_plans'
+        assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='0015_qbo_execution'
     command.downgrade(config,'0013_statement_transactions')
     assert not names&set(inspect(engine).get_table_names())
     engine.dispose()

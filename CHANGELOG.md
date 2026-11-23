@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased ? guarded QBO accounting execution
+
+Approved transfers can now create, link or correct supported QBO ledger entries after a saved accounting preview. Durable request identities, source-reference aliases, verified receipts and independent intercompany recovery prevent duplicate posting. The React drawer, dashboard, register and exports distinguish local approvals, existing accounting, verified posting and recovery. Migration 0015 is additive; writes remain disabled by default. Live sandbox acceptance remains a deployment requirement.
+
 ## Version 1.0.0 | 18 November 2026 - Wed
 
 Your first complete workspace for importing bank transactions, finding transfers and recording accountant reviews across companies.

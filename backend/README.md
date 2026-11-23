@@ -1,6 +1,6 @@
 # Transfer Desk backend
 
-QBO posting implementation has reached the read-only plan stage. After applying migration `0014_qbo_posting_plans` with `python -m backend.manage migrate`, approved pair reviews can use `POST /api/qbo/posting-plans` to check current QBO books and save a proposed operation. `GET /api/qbo/posting-plans/{id}` retrieves the check and reports changed approvals as stale. These endpoints never create/update QBO entries; sandbox execution and verified posting receipts remain to be implemented. See [QBO transfer write-back design](../Documents/QBO_TRANSFER_WRITEBACK_DESIGN.md#10-implemented-stage-1-read-only-posting-plans).
+The guarded QBO accounting workflow is implemented through migration `0015_qbo_execution`: approved source entries, live ledger checks, explicit accounting previews, create/link/correct actions, durable request IDs, verified receipts, and partial-operation recovery. Writes default off; sandbox requires `QBO_WRITE_ENABLED=true`, and production additionally requires `QBO_PRODUCTION_WRITE_ENABLED=true`. Apply migrations and restart the backend before use. See [posting cycle readiness and deployment checks](../Documents/QBO_POSTING_CYCLE_AUDIT.md).
 
 Run these PowerShell commands from the project root. Python 3.11+ and a running MySQL server are required; this machine uses Python 3.13 and MySQL80 on port 3306.
 
