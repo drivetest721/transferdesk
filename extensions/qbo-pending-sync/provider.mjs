@@ -3,7 +3,8 @@ export class PendingObservationProvider{
  get_company_accounts(){throw Error('Provider not implemented');}
  collect_pending(){throw Error('Provider not implemented');}
 }
-const MAX=1024*1024;
+const MAX=16*1024*1024; // Raw QBO exports carry ~3 KB per row; normalized payloads stay far smaller.
+export const PASSIVE_MAX=16*1024*1024; // Accumulated raw QBO pages (rows are ~3 KB each).
 export function safe(value,depth=0){
  if(depth>12)throw Error('JSON nesting is too deep.');
  if(value&&typeof value==='object')for(const [key,item] of Object.entries(value)){
@@ -11,8 +12,8 @@ export function safe(value,depth=0){
   safe(item,depth+1);
  }
 }
-export function parseFixture(text){
- if(new TextEncoder().encode(text).length>MAX)throw Error('JSON file exceeds 1 MB.');
+export function parseFixture(text,max=MAX){
+ if(new TextEncoder().encode(text).length>max)throw Error(`JSON exceeds ${Math.round(max/1024/1024)} MB.`);
  let value;try{value=JSON.parse(text);}catch{throw Error('File is not valid JSON.');}
  safe(value);if(!value||Array.isArray(value)||typeof value!=='object')throw Error('Expected a JSON object.');return value;
 }
@@ -22,7 +23,7 @@ function unwrap(value){return value.data&&typeof value.data==='object'?value.dat
 export class FixtureProvider extends PendingObservationProvider{
  get_company_accounts(metadata){const value=unwrap(metadata);const accounts=value.accounts??value.bankAccounts;if(!Array.isArray(accounts))throw Error('Metadata must contain an accounts array.');return accounts;}
  async collect_pending(text,context,metadataText=''){
-  const original=parseFixture(text),value=unwrap(original);
+  const original=parseFixture(text,this.maxBytes??MAX),value=unwrap(original);
   if((original.realmId??value.realmId)&&str(original.realmId??value.realmId)!==context.realm_id)throw Error('Fixture realm differs from the selected company.');
   const account=value.qboAccountId??value.accountId??value.bankAccountId;
   if(account!=null&&str(account)!==context.qbo_bank_account_id)throw Error('Fixture bank differs from the selected bank.');
@@ -49,7 +50,7 @@ export class FixtureProvider extends PendingObservationProvider{
    const sourceDay=str(originalDay,80),day=normalizeDate(originalDay);
    const description=str(row.origDescription??row.description,2000);if(!description.trim())throw Error('Original bank description is required.');
    const links=row.linkedTxns??[];if(!Array.isArray(links)||links.length>50)throw Error('Invalid linked transaction identifiers.');
-   return {source_pending_id:id,qbo_bank_account_id:bankId,olb_txn_id:str(row.olbTxnId),olb_account_id:str(row.olbAccountId),txn_date:day,amount,currency:str(row.currency,3),orig_description:description,display_description:str(row.description??row.displayDescription,2000),accept_type:str(row.acceptType,40),transfer_flag:bool(row.transfer??row.transferFlag),credit_card_payment:bool(row.creditCardPayment),category_id:str(row.categoryId),rule_id:str(row.ruleId),rule_name:str(row.ruleName,200),category_source:str(row.categorySource,80),suggestion_confidence:str(row.suggestionConfidence,80),txn_post_status:str(row.txnPostStatus,80),assessment_status:str(row.assessmentStatus,80),linked_txns:links.map(v=>str(v&&typeof v==='object'?v.id??v.Id??v.TxnId??v.txnId:v)),linked_txn_details:links.filter(v=>v&&typeof v==='object'),olb_txn_date:sourceDay,olb_txn_create_date:str(row.olbTxnCreateDate,80),open_balance:row.openBalance==null?null:money(row.openBalance,true),add_as_qbo_txn:normalizeAdd(row.addAsQboTxn),match_transactions_map:boundedObject(row.matchTransactionsMap),txn_post_status_explanation:str(row.txnPostStatusExplanation,2000),enrichment_status:str(row.enrichmentStatus,80)};
+   return {source_pending_id:id,qbo_bank_account_id:bankId,olb_txn_id:str(row.olbTxnId),olb_account_id:str(row.olbAccountId),txn_date:day,amount,currency:str(row.currency??row.addAsQboTxn?.currencyType?.isoCode,3),orig_description:description,display_description:str(row.description??row.displayDescription,2000),accept_type:str(row.acceptType,40),transfer_flag:bool(row.transfer??row.transferFlag),credit_card_payment:bool(row.creditCardPayment),category_id:str(row.categoryId??row.addAsQboTxn?.details?.[0]?.categoryId),rule_id:str(row.ruleId),rule_name:str(row.ruleName,200),category_source:str(row.categorySource,80),suggestion_confidence:str(row.suggestionConfidence,80),txn_post_status:str(row.txnPostStatus,80),assessment_status:status(row.assessmentStatus),linked_txns:links.map(v=>str(v&&typeof v==='object'?v.id??v.Id??v.TxnId??v.txnId:v)),linked_txn_details:links.filter(v=>v&&typeof v==='object'),olb_txn_date:sourceDay,olb_txn_create_date:str(row.olbTxnCreateDate,80),open_balance:row.openBalance==null?null:money(row.openBalance,true),add_as_qbo_txn:normalizeAdd(row.addAsQboTxn),match_transactions_map:boundedObject(row.matchTransactionsMap),txn_post_status_explanation:str(row.txnPostStatusExplanation,2000),enrichment_status:status(row.enrichmentStatus)};
   });
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
   return {...context,batch_id:crypto.randomUUID(),captured_at:value.capturedAt??original.capturedAt??new Date().toISOString(),capture_method:'USER_SUPPLIED_QBO_JSON',source_file_digest:hash,declared_total:declared,observed_item_count:rows.length,page_start:value.offset??value.pageStart??0,has_more:bool(value.hasMore),pagination_gaps:bool(value.paginationGaps),rows};
@@ -63,9 +64,11 @@ export function normalizeDate(value){
  else {if(!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(source))throw Error('Transaction date must be an ISO date/timestamp or a Unix timestamp.');day=source.slice(0,10);if(source.length>10&&!Number.isFinite(Date.parse(source)))throw Error('Invalid source timestamp.');}
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day)throw Error('Invalid transaction date.');return day;
 }
+// QBO sends assessmentStatus as [{key,status,value}] and enrichmentStatus as an object.
+function status(value){if(value==null)return '';if(typeof value==='string'){if(value.length>80)throw Error('A status field exceeds its length limit.');return value;}if(typeof value!=='object')throw Error('Invalid status field.');return boundedObject(Array.isArray(value)?{items:value}:value)&&value;}
 function money(value,zero=false){const text=str(value,24);if(!/^-?\d{1,14}(?:\.\d{1,2})?$/.test(text)||!zero&&Number(text)===0)throw Error('Invalid signed financial amount.');return text;}
 function boundedObject(value){if(value==null)return {};if(typeof value!=='object'||Array.isArray(value)||JSON.stringify(value).length>20000)throw Error('Invalid structured transaction evidence.');safe(value);return value;}
-function normalizeAdd(value){if(value==null)return {};boundedObject(value);const details=value.details??[];if(!Array.isArray(details)||details.length>50)throw Error('Invalid addAsQboTxn details.');return {txnFdmName:str(value.txnFdmName,80),details:details.map(d=>Object.fromEntries(['categoryId','amount','description','classId','customerId'].filter(k=>d[k]!=null).map(k=>[k,d[k]])))};}
+function normalizeAdd(value){if(value==null)return {};boundedObject(value);const details=value.details??[];if(!Array.isArray(details)||details.length>50)throw Error('Invalid addAsQboTxn details.');return {txnFdmName:str(value.txnFdmName,80),currency:str(value.currencyType?.isoCode,3),details:details.map(d=>Object.fromEntries(['categoryId','amount','description','classId','customerId'].filter(k=>d[k]!=null).map(k=>[k,d[k]])))};}
 export class MockBrowserProvider extends FixtureProvider{
  async collect_pending(text,context){const raw=unwrap(parseFixture(text));if(!raw.realmId||!(raw.qboAccountId??raw.accountId??raw.bankAccountId))throw Error('Mock page must explicitly identify its realm and QBO bank account.');const payload=await super.collect_pending(text,context);return {...payload,capture_method:'MOCK_BROWSER'};}
 }

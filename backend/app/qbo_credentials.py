@@ -1,20 +1,24 @@
-"""Server-only customer Intuit app profiles. Never returned through the API."""
-import json
-import os
-from pathlib import Path
+"""Server-only customer Intuit app profiles. Never returned through the API.
+
+Profiles come from the per-customer configuration file (see customer_config).
+- No file configured: the workspace app in backend/.env is used (legacy setup).
+- Customer listed with an "intuit" block: that app is used.
+- Customer listed without an "intuit" block: the workspace app is used.
+- Customer missing from the file: fail closed, never another customer's app.
+"""
 from fastapi import HTTPException
+from .customer_config import ConfigError,config_path,profile_by_customer_id
+
 
 def customer_credentials(customer_id):
-    path = os.environ.get('QBO_CUSTOMER_CREDENTIALS_FILE', '').strip()
-    if not path:
+    if config_path() is None:
         return None  # Existing single-app installations remain compatible.
     try:
-        profiles = json.loads(Path(path).read_text(encoding='utf-8'))
-        profile = profiles['customers'].get(customer_id)
-        if not isinstance(profile, dict):
-            return {'client_id': '', 'client_secret': '', 'environment': ''}
-        if any(not isinstance(profile.get(key, ''), str) for key in ('client_id', 'client_secret', 'environment')):
-            raise ValueError()
-        return {key: profile.get(key, '').strip() for key in ('client_id', 'client_secret', 'environment')}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        profile = profile_by_customer_id(customer_id)
+    except ConfigError:
         raise HTTPException(503, 'Customer QBO credentials could not be loaded. Check the private server configuration file.')
+    if profile is None:
+        return {'client_id': '', 'client_secret': '', 'environment': ''}
+    if profile['intuit'] is None:
+        return None
+    return dict(profile['intuit'])

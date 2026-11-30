@@ -17,16 +17,14 @@ def test_passive_scope_opt_in_validation_idempotency_and_no_qbo_requests(admin,m
     monkeypatch.setattr(qbo_client,'api_get',prohibited);monkeypatch.setattr(qbo_client,'oauth_request',prohibited)
     assert ingest(admin,body).status_code==403
     monkeypatch.setenv('QBO_PENDING_PASSIVE_ENABLED','true')
-    monkeypatch.setenv('QBO_PENDING_PASSIVE_REALM_ID','123456789')
-    monkeypatch.setenv('QBO_PENDING_PASSIVE_BANK_ID','567')
-    monkeypatch.setenv('QBO_API_ENVIRONMENT','production');assert ingest(admin,body).status_code==403
-    monkeypatch.setenv('QBO_API_ENVIRONMENT','sandbox')
     assert ingest(admin,{**body,'pending_view_confirmed':False}).status_code==403
     assert ingest(admin,{**body,'realm_id':'999'}).status_code==403
+    assert ingest(admin,{**body,'qbo_bank_account_id':'568'}).status_code==403
     result=ingest(admin,body);assert result.status_code==200,result.text
     assert result.json()['complete'] and result.json()['inserted']==1
     assert ingest(admin,body).json()['unchanged']==1
     status=admin.get(PREFIX+'/status').json();assert status['passive_capture']['ready']
+    assert [(s['realm_id'],[b['qbo_bank_account_id'] for b in s['banks']]) for s in status['passive_capture']['scopes']]==[('123456789',['567'])]
     assert status['items'][0]['source']=='Passive QBO browser responses'
     matched=admin.post(PREFIX+'/match',json={'company_id':co['id'],'capture_method':'PASSIVE_QBO_BROWSER','automatic':True})
     assert matched.status_code==200,matched.text
@@ -47,9 +45,9 @@ def test_passive_scope_opt_in_validation_idempotency_and_no_qbo_requests(admin,m
 
 def test_passive_configuration_is_not_exposed_to_other_customers(admin,monkeypatch):
     co=company(admin,'PASSIVE');bank=account(admin,co);mapping(admin,co,bank,'123456789','567')
-    for key,value in {'QBO_PENDING_PASSIVE_ENABLED':'true','QBO_PENDING_PASSIVE_REALM_ID':'123456789','QBO_PENDING_PASSIVE_BANK_ID':'567','QBO_API_ENVIRONMENT':'sandbox'}.items():monkeypatch.setenv(key,value)
+    monkeypatch.setenv('QBO_PENDING_PASSIVE_ENABLED','true')
     admin.post('/api/admin/users',json={'username':'outside-passive','display_name':'Outside','password':PASSWORD,'role':'reviewer','team':{'customer_ids':[]}})
     admin.post('/api/auth/logout');admin.post('/api/auth/login',json={'username':'outside-passive','password':PASSWORD})
     result=admin.get(PREFIX+'/status').json()
-    assert not result['passive_capture']['ready'] and result['passive_capture']['realm_id']==''
+    assert not result['passive_capture']['ready'] and result['passive_capture']['scopes']==[]
     assert result['items']==[]

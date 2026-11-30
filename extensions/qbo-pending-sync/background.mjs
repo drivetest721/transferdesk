@@ -1,5 +1,5 @@
 import {backendUrl} from './config.mjs';
-import {pageContext} from './page-context.mjs';
+import {pageContext,realmFromUrl,scopeAllows} from './page-context.mjs';
 import {SyncController} from './sync-controller.mjs';
 import {parseFixture} from './provider.mjs';
 
@@ -33,12 +33,18 @@ async function detect(tabId,url,loading=false){
  const context=pageContext(url);
  if(context.mode==='mock'&&loading){revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('snapshot:'+tabId);return setState(tabId,{mode:'mock',status:'WAITING FOR DATA'});}
  if(context.mode==='live-disabled'&&context.banking&&(await read('passive:'+tabId))){if(loading){await setState(tabId,{mode:'passive',status:'WAITING FOR DATA',error:'Refresh observed. Waiting for verified pending response pages.'});}return;}
- if(context.mode==='live-disabled'&&context.banking){await setState(tabId,{mode:'passive',status:'CONNECTED',error:'Passive observer is stopped. Open Inspect and start capture for the configured sandbox bank.'});return;}
+ if(context.mode==='live-disabled'&&context.banking){await setState(tabId,{mode:'passive',status:'CONNECTED',error:'Capture is stopped. Open Inspect, then select Start capture.'});return;}
  if(context.mode!=='mock'){if(await read('passive:'+tabId))await stopPassive(tabId);revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('snapshot:'+tabId);return setState(tabId,{mode:context.mode,status:context.mode==='live-disabled'&&context.banking?'LIVE COLLECTION NOT AUTHORIZED':'WAITING FOR BANKING PAGE',error:context.mode==='live-disabled'?'Real QBO collection is disabled. No page data or credentials are accessed.':''});}
 }
-chrome.tabs.onUpdated.addListener((id,change,tab)=>{if(change.url||change.status==='loading')detect(id,change.url||tab.url,change.status==='loading').catch(()=>{});});
+async function trackRealm(tabId,url){
+ // The QBO Company ID comes only from explicit URLs such as /app/switchCompany?companyId=...
+ const realm=realmFromUrl(url);
+ if(realm){if((await read('realm:'+tabId))!==realm){await write('realm:'+tabId,realm);await configurePassive(tabId).catch(()=>{});}return;}
+ if(pageContext(url).mode!=='live-disabled')await chrome.storage.session.remove('realm:'+tabId);
+}
+chrome.tabs.onUpdated.addListener((id,change,tab)=>{if(change.url)trackRealm(id,change.url).catch(()=>{});if(change.url||change.status==='loading')detect(id,change.url||tab.url,change.status==='loading').catch(()=>{});});
 chrome.tabs.onActivated.addListener(async({tabId})=>{const tab=await chrome.tabs.get(tabId);if(pageContext(tab.url).mode!=='mock')await detect(tabId,tab.url);});
-chrome.tabs.onRemoved.addListener(id=>{revisions.delete(id);stopPassive(id).catch(()=>{});chrome.storage.session.remove(['tab:'+id,'snapshot:'+id]);});
+chrome.tabs.onRemoved.addListener(id=>{revisions.delete(id);stopPassive(id).catch(()=>{});chrome.storage.session.remove(['tab:'+id,'snapshot:'+id,'realm:'+id,'unrecognized:'+id,'seen:'+id]);});
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(message.type==='MOCK_BANKING_SNAPSHOT'){snapshot(message,sender).then(value=>reply({ok:true,value})).catch(error=>reply({ok:false,error:error.message}));return true;}
  if(sender.tab&&!sender.url?.startsWith(chrome.runtime.getURL('')))return; // Only this extension's own UI can invoke controls.
@@ -48,8 +54,8 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    if(message.confirmed_pending_view!==true)throw Error('Confirm that Pending / For review is open with search/date filters cleared.');
    if(!pageContext(tab.url).banking||pageContext(tab.url).mode!=='live-disabled')throw Error('Open the QBO Banking / Pending page first.');
    const status=await api('/status'),scope=status.passive_capture;
-   if(!scope?.ready)throw Error(scope?.reason||'Configure the authorized sandbox realm and bank in the backend first.');
-   await write('passive:'+tab.id,scope);await configurePassive(tab.id);
+   if(!scope?.ready)throw Error(scope?.reason||'No company or bank is configured for capture. Add it to customers.json and run sync-config.');
+   await write('passive:'+tab.id,{scopes:scope.scopes});await configurePassive(tab.id);
    return await read('tab:'+tab.id);
   }
   if(message.type==='PASSIVE_STOP'){await stopPassive(tab.id);return {status:'CONNECTED',mode:'passive',error:'Passive response capture stopped.'};}
@@ -58,7 +64,14 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    const event=await read('passive-snapshot:'+tab.id);if(!event)throw Error('No verified pending response captured. Keep Inspect open and refresh QBO manually.');
    await syncPassive(tab.id,event,true);return await read('tab:'+tab.id);
   }
-  if(message.type==='GET_BROWSER_STATUS'){if(pageContext(tab.url).mode!=='mock')await detect(tab.id,tab.url);return {...(await read('tab:'+tab.id)||{status:'WAITING FOR DATA',mode:'mock'}),passive_armed:!!(await read('passive:'+tab.id)),saved_capture:!!(await read('passive-snapshot:'+tab.id))};}
+  if(message.type==='GET_BROWSER_STATUS'){
+   if(pageContext(tab.url).mode!=='mock')await detect(tab.id,tab.url);
+   const armed=await read('passive:'+tab.id),realm=await read('realm:'+tab.id)||null;
+   const company=armed?.scopes?.find(s=>s.realm_id===realm);
+   return {...(await read('tab:'+tab.id)||{status:'WAITING FOR DATA',mode:'mock'}),passive_armed:!!armed,saved_capture:!!(await read('passive-snapshot:'+tab.id)),
+    tab_realm:realm,tab_company:company?.company||null,tab_company_configured:!!company,configured_companies:(armed?.scopes||[]).map(s=>({company:s.company,realm_id:s.realm_id,banks:s.banks.length})),
+    unrecognized_paths:await read('unrecognized:'+tab.id)||[],seen_responses:await read('seen:'+tab.id)||[]};
+  }
   if(message.type==='SYNC_MOCK_NOW'){
    if(pageContext(tab.url).mode!=='mock')throw Error('LIVE COLLECTION NOT AUTHORIZED. Open the local mock Banking page.');
    const event=await read('snapshot:'+tab.id);if(!event){await chrome.tabs.sendMessage(tab.id,{type:'COLLECT_MOCK_NOW'});return {status:'WAITING FOR DATA'};}
@@ -70,15 +83,20 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
 });
 
 async function configurePassive(tabId){
- const armed=await read('passive:'+tabId),port=passivePorts.get(tabId);if(!armed){port?.postMessage({type:'CONFIG',enabled:false});return;}
+ const armed=await read('passive:'+tabId),port=passivePorts.get(tabId),realm=await read('realm:'+tabId)||null;
+ if(!armed){port?.postMessage({type:'CONFIG',enabled:false,tab_realm:realm});return;}
  const tab=await chrome.tabs.get(tabId),status=await api('/status'),scope=status.passive_capture;
- if(pageContext(tab.url).mode!=='live-disabled'||!pageContext(tab.url).banking||!scope?.ready||scope.realm_id!==armed.realm_id||scope.qbo_bank_account_id!==armed.qbo_bank_account_id){await stopPassive(tabId);throw Error('Passive source scope changed or is not enabled. Start a new verified capture.');}
- port?.postMessage({type:'CONFIG',enabled:true,scope});
- await setState(tabId,{status:port?'WAITING FOR DATA':'WAITING FOR DEVTOOLS',mode:'passive',realm_id:scope.realm_id,qbo_bank_account_id:scope.qbo_bank_account_id,error:port?'On Pending / For review, clear filters and refresh QBO manually. Only responses from this browsing session are read.':'Open Inspect / DevTools, then refresh QBO manually. No request will be issued by the extension.'});
+ if(pageContext(tab.url).mode!=='live-disabled'||!scope?.ready){await stopPassive(tabId);throw Error(scope?.reason||'Capture scope is no longer available. Start a new capture.');}
+ // Scopes are refreshed from the backend each time; removed banks stop being accepted.
+ await write('passive:'+tabId,{scopes:scope.scopes});
+ port?.postMessage({type:'CONFIG',enabled:true,scopes:scope.scopes,tab_realm:realm});
+ const company=scope.scopes.find(s=>s.realm_id===realm);
+ const where=!realm?'Company not identified yet: open it through Switch company (URL shows companyId=...), then go to Banking.':!company?`Company ${realm} is not configured for capture.`:`Company ${company.company} (${realm}).`;
+ await setState(tabId,{status:port?'WAITING FOR DATA':'WAITING FOR DEVTOOLS',mode:'passive',company:company?.company,realm_id:realm||'',error:(port?'On For review, clear filters and refresh QBO manually. ':'Open Inspect / DevTools, then refresh QBO manually. ')+where});
 }
 async function stopPassive(tabId){await chrome.storage.session.remove(['passive:'+tabId,'passive-snapshot:'+tabId]);await setState(tabId,{status:'CONNECTED',mode:'passive',error:'Passive response capture stopped.'});}
 async function syncPassive(tabId,event,manual=false){
- const armed=await read('passive:'+tabId);if(!armed||event.realm_id!==armed.realm_id||event.qbo_bank_account_id!==armed.qbo_bank_account_id)throw Error('Observed response does not belong to the armed sandbox scope.');
+ const armed=await read('passive:'+tabId);if(!armed||!scopeAllows(armed.scopes,event.realm_id,event.qbo_bank_account_id))throw Error('Observed response does not belong to a configured company and bank.');
  const tab=await chrome.tabs.get(tabId),revision=(revisions.get(tabId)||0)+1;revisions.set(tabId,revision);
  const source={text:event.text,realm_id:event.realm_id,qbo_bank_account_id:event.qbo_bank_account_id,ready:true,mode:'passive',acquisition:'devtools-response',url:tab.url};
  parseFixture(source.text);await write('passive-snapshot:'+tabId,source);
@@ -93,7 +111,14 @@ chrome.runtime.onConnect.addListener(port=>{
    if(!Number.isInteger(message.tab_id))throw Error('Invalid inspected tab');tabId=message.tab_id;passivePorts.set(tabId,port);await configurePassive(tabId);return;
   }
   if(tabId==null||passivePorts.get(tabId)!==port)throw Error('Unregistered DevTools observer');
-  if(message.type==='NAVIGATED'){revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('passive-snapshot:'+tabId);await configurePassive(tabId);return;}
+  if(message.type==='NAVIGATED'){
+   revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('passive-snapshot:'+tabId);
+   if(message.realm&&/^\d{1,40}$/.test(message.realm))await write('realm:'+tabId,message.realm);else if(message.left_qbo)await chrome.storage.session.remove('realm:'+tabId);
+   await configurePassive(tabId);return;
+  }
+  if(message.type==='REALM'){if(/^\d{1,40}$/.test(String(message.realm||''))&&(await read('realm:'+tabId))!==message.realm){await write('realm:'+tabId,message.realm);await configurePassive(tabId);}return;}
+  if(message.type==='SEEN'){const s=message.summary||{};const line=[s.kind||'?',s.note||'',s.rows!=null?s.rows+' rows':'',s.params?.length?'url params: '+s.params.join(', '):'',s.top_keys?.length?'keys: '+s.top_keys.join(', '):'',s.data_keys?.length?'data keys: '+s.data_keys.join(', '):'',s.arrays?.length?'arrays: '+s.arrays.join(', '):'',s.row_keys?.length?'row keys: '+s.row_keys.join(', '):''].filter(Boolean).join(' | ').slice(0,1500);const list=(await read('seen:'+tabId)||[]).slice(-4);await write('seen:'+tabId,[...list,new Date().toLocaleTimeString()+'  '+line]);return;}
+  if(message.type==='UNRECOGNIZED'){const list=await read('unrecognized:'+tabId)||[];const path=String(message.path||'').slice(0,200);if(path&&!list.includes(path)&&list.length<10)await write('unrecognized:'+tabId,[...list,path]);return;}
   if(message.type==='CAPTURE_ERROR'){await stopPassive(tabId);await setState(tabId,{status:'ERROR',mode:'passive',error:String(message.error||'Response validation failed').slice(0,500)});return;}
   if(message.type==='CAPTURE')await syncPassive(tabId,message.event);
  })().catch(async error=>{if(tabId!=null){await stopPassive(tabId).catch(()=>{});await setState(tabId,{status:'ERROR',mode:'passive',error:error.message});}});});

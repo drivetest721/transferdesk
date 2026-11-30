@@ -1,5 +1,7 @@
 # Passive QBO Network-response capture
 
+> **Updated 27 November 2026:** capture is no longer limited to one sandbox realm/bank set in `.env`. Every company and bank listed in `backend/customers.json` with `pending_capture: true` is captured; the company comes from the response or the tab's `switchCompany?companyId=` URL. The `QBO_PENDING_PASSIVE_*` settings below are obsolete. See [FULL_CYCLE_SETUP_AND_TEST.md](FULL_CYCLE_SETUP_AND_TEST.md).
+
 ## What is implemented
 
 The extension can observe allowlisted **completed Fetch/XHR response bodies** through `chrome.devtools.network`. You open Inspect/DevTools and refresh or browse QBO yourself. The extension does not issue or replay a QBO request, navigate QBO, press pagination controls, collect cookies/authorization headers, or perform accounting actions.

@@ -29,7 +29,10 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
             origin=request.headers.get('origin')
             from .pending_sync import PREFIX,origins,bridge_user
             bridge_origin=request.url.path.startswith(PREFIX) and origin in origins()
-            if request.method not in ('GET','HEAD','OPTIONS') and origin and origin not in allowed_origins and not bridge_origin:
+            # The built UI served by this backend on a LAN IP is same-origin: a
+            # cross-site page cannot forge the Origin header to equal our host.
+            same_origin=origin==str(request.base_url).rstrip('/')
+            if request.method not in ('GET','HEAD','OPTIONS') and origin and origin not in allowed_origins and not bridge_origin and not same_origin:
                 response=JSONResponse({'detail':'Request origin is not allowed'},status_code=403)
             elif auth_required and request.method!='OPTIONS' and request.url.path not in public:
                 user=await run_in_threadpool(bridge_user if request.headers.get('authorization','').startswith('Bearer ') and request.url.path.startswith(PREFIX) else current_user,storage,request)

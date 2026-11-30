@@ -22,10 +22,12 @@ from .storage import now
 
 PREFIX='/api/qbo/pending-observations'
 router=APIRouter(prefix=PREFIX)
-MAX_BYTES=1024*1024
+MAX_BYTES=4*1024*1024
 def digest(value):return hashlib.sha256(value.encode()).hexdigest()
 def encoded(value):return json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=True)
-def origins():return {s.strip() for s in os.environ.get('QBO_PENDING_EXTENSION_ORIGINS','').split(',') if s.strip()}
+def origins():
+    # Trusted extension origins come only from backend/.env (QBO_PENDING_EXTENSION_ORIGINS).
+    return {s.strip() for s in os.environ.get('QBO_PENDING_EXTENSION_ORIGINS','').split(',') if s.strip()}
 def extension_origin(request):
     # Chrome host-permission requests can omit Origin on GET. This explicit
     # identifier is an allowlist check, not a replacement for the paired secret.
@@ -48,12 +50,12 @@ class PendingBoundaryMiddleware:
         if scope['method']=='POST':
             try:declared=int(headers.get(b'content-length',b'0'))
             except ValueError:declared=MAX_BYTES+1
-            if declared>MAX_BYTES:return await JSONResponse({'detail':'Pending import exceeds 1 MB'},413,headers=cors)(scope,receive,send)
+            if declared>MAX_BYTES:return await JSONResponse({'detail':'Pending import exceeds 4 MB'},413,headers=cors)(scope,receive,send)
             while True:
                 message=await receive()
                 if message['type']=='http.disconnect':return
                 body+=message.get('body',b'')
-                if len(body)>MAX_BYTES:return await JSONResponse({'detail':'Pending import exceeds 1 MB'},413,headers=cors)(scope,receive,send)
+                if len(body)>MAX_BYTES:return await JSONResponse({'detail':'Pending import exceeds 4 MB'},413,headers=cors)(scope,receive,send)
                 if not message.get('more_body'):break
             delivered=False
             async def buffered():
@@ -144,7 +146,8 @@ class PendingRow(Strict):
     category_source:str=Field(default='',max_length=80)
     suggestion_confidence:str=Field(default='',max_length=80)
     txn_post_status:str=Field(default='',max_length=80)
-    assessment_status:str=Field(default='',max_length=80)
+    # QBO sends a list of {key,status,value} checks; older fixtures send text.
+    assessment_status:str|list[dict]=Field(default='')
     linked_txns:list[str]=Field(default_factory=list,max_length=50)
     olb_txn_date:str=Field(default='',max_length=80)
     olb_txn_create_date:str=Field(default='',max_length=80)
@@ -153,7 +156,14 @@ class PendingRow(Strict):
     match_transactions_map:dict=Field(default_factory=dict)
     linked_txn_details:list[dict]=Field(default_factory=list,max_length=50)
     txn_post_status_explanation:str=Field(default='',max_length=2000)
-    enrichment_status:str=Field(default='',max_length=80)
+    enrichment_status:str|dict=Field(default='')
+    @field_validator('assessment_status','enrichment_status')
+    @classmethod
+    def bounded_status(cls,value):
+        if isinstance(value,str):
+            if len(value)>80:raise ValueError('Status text is too long')
+            return value
+        return check_evidence(value)
     @model_validator(mode='after')
     def original_date_agrees(self):
         if self.olb_txn_date and re.match(r'^\d{4}-\d{2}-\d{2}',self.olb_txn_date):
@@ -161,7 +171,20 @@ class PendingRow(Strict):
         return self
     @field_validator('add_as_qbo_txn','match_transactions_map','linked_txn_details')
     @classmethod
-    def safe_structured_evidence(cls,value):
+    def safe_structured_evidence(cls,value):return check_evidence(value)
+    @field_validator('linked_txns')
+    @classmethod
+    def linked_lengths(cls,value):
+        if any(len(v)>128 for v in value):raise ValueError('Linked identifier exceeds 128 characters')
+        return value
+    @field_validator('amount')
+    @classmethod
+    def nonzero(cls,value):
+        if not value:raise ValueError('A pending bank movement must have a nonzero signed amount')
+        return value
+
+
+def check_evidence(value):
         def check(item,depth=0):
             if depth>8:raise ValueError('Structured evidence is too deeply nested')
             if isinstance(item,dict):
@@ -177,16 +200,8 @@ class PendingRow(Strict):
         check(value)
         if len(encoded(value))>20000:raise ValueError('Structured evidence exceeds its size limit')
         return value
-    @field_validator('linked_txns')
-    @classmethod
-    def linked_lengths(cls,value):
-        if any(len(v)>128 for v in value):raise ValueError('Linked identifier exceeds 128 characters')
-        return value
-    @field_validator('amount')
-    @classmethod
-    def nonzero(cls,value):
-        if not value:raise ValueError('A pending bank movement must have a nonzero signed amount')
-        return value
+
+
 class ImportBody(Strict):
     pending_view_confirmed:bool=False
     batch_id:str=Field(pattern=r'^[A-Za-z0-9_-]{1,64}$')
@@ -210,23 +225,46 @@ class ImportBody(Strict):
 
 
 def passive_policy(storage,user):
-    realm=os.environ.get('QBO_PENDING_PASSIVE_REALM_ID','').strip()
-    bank=os.environ.get('QBO_PENDING_PASSIVE_BANK_ID','').strip()
-    enabled=os.environ.get('QBO_PENDING_PASSIVE_ENABLED','').lower()=='true'
-    policy={'enabled':enabled,'ready':False,'realm_id':'','qbo_bank_account_id':'','reason':'Passive response capture is disabled in backend configuration.'}
-    if not enabled:return policy
-    if os.environ.get('QBO_API_ENVIRONMENT','').strip()!='sandbox':policy['reason']='Initial passive collection is restricted to the sandbox environment.';return policy
-    if not realm.isdigit() or not bank:policy['reason']='Configure the exact sandbox Realm ID and QBO account ID.';return policy
+    """Which (realm, QBO bank) pairs this user may capture passively.
+
+    Scope comes from configured mappings, never from a single hard-coded bank:
+    every mapped, active, ownership-verified bank of a company the user can
+    access, whose customer has pending_capture enabled in the customer
+    configuration file. Without a configuration file, QBO_PENDING_PASSIVE_ENABLED
+    enables capture for all mapped banks.
+    """
+    from .customer_config import ConfigError,capture_customers
+    policy={'enabled':False,'ready':False,'scopes':[],'reason':'Passive response capture is disabled in the customer configuration.'}
+    try:allowed=capture_customers(storage)
+    except ConfigError as exc:return {**policy,'reason':str(exc)}
+    if allowed is None:
+        if os.environ.get('QBO_PENDING_PASSIVE_ENABLED','').lower()!='true':return policy
+    elif not allowed:return policy
+    policy['enabled']=True
+    scopes={}
     with storage.connection() as db:
-        selected=db.sa.execute(select(mappings).where(mappings.c.realm_id==realm,mappings.c.qbo_bank_account_id==bank)).mappings().first()
-    if not selected:policy['reason']='A Manager must map the configured sandbox realm and QBO bank.';return policy
-    try:
-        check_company(storage,user,selected['company_id'])
-        with storage.connection() as db:account=db.sa.execute(select(accounts).where(accounts.c.id==selected['bank_account_id'])).mappings().first()
-        if not account or account['status']!='active' or not account['ownership_verified']:raise HTTPException(403,'Verify the active mapped bank ownership first.')
-    except HTTPException:
-        return {**policy,'realm_id':'','qbo_bank_account_id':'','reason':'The passive sandbox mapping is unavailable for this session.'}
-    return {**policy,'realm_id':realm,'qbo_bank_account_id':bank,'ready':True,'company_id':selected['company_id'],'reason':'Sandbox passive response capture configured; start it explicitly on the QBO Banking tab.'}
+        rows=list(db.sa.execute(select(mappings).order_by(mappings.c.realm_id,mappings.c.qbo_bank_account_id)).mappings())
+    for m in rows:
+        try:co=check_company(storage,user,m['company_id'])
+        except HTTPException:continue
+        if allowed is not None and co.get('customer_id') not in allowed:continue
+        with storage.connection() as db:account=db.sa.execute(select(accounts).where(accounts.c.id==m['bank_account_id'])).mappings().first()
+        if not account or account['status']!='active' or not account['ownership_verified']:continue
+        scope=scopes.setdefault(m['realm_id'],{'realm_id':m['realm_id'],'company_id':co['id'],'company':co['code'],'customer_id':co.get('customer_id'),'banks':[]})
+        scope['banks'].append({'qbo_bank_account_id':m['qbo_bank_account_id'],'bank_account_id':account['id'],'account':account['last_four'],'bank':account['name'],'currency':account['currency'] or ''})
+    policy['scopes']=list(scopes.values())
+    policy['ready']=bool(policy['scopes'])
+    banks=sum(len(v['banks']) for v in policy['scopes'])
+    policy['reason']=(f'Passive capture ready for {len(policy["scopes"])} compan{"y" if len(policy["scopes"])==1 else "ies"} and {banks} bank{"" if banks==1 else "s"}. Start it in the extension on the QBO Banking tab.'
+        if policy['ready'] else 'No mapped, ownership-verified bank is available for passive capture in your access.')
+    return policy
+
+
+def passive_allowed(policy,company_id,realm,bank=None):
+    for scope in policy['scopes']:
+        if scope['realm_id']==realm and scope['company_id']==company_id:
+            return bank is None or any(b['qbo_bank_account_id']==bank for b in scope['banks'])
+    return False
 
 
 def mapping_for(storage,user,company_id,realm,bank):
@@ -318,7 +356,7 @@ def import_pending(request:Request,body:ImportBody):
         raise HTTPException(403,'Mock browser synchronization is disabled on this backend')
     if body.capture_method=='PASSIVE_QBO_BROWSER':
         policy=passive_policy(storage,user)
-        if not body.pending_view_confirmed or not policy['ready'] or (body.company_id,body.realm_id,body.qbo_bank_account_id)!=(policy.get('company_id'),policy['realm_id'],policy['qbo_bank_account_id']):raise HTTPException(403,'Passive response capture is not enabled for this sandbox company and bank.')
+        if not body.pending_view_confirmed or not passive_allowed(policy,body.company_id,body.realm_id,body.qbo_bank_account_id):raise HTTPException(403,'Passive response capture is not enabled for this company and bank.')
     m,bank=mapping_for(storage,user,body.company_id,body.realm_id,body.qbo_bank_account_id)
     if body.observed_item_count!=len(body.rows):raise HTTPException(422,'Observed item count must equal supplied rows')
     if len({r.source_pending_id for r in body.rows})!=len(body.rows):raise HTTPException(422,'Repeated source IDs in one batch are ambiguous; supply each observed ID once')
@@ -407,7 +445,7 @@ def match_pending(request:Request,body:MatchBody):
     storage=request.app.state.storage;user=request.state.user
     if body.capture_method=='PASSIVE_QBO_BROWSER':
         policy=passive_policy(storage,user)
-        if not policy['ready'] or body.company_id!=policy.get('company_id'):raise HTTPException(403,'Passive matching scope is unavailable.')
+        if not any(scope['company_id']==body.company_id for scope in policy['scopes']):raise HTTPException(403,'Passive matching scope is unavailable.')
     focus=check_company(storage,user,body.company_id)
     from .registry import list_registry
     from .company_periods import ensure_period_access
@@ -427,7 +465,7 @@ def match_pending(request:Request,body:MatchBody):
             if latest.get('capture_method')=='MOCK_BROWSER' and os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()!='true':continue
             if latest.get('capture_method')=='PASSIVE_QBO_BROWSER':
                 policy=passive_policy(storage,user)
-                if not policy['ready'] or (m['realm_id'],m['qbo_bank_account_id'])!=(policy['realm_id'],policy['qbo_bank_account_id']):continue
+                if not passive_allowed(policy,m['company_id'],m['realm_id'],m['qbo_bank_account_id']):continue
             if body.capture_method and latest.get('capture_method')!=body.capture_method:continue
             if body.automatic and not latest['result']['complete']:continue
             latest_ids={r['source_pending_id'] for r in latest['rows']}

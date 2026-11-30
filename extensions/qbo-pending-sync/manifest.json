@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA9BrFzlGNk/8TuSvDDabRTnAg/MUii05Mn5MbxDRvQ/UAGQTSpha2PSwUwNxJ67bZ1uOcYhYRkHxCGw0TfO6mPFR0aQUHgCgE1OaZcGmmCt7GiYwyDHwqDYAHSILLGGgSpQS3meAHf7BCoVWf4aBFdbtRP006jVHmhsR+/5EATjZoEIZ5w/8lakieFVMzvalRVQD0k0b5b2vsqTsOn4VqIeQDoywszf8gLLRj/rGa2mX5JIOhEzB8bnEROZkS2ndqSCjfW6HZ7qHO8AApd4LIWGSWM0gUyrBoxYfZC89cJzgLooMkD/p9oztfbYg8vyzVRTceI4SaqjesLp31Y3pxIwIDAQAB",
   "name": "AccuVelocity Pending Sync",
   "version": "1.0.0",
   "description": "User-enabled passive DevTools response capture, local mock sync and JSON import. No QBO actions or request replay.",
@@ -35,5 +36,9 @@
       "all_frames": false
     }
   ],
-  "devtools_page": "devtools.html"
+  "devtools_page": "devtools.html",
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
 }

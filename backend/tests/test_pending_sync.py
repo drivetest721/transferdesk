@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select,func
 from backend.tests.test_admin import admin,company,account
 from backend.app.database import pending_observations,pending_batches,observations,qbo_fetches,runs
-from backend.app.pending_sync import PREFIX
+from backend.app.pending_sync import PREFIX,MAX_BYTES
 
 ORIGIN='chrome-extension://'+'a'*32
 
@@ -151,7 +151,7 @@ def test_invalid_payloads_scoping_and_secret_redaction(admin):
     assert ingest(admin,{**body,'company_id':b['id']}).status_code==403
     assert ingest(admin,{**body,'realm_id':''}).status_code==422
     assert admin.post(PREFIX+'/import',content='{bad',headers={'Content-Type':'application/json'}).status_code==422
-    oversized=admin.post(PREFIX+'/import',content=b' '* (1024*1024+1),headers={'Content-Type':'application/json'});assert oversized.status_code==413
+    oversized=admin.post(PREFIX+'/import',content=b' '* (MAX_BYTES+1),headers={'Content-Type':'application/json'});assert oversized.status_code==413
     malicious={**body,'authorization':'do-not-reflect-this-secret'};response=ingest(admin,malicious)
     assert response.status_code==422 and 'do-not-reflect' not in response.text
     assert ingest(admin,{**body,'rows':[dict(body['rows'][0],qbo_bank_account_id='564')]}).status_code==422

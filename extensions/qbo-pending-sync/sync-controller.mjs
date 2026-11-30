@@ -1,6 +1,6 @@
 import {MockBrowserProvider} from './provider.mjs';
 import {PassiveBrowserProvider} from './passive-provider.mjs';
-import {pageContext,selectMapping} from './page-context.mjs';
+import {pageContext,selectMapping,scopeAllows} from './page-context.mjs';
 
 function canonical(value){if(Array.isArray(value))return value.map(canonical);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])]));return value;}
 export async function fingerprint(payload){
@@ -23,7 +23,7 @@ export class SyncController{
   let record=await this.read(key)||{};
   try{
    const status=await this.api('/status');
-   if(passive&&(!status.passive_capture?.ready||status.passive_capture.realm_id!==event.realm_id||status.passive_capture.qbo_bank_account_id!==event.qbo_bank_account_id))throw Error('Passive sandbox capture is not configured for this company and bank.');
+   if(passive&&(!status.passive_capture?.ready||!scopeAllows(status.passive_capture.scopes,event.realm_id,event.qbo_bank_account_id)))throw Error(`Company ${event.realm_id} / QBO account ${event.qbo_bank_account_id} is not configured for capture.`);
    if(!passive&&!status.mock_browser_enabled)throw Error('Enable QBO_PENDING_MOCK_ENABLED on the local test backend first.');
    const mapping=selectMapping(status.items,event.realm_id,event.qbo_bank_account_id);
    const payload=await new (passive?PassiveBrowserProvider:MockBrowserProvider)().collect_pending(event.text,{company_id:mapping.company_id,realm_id:mapping.realm_id,qbo_bank_account_id:mapping.qbo_bank_account_id,currency:mapping.currency});
@@ -32,7 +32,7 @@ export class SyncController{
    const fresh=same&&record.synced_at&&this.clock()-record.synced_at<60000;
    if(fresh&&!manual&&!record.match_error&&!event.fail_next){const skipped={...record.result,inserted:0,updated:0,unchanged:record.result.observed,duplicate_capture_prevented:true};notify({...skipped,status:record.result.complete?'SYNCED':'PARTIAL',mode,company:mapping.company,bank:mapping.bank,realm_id:mapping.realm_id,qbo_bank_account_id:mapping.qbo_bank_account_id,last_sync:new Date(record.synced_at).toISOString()});return skipped;}
    const batch=record.pending_hash===hash&&record.pending?{...payload,...record.pending}:payload;
-   if(new TextEncoder().encode(JSON.stringify(batch)).length>1024*1024)throw Error('Normalized capture exceeds the local API limit of 1 MB.');
+   if(new TextEncoder().encode(JSON.stringify(batch)).length>4*1024*1024)throw Error('Normalized capture exceeds the local API limit of 4 MB.');
    const {batch_id,captured_at,source_file_digest}=batch;
    record={...record,pending:{batch_id,captured_at,source_file_digest},pending_hash:hash};await this.write(key,record);
    notify({status:'SYNCING',mode,company:mapping.company,bank:mapping.bank,realm_id:mapping.realm_id,qbo_bank_account_id:mapping.qbo_bank_account_id,currency:mapping.currency});

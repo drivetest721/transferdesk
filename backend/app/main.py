@@ -67,6 +67,13 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
             worker=subprocess.Popen([sys.executable,'-m','backend.app.worker',str(storage.root),'--parent-pipe'],cwd=PROJECT_ROOT,
                                     stdin=subprocess.PIPE,stdout=log,stderr=log,creationflags=flags,env={**os.environ,'QBO_WORKER_DATABASE_URL':storage.database_url})
         app.state.storage=storage
+        from . import customer_config
+        customer_config.STORAGE=storage
+        if customer_config.config_path() is not None:
+            # Editing the private customer file and restarting applies it.
+            # Problems are logged; they never prevent the application starting.
+            report=customer_config.sync(storage,actor='startup')
+            logger.info('customer_config_sync applied=%s unchanged=%s issues=%s',len(report['applied']),len(report['unchanged']),report['errors'])
         try:yield
         finally:
             if worker and worker.poll() is None:
@@ -128,7 +135,8 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         with storage.connection() as db:db.execute('SELECT 1')
         origin=str(request.base_url).rstrip('/')
         return {'status':'ok','application':'transfer_desk','version':APP_VERSION,'features':['user_lifecycle_v1','bundled_frontend'],
-                'frontend_origin_ready':origin in os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),
+                # Same-origin UI requests are always accepted (see http_logging).
+                'frontend_origin_ready':origin in os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(',') or (PROJECT_ROOT/'frontend/dist/index.html').is_file(),
                 'qbo_connected':False,'database':'mysql' if storage.mysql else 'sqlite-test'}
 
     @app.post('/api/imports')

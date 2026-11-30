@@ -148,7 +148,20 @@ def check(port):
     print('Application:', 'ready' if ready else 'not running or restart/configuration update required')
 
 
-def start(port,no_browser):
+def lan_addresses():
+    """Private IPv4 addresses of this machine, for printing LAN URLs."""
+    import ipaddress
+    found=set()
+    try:
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
+            probe.connect(('10.255.255.255',1));found.add(probe.getsockname()[0])  # UDP connect sends no packet.
+    except OSError:pass
+    try:found.update(a[4][0] for a in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET))
+    except OSError:pass
+    return sorted(a for a in found if ipaddress.ip_address(a).is_private and not ipaddress.ip_address(a).is_loopback)
+
+
+def start(port,no_browser,lan=False):
     url=f'http://127.0.0.1:{port}'
     state=health(port)
     if state and state.get('application')=='transfer_desk':
@@ -161,13 +174,17 @@ def start(port,no_browser):
         if probe.connect_ex(('127.0.0.1',port))==0:raise RuntimeError(f'Port {port} is occupied by another/older service. Stop that service in its own terminal or use --port 8002.')
     STATE.mkdir(parents=True,exist_ok=True)
     with (STATE/'backend.log').open('ab') as log:
-        process=subprocess.Popen([str(ENV_PYTHON),'-m','uvicorn','backend.app.main:app','--host','127.0.0.1','--port',str(port)],cwd=ROOT,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+        process=subprocess.Popen([str(ENV_PYTHON),'-m','uvicorn','backend.app.main:app','--host','0.0.0.0' if lan else '127.0.0.1','--port',str(port)],cwd=ROOT,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
         try:
             for _ in range(120):
                 if process.poll() is not None:raise RuntimeError('Backend could not start. Check backend/data/setup/backend.log.')
                 if health(port):break
                 time.sleep(.5)
             else:raise RuntimeError('Backend did not become ready within 60 seconds. Check the setup log.')
+            if lan:
+                print('LAN mode: plain HTTP. Use only on a trusted private network; passwords and sessions are not encrypted in transit.')
+                for address in lan_addresses():print(f'  Other machines on this network can open: http://{address}:{port}')
+                print(f'  If they cannot connect, allow inbound TCP port {port} in Windows Defender Firewall for Private networks.')
             print('Transfer Desk is ready:',url,'\nKeep this terminal open. Press Ctrl+C here to stop this launcher’s backend and worker.')
             if not no_browser:webbrowser.open(url)
             process.wait()
@@ -188,6 +205,7 @@ def main():
     parser.add_argument('--reset-password',metavar='USERNAME',help='Local console recovery: securely replace one user password and revoke their sessions')
     parser.add_argument('--port',type=int,default=8000)
     parser.add_argument('--no-browser',action='store_true')
+    parser.add_argument('--lan',action='store_true',help='Listen on all network interfaces so LAN machines can connect over plain HTTP (trusted networks only)')
     args=parser.parse_args()
     if not 1024<=args.port<=65535:raise RuntimeError('Use a port between 1024 and 65535.')
     if args.check and not ENV_PYTHON.exists():raise RuntimeError('Virtual environment missing. Run py setup.py first.')
@@ -197,10 +215,10 @@ def main():
     if args.reset_password:recover_password(args.reset_password);return
     if args.start:
         configure_env(args.port)
-        start(args.port,args.no_browser);return
+        start(args.port,args.no_browser,args.lan);return
     npm=prerequisites();run([ENV_PYTHON,'-m','pip','install','-r',ROOT/'backend/requirements.txt'])
     env_file=configure_env(args.port);prepare_database(env_file);first_user();build_frontend(npm)
-    if not args.setup_only:start(args.port,args.no_browser)
+    if not args.setup_only:start(args.port,args.no_browser,args.lan)
 
 
 def recover_password(username):

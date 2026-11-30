@@ -17,7 +17,7 @@ test('fixture metadata uses only selected bank and rejects cross-bank or realm r
  value.transactions[0].accountId='564';await assert.rejects(provider.collect_pending(JSON.stringify(value),context));
 });
 test('untrusted source JSON, wrong URLs, duplicate IDs and live provider fail closed',async()=>{
- assert.throws(()=>parseFixture('{oops'));assert.throws(()=>parseFixture(JSON.stringify({nested:{csrfToken:'never-send'}})));assert.throws(()=>parseFixture(' '.repeat(1024*1024+1)));
- assert.throws(()=>backendUrl('https://example.com'));assert.throws(()=>backendUrl('http://localhost:8000@evil.invalid'));assert.throws(()=>backendUrl('http://localhost:8000/?token=secret'));assert.equal(backendUrl('http://127.0.0.1:8000/'),'http://127.0.0.1:8000');assert.throws(()=>createProvider('live'));
+ assert.throws(()=>parseFixture('{oops'));assert.throws(()=>parseFixture(JSON.stringify({nested:{csrfToken:'never-send'}})));assert.throws(()=>parseFixture(' '.repeat(16*1024*1024+1)));
+ assert.throws(()=>backendUrl('http://8.8.8.8:8000'));assert.throws(()=>backendUrl('http://example.com'));assert.equal(backendUrl('http://192.168.1.50:8000'),'http://192.168.1.50:8000');assert.equal(backendUrl('http://10.0.0.7:9000/'),'http://10.0.0.7:9000');assert.throws(()=>backendUrl('http://172.32.0.1:8000'));assert.throws(()=>backendUrl('http://localhost:8000@evil.invalid'));assert.throws(()=>backendUrl('http://localhost:8000/?token=secret'));assert.equal(backendUrl('http://127.0.0.1:8000/'),'http://127.0.0.1:8000');assert.throws(()=>createProvider('live'));
  const value=sample();value.transactions[1].id=value.transactions[0].id;await assert.rejects(new FixtureProvider().collect_pending(JSON.stringify(value),context));
 });

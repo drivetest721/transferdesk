@@ -13,7 +13,7 @@ from .app.storage import Storage
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=['migrate','create-admin','create-developer','import-legacy','schema'])
+    parser.add_argument('action',choices=['migrate','create-admin','create-developer','import-legacy','schema','check-config','sync-config'])
     args=parser.parse_args()
     url=database_url()
     if args.action=='schema':
@@ -44,6 +44,17 @@ def main():
         password=getpass('Password (at least 12 characters): ')
         if password!=getpass('Confirm password: '):raise SystemExit('Passwords did not match')
         create_user(storage,username,display_name,password,role='developer' if args.action=='create-developer' else 'manager');print('User created.');return
+    if args.action in ('check-config','sync-config'):
+        from .app.customer_config import sync
+        report=sync(storage,actor='manage.py',dry_run=args.action=='check-config')
+        print('Customer configuration:',report['file'] or '(not set)')
+        print('Mode:','check only, nothing written' if args.action=='check-config' else 'applied')
+        for label in report['applied']:print('  NEW   ',label)
+        for label in report['unchanged']:print('  OK    ',label)
+        for problem in report['errors']:print('  ISSUE ',problem)
+        storage.engine.dispose()
+        if any('not verified' not in problem for problem in report['errors']):raise SystemExit(1)
+        return
     if args.action=='import-legacy':
         from .app.migration import import_legacy
         print(import_legacy(storage,Path(input('Existing desk.sqlite3 path: ').strip())))
