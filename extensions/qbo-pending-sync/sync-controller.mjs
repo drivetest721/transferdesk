@@ -41,11 +41,13 @@ export class SyncController{
    record={fingerprint:hash,result,synced_at:this.clock(),match_error:false};await this.write(key,record);
    const summary={...result,status:result.complete?'SYNCED':'PARTIAL',mode,company:mapping.company,bank:mapping.bank,realm_id:mapping.realm_id,qbo_bank_account_id:mapping.qbo_bank_account_id,last_sync:new Date(record.synced_at).toISOString()};
    notify(summary);
-   if(result.complete&&autoMatch&&result.observed>0){
+   // Match partial captures too (e.g. the first 50 of 464 rows), so transfers appear
+   // while the rest is still being paged in. Unchanged re-captures start nothing.
+   if(autoMatch&&result.observed>0&&(result.complete||result.inserted>0||result.updated>0)){
     try{
      const refreshed=await this.api('/status');
-     const companyIds=[...new Set([mapping.company_id,...refreshed.items.filter(m=>m.customer_id===mapping.customer_id&&m.capture_method===captureMethod&&m.complete&&!m.stale&&m.observed>0).map(m=>m.company_id)])];
-     const runs=[];for(const company_id of companyIds)runs.push(await this.api('/match',{company_id,automatic:true,capture_method:captureMethod}));
+     const companyIds=[...new Set([mapping.company_id,...refreshed.items.filter(m=>m.customer_id===mapping.customer_id&&m.capture_method===captureMethod&&!m.stale&&m.observed>0).map(m=>m.company_id)])];
+     const runs=[];for(const company_id of companyIds)runs.push(await this.api('/match',{company_id,automatic:false,capture_method:captureMethod}));
      summary.match_runs=runs;record.result={...result,match_runs:runs};await this.write(key,record);notify(summary);
     }catch(error){record.match_error=true;await this.write(key,record);notify({...summary,status:'ERROR',stage:'matching',error:'Observations saved, but matching could not start: '+error.message});}
    }

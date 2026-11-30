@@ -19,7 +19,7 @@ test('actual-shaped observations preserve dates, signed amounts and suggested me
 });
 
 test('opening a ready mock page imports observations and starts the existing matching endpoint',async()=>{
- const h=harness();await h.controller.run(event());assert.equal(h.calls.filter(c=>c.path==='/import').length,1);assert.equal(h.calls.find(c=>c.path==='/match').body.company_id,company);assert.equal(h.calls.find(c=>c.path==='/match').body.automatic,true);assert.equal(h.states.at(-1).status,'SYNCED');assert.equal(h.states.at(-1).mode,'mock');
+ const h=harness();await h.controller.run(event());assert.equal(h.calls.filter(c=>c.path==='/import').length,1);assert.equal(h.calls.find(c=>c.path==='/match').body.company_id,company);assert.equal(h.calls.find(c=>c.path==='/match').body.automatic,false);assert.equal(h.states.at(-1).status,'SYNCED');assert.equal(h.states.at(-1).mode,'mock');
 });
 
 test('loading waits, refreshes coalesce, and later refreshes can update freshness',async()=>{
@@ -31,8 +31,8 @@ test('same bank ID in different realms and switching banks select exact mappings
  const savings=source({qboAccountId:'568'});savings.transactions[0].qboAccountId='568';await h.controller.run(event(savings));assert.equal(h.calls.filter(c=>c.path==='/import').at(-1).body.qbo_bank_account_id,'568');assert.throws(()=>selectMapping(mappings,'missing','567'));assert.throws(()=>selectMapping([...mappings,mappings[0]],'realm-a','567'));
 });
 
-test('partial pages and missing rows never report synced or launch automatic matching',async()=>{
- for(const extra of [{totalTransactionsCount:559},{offset:1},{hasMore:true},{paginationGaps:true}]){const h=harness();await h.controller.run(event(source(extra)));assert.equal(h.states.at(-1).status,'PARTIAL');assert(!h.calls.some(c=>c.path==='/match'));}
+test('partial pages never report synced, but their new rows are matched right away',async()=>{
+ for(const extra of [{totalTransactionsCount:559},{offset:1},{hasMore:true},{paginationGaps:true}]){const h=harness();await h.controller.run(event(source(extra)));assert.equal(h.states.at(-1).status,'PARTIAL');const match=h.calls.find(c=>c.path==='/match');assert(match&&match.body.automatic===false);}
 });
 
 test('duplicate IDs stop import, while equal amounts with distinct IDs survive',async()=>{

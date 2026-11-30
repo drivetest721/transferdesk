@@ -512,7 +512,9 @@ def match_pending(request:Request,body:MatchBody):
         for f in files:db.sa.execute(uploaded_files.insert().values(id=uuid.uuid4().hex,import_id=identifier,company_id=f['company_id'],bank_account_id=f['bank_account_id'],filename=f['filename'],role='raw',sha256=f['sha256'],byte_count=f['bytes'],content=Path(f['path']).read_bytes(),details=encoded(f)))
         from .audit import context
         run_id=uuid.uuid4().hex;config={'date_from':None,'date_to':None,'supplement_categorized':False,'_source_snapshot':batch,'_requested_by':context.get().get('user_id')}
-        db.sa.execute(runs.insert().values(id=run_id,import_id=identifier,status='queued',created=now(),updated=now(),config=encoded(config)))
+        from .source_systems import for_pending_row,combined
+        source_system=combined(for_pending_row(r) for f in files for r in f['pending_rows'])
+        db.sa.execute(runs.insert().values(id=run_id,import_id=identifier,status='queued',created=now(),updated=now(),config=encoded(config),source_system=source_system))
         link_run(db,files,run_id)
-        event(db,'pending_observations.match_queued','run',run_id,details={'import_id':identifier,'company_id':focus['id'],'source_kind':'pending_observations'})
+        event(db,'pending_observations.match_queued','run',run_id,details={'import_id':identifier,'company_id':focus['id'],'source_kind':'pending_observations','source_system':source_system})
     return {'run_id':run_id,'reused':False}

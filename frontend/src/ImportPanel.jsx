@@ -1,5 +1,4 @@
 import ModalCard from './ModalCard.jsx';
-import PendingSyncPanel from './PendingSyncPanel.jsx';
 import {dateOnly} from './time.js';
 import ExampleText from './ExampleText.jsx';
 import WarningToast from './WarningToast.jsx';
@@ -10,7 +9,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {request,downloadFile} from './api.js';
 import {rawSelectionWarnings,sizeLabel} from './rawFileSelection.js';
 
-export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,selectedCompany,onPendingRun}){
+export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,selectedCompany}){
  const company=selectedCompany||'';
  const [bankId,setBankId]=useState(''),[files,setFiles]=useState([]),[batch,setBatch]=useState(null),[warnings,setWarnings]=useState([]),[uploading,setUploading]=useState(false),[dragging,setDragging]=useState(false),[downloading,setDownloading]=useState(false),[showSample,setShowSample]=useState(false);
  const picker=useRef(null);
@@ -46,6 +45,5 @@ export default function ImportPanel({onStart,busy,registry,isAdmin,onAdmin,selec
   {batch?.status==='invalid'&&<div className="validation-errors" role="alert"><h3>Correct these files before matching</h3>{batch.errors.map((item,index)=><p key={index}><b>{item.filename}{item.row?' - Row '+item.row:''}</b> - {item.error}</p>)}</div>}
   <div className="import-actions"><span>{validBatch?`${batch.summary.imported_rows.toLocaleString('en-US')} raw transaction rows checked across ${files.length} banks`:files.length?`${files.length} bank files ready to upload and check`:'Add one file for each bank you want to check'}</span><div className="admin-actions"><button type="button" className="button" disabled={!files.length||uploading||busy||!allBanksActive||!files.some(f=>f.company===company)} onClick={()=>uploadFiles(false)}>{uploading?'Uploading, scanning and checking...':validBatch?'Recheck files':'Upload & check files'}</button><button type="button" className="button primary" disabled={!files.length||!allBanksActive||uploading||busy||!files.some(f=>f.company===company)} onClick={()=>validBatch?onStart(batch):uploadFiles(true)}>Find transfers</button></div></div>
   </fieldset>
-  <PendingSyncPanel company={company} registry={registry} isAdmin={isAdmin} onRun={onPendingRun}/>
  </section>;
 }

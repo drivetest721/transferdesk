@@ -33,6 +33,13 @@ def test_passive_scope_opt_in_validation_idempotency_and_no_qbo_requests(admin,m
     process_run(admin.app.state.storage,claim(admin.app.state.storage))
     result=admin.get('/api/runs/'+matched.json()['run_id']+'/transactions').json()['items'][0]['source']
     assert result['pendingObservation']['capture_method']=='PASSIVE_QBO_BROWSER'
+    assert result['sourceSystem']=='AV_EXTENSION'
+    from backend.app.database import runs,observations as tx_observations,candidates
+    with admin.app.state.storage.connection() as db:
+        run_id=matched.json()['run_id']
+        assert db.sa.execute(select(runs.c.source_system).where(runs.c.id==run_id)).scalar_one()=='AV_EXTENSION'
+        assert set(db.sa.execute(select(tx_observations.c.source_system).where(tx_observations.c.run_id==run_id)).scalars())=={'AV_EXTENSION'}
+        assert set(db.sa.execute(select(candidates.c.source_system).where(candidates.c.run_id==run_id)).scalars())=={'AV_EXTENSION'}
     assert not result['postingApproved'] and result['otherAmount'] is None
     with admin.app.state.storage.connection() as db:
         row=json.loads(db.sa.execute(select(pending_observations.c.data)).scalar_one())

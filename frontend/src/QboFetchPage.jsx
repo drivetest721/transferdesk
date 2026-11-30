@@ -9,12 +9,17 @@ import SmartTable from './SmartTable.jsx';
 import WarningToast from './WarningToast.jsx';
 import AppIcon from './AppIcon.jsx';
 import './QboFetchPage.css';
+import PendingSyncPanel from './PendingSyncPanel.jsx';
 import {request,post,API_BASE} from './api.js';
 import {dateOnly,dateTime} from './time.js';
 import {canManage,canReview} from './roles.js';
 
+// The Intuit Accounting API connection (Connect QuickBooks, Load QBO banks, Fetch recorded
+// entries, fetch history) is switched off: QBO data now comes only from the AV Chrome
+// extension. The code below is kept, not deleted; set this to true to show it again.
+const QBO_API_CONNECTION=false;
 const setupLabels={client_id:'Intuit Client ID',client_secret:'Intuit Client Secret',redirect_uri:'Registered callback URL',frontend_url:'Application return URL',key:'OAuth encryption key'};
-export default function QboFetchPage({company,registry,user,onImport}){
+export default function QboFetchPage({company,registry,user,onImport,onPendingRun}){
  const [state,setState]=useState(null),[banks,setBanks]=useState([]),[selected,setSelected]=useState([]),[start,setStart]=useState(''),[end,setEnd]=useState(''),[warnings,setWarnings]=useState([]),[busy,setBusy]=useState(''),[result,setResult]=useState(null),[modal,setModal]=useState(null),[localBank,setLocalBank]=useState(''),[confirmed,setConfirmed]=useState(false);
  const current=useRef(company?.id),popup=useRef(null);current.current=company?.id;
  const manager=canManage(user.role),reviewer=canReview(user.role),name=company?.pseudoname||company?.name||'Company';
@@ -22,8 +27,8 @@ export default function QboFetchPage({company,registry,user,onImport}){
  const localBanks=registry.accounts.filter(a=>a.company_id===company?.id&&a.account_type==='Bank'&&a.effective_active);
  const link=id=>state?.mappings?.find(item=>item.qbo_account_id===String(id));
  async function reload(){const id=company?.id;if(!id)return;try{const data=await request('/api/qbo/companies/'+id);if(current.current===id)setState(data);}catch(e){if(current.current===id)setWarnings([e.message]);}}
- useEffect(()=>{setState(null);setBanks([]);setSelected([]);setResult(null);setModal(null);setWarnings([]);setBusy('');reload();},[company?.id]);
- useEffect(()=>{const message=e=>{if(e.origin!==new URL(API_BASE||window.location.origin).origin||e.source!==popup.current||e.data?.type!=='qbo-authorization-complete')return;reload();};const focus=()=>reload();window.addEventListener('message',message);window.addEventListener('focus',focus);return()=>{window.removeEventListener('message',message);window.removeEventListener('focus',focus);};},[company?.id]);
+ useEffect(()=>{setState(null);setBanks([]);setSelected([]);setResult(null);setModal(null);setWarnings([]);setBusy('');if(QBO_API_CONNECTION)reload();},[company?.id]);
+ useEffect(()=>{if(!QBO_API_CONNECTION)return;const message=e=>{if(e.origin!==new URL(API_BASE||window.location.origin).origin||e.source!==popup.current||e.data?.type!=='qbo-authorization-complete')return;reload();};const focus=()=>reload();window.addEventListener('message',message);window.addEventListener('focus',focus);return()=>{window.removeEventListener('message',message);window.removeEventListener('focus',focus);};},[company?.id]);
  async function act(kind,action){if(busy)return;const id=company?.id;setBusy(kind);setWarnings([]);try{await action(id);}catch(e){if(current.current===id)setWarnings([e.message]);}finally{if(current.current===id)setBusy('');}}
  async function authorize(){
   const child=window.open('about:blank','transfer-desk-qbo-authorization','popup,width=650,height=780');
@@ -38,6 +43,9 @@ export default function QboFetchPage({company,registry,user,onImport}){
  }
  const eligible=banks.filter(bank=>bank.Active!==false&&localBanks.some(local=>local.id===link(bank.Id)?.bank_account_id));
  if(!company)return <section className="panel empty"><h2>Choose a company in the header</h2><p>Each QBO company has its own authorization and bank mappings.</p></section>;
+ // Only source in use: pending bank-feed rows captured from QBO by the AV extension.
+ if(!QBO_API_CONNECTION)return <div className="qbo-live-page"><PendingSyncPanel company={company.code} registry={registry} isAdmin={manager} onRun={onPendingRun}/></div>;
+ // ---- Disabled: Intuit Accounting API connection (QBO_API_CONNECTION=false) ----
  return <div className="qbo-live-page"><WarningToast messages={warnings} onClose={()=>setWarnings([])}/>
   <section className="qbo-live-connection panel"><div className="qbo-live-brand"><span className="qbo-live-mark">qb</span><div><span className="qbo-live-overline">QUICKBOOKS ONLINE</span><h2>{name}</h2><p>{connected?connection.company_info.CompanyName:pending?'Verify the company returned by Intuit':'Connect this company to read its recorded bank activity.'}</p></div><span className={'badge '+(connected?'matched':pending?'suggested':'missing')}>{connected?'Connected':pending?'Confirm company':state?'Not connected':'Checking connection'}</span></div>
    <div className="qbo-live-connection-footer"><div className="qbo-live-facts"><span><small>Environment</small><b>{connection?.environment||state?.setup.environment||'Checking...'}</b></span><span><small>QBO company ID</small><b>{connection?.realm_id||'Not connected'}</b></span><span><small>Access</small><b>Read QBO books</b></span></div><div className="admin-actions"><button className="button" disabled={!!busy} onClick={()=>act('refresh',reload)} aria-label="Refresh status" data-tooltip="Refresh status"><AppIcon name="refresh" size={18}/></button>{!connection&&<button className="button primary" disabled={!manager||!!busy||!state?.setup.ready||company.status!=='active'} onClick={authorize}>Connect QuickBooks</button>}{pending&&<button className="button primary" disabled={!manager||!!busy} onClick={()=>{setWarnings([]);setConfirmed(false);setModal('confirm');}}>Verify company</button>}{connection&&manager&&<button className="link danger" disabled={!!busy} onClick={()=>{setWarnings([]);setModal('disconnect');}}>Disconnect</button>}</div></div>
@@ -55,5 +63,7 @@ export default function QboFetchPage({company,registry,user,onImport}){
    {warnings.length>0&&<div className="error-message" role="alert">{warnings.map(message=><p key={message}>{message}</p>)}</div>}
    {modal==='confirm'?<><div className="qbo-verify-grid"><div><small>Selected local company</small><h3>{name}</h3><p>{company.code}</p></div><div><small>Authorized QuickBooks company</small><h3>{connection?.company_info.CompanyName}</h3><p>{connection?.company_info.LegalName}</p><p>Realm ID: {connection?.realm_id}</p></div></div><label className="checkbox-label"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I verified these are the same company.</label><div className="admin-actions"><button className="button primary" disabled={!confirmed||!!busy} onClick={()=>act('confirm',async id=>{await post('/api/qbo/companies/'+id+'/confirm',{realm_id:connection.realm_id});if(current.current===id){setModal(null);await reload();}})}>Confirm company</button></div></>:modal==='disconnect'?<><p>Revoke this app?s access to {connection?.company_info.CompanyName} and remove its saved bank mappings. Fetch history remains available; nothing in QBO will be deleted.</p><div className="admin-actions"><button className="button" disabled={!!busy} onClick={()=>setModal(null)}>Cancel</button><button className="button primary" disabled={!!busy} onClick={()=>act('disconnect',async id=>{await post('/api/qbo/companies/'+id+'/disconnect',{});if(current.current===id){setModal(null);setBanks([]);setSelected([]);setResult(null);await reload();}})}>Disconnect company</button></div></>:<><PageNote title="Verify bank identity" tone="warning">Map {modal.Name} (QBO Account ID {modal.Id}) to the correct bank under {name}. A chart-of-accounts number is not necessarily a bank account number. Never rely only on matching last-four digits.</PageNote><label><FieldLabel text="Local bank account"/><CustomSelect value={localBank} onChange={e=>setLocalBank(e.target.value)}><option value="">Choose the verified local bank</option>{localBanks.map(bank=><option key={bank.id} value={bank.id}>{bank.pseudoname||bank.name} / {bank.last_four} / {bank.currency||'Currency not supplied'}</option>)}</CustomSelect></label><div className="admin-actions"><button className="button primary" disabled={!localBank||!!busy} onClick={()=>act('mapping',async id=>{await post('/api/qbo/companies/'+id+'/bank-mapping',{qbo_account_id:String(modal.Id),bank_account_id:localBank});if(current.current===id){setModal(null);await reload();}})}>Save verified mapping</button></div></>}
   </ModalCard>}
+  {/* Pending bank-feed rows captured from QBO by the AV extension. */}
+  <PendingSyncPanel company={company.code} registry={registry} isAdmin={manager} onRun={onPendingRun}/>
  </div>;
 }

@@ -1,36 +1,126 @@
 import {backendUrl,needsPermission} from './config.mjs';
-const $=id=>document.getElementById(id),PREFIX='/api/qbo/pending-observations';
-let token='',busy=false,browserState={},connectionInitialized=false,lastPaired=false;
-const message=(text,error=false,target='feedback')=>{if(!text){for(const id of ['feedback']){$(id).textContent='';$(id).hidden=true;}return;}const element=$(target);element.textContent=text;element.hidden=false;element.dataset.tone=error?'error':'info';element.setAttribute('role',error?'alert':'status');};
-function render(){
- const paired=!!token;if(!connectionInitialized||lastPaired!==paired){$('connection-settings').open=!paired;connectionInitialized=true;lastPaired=paired;}$('pairing-badge').textContent=paired?'Paired':'Not paired';$('pairing-badge').dataset.paired=String(paired);$('pair').disabled=busy||!$('code').value.trim();$('check').disabled=busy||!paired;$('disconnect').disabled=busy||!paired;updateCaptureActions();
-}
+const $=id=>document.getElementById(id),PREFIX='/api/qbo/pending-observations',PAGE_SIZE=50;
+let token='',busy=false,browserState={},banks=[],lastSaved=null;
+
+const message=(text,error=false)=>{const el=$('feedback');el.textContent=text||'';el.hidden=!text;el.dataset.tone=error?'error':'info';el.setAttribute('role',error?'alert':'status');};
 async function api(path,body,authenticated=true){
- const base=backendUrl($('backend').value);const response=await fetch(base+PREFIX+path,{method:body?'POST':'GET',credentials:'omit',redirect:'error',cache:'no-store',headers:{'X-Transfer-Desk-Extension':chrome.runtime.getURL('').replace(/\/$/,''),...(body?{'Content-Type':'application/json'}:{}),...(authenticated?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
- const value=await response.json();if(!response.ok)throw Error(typeof value.detail==='string'?value.detail:'Request rejected. Check the source fields and application permissions.');return value;
+ const base=backendUrl($('backend').value);
+ const response=await fetch(base+PREFIX+path,{method:body?'POST':'GET',credentials:'omit',redirect:'error',cache:'no-store',headers:{'X-Transfer-Desk-Extension':chrome.runtime.getURL('').replace(/\/$/,''),...(body?{'Content-Type':'application/json'}:{}),...(authenticated?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const value=await response.json();if(!response.ok)throw Error(typeof value.detail==='string'?value.detail:'Request rejected. Check the application permissions.');return value;
 }
-async function check(){const value=await api('/status');$('user').textContent=value.user.display_name+' / '+value.user.role;render();message('');}
 async function task(fn){if(busy)return;busy=true;render();try{await fn();}catch(e){message(e.message,true);}finally{busy=false;render();}}
-$('origin').textContent=chrome.runtime.getURL('').replace(/\/$/,'');
-$('pair').onclick=()=>task(async()=>{const base=backendUrl($('backend').value);if(needsPermission(base)&&!(await chrome.permissions.request({origins:[base+'/*']})))throw Error('Chrome access to '+base+' was not allowed. Pairing needs it to reach your server.');const result=await api('/exchange',{code:$('code').value},false);token=result.access_token;$('code').value='';await chrome.storage.session.set({pendingToken:token,pendingBackend:base});await check();});
-$('check').onclick=()=>task(check);
-$('disconnect').onclick=()=>task(async()=>{try{if(token)await api('/disconnect',{});}finally{token='';await chrome.storage.session.remove(['pendingToken','pendingBackend']);$('user').textContent='Pair with your local application';}message('Paired access revoked and extension credential removed.');});
-$('backend').onchange=()=>{token='';chrome.storage.session.remove(['pendingToken','pendingBackend']);render();};
-const saved=await chrome.storage.session.get(['pendingToken','pendingBackend']);token=saved.pendingToken||'';if(saved.pendingBackend)$('backend').value=saved.pendingBackend;render();if(token)task(check);
-
 async function browserAction(type,details={}){const result=await chrome.runtime.sendMessage({type,...details});if(!result?.ok)throw Error(result?.error||'Background worker is unavailable. Reload the extension.');return result.value;}
-async function browserStatus(){
- try{const saved=await chrome.storage.session.get('pendingToken');if(token!==(saved.pendingToken||'')){token=saved.pendingToken||'';render();}const state=await browserAction('GET_BROWSER_STATUS');browserState=state;$('browser-status').textContent=prettyStatus(state.status);$('session-card').dataset.tone=state.status==='ERROR'?'error':state.status==='SYNCED'?'success':['CONNECTED','SYNCING'].includes(state.status)?'active':'waiting';$('browser-page').textContent=state.mode==='mock'?'Local mock Banking page':state.mode==='passive'?'QBO Banking page / passive observer':state.status==='LIVE COLLECTION NOT AUTHORIZED'?'QBO Banking page (URL detection only)':state.mode==='live-disabled'?'QBO page, waiting for Banking':'Not detected';$('browser-mode').textContent=state.mode==='mock'?'Local mock':state.mode==='passive'?'Passive QBO':state.mode==='live-disabled'?'Capture unavailable':'No source detected';$('browser-local').textContent=token?'Paired application session':'Not paired';$('browser-company').textContent=state.tab_realm?(state.tab_company?state.tab_company+' / '+state.tab_realm:state.tab_realm+(state.passive_armed?' (not configured)':'')):([state.company,state.realm_id].filter(Boolean).join(' / ')||'Not identified');$('browser-scope').textContent=state.configured_companies?.length?state.configured_companies.map(c=>c.company+' ('+c.banks+' bank'+(c.banks===1?'':'s')+')').join(', '):'Start capture to load';$('browser-seen').textContent=state.seen_responses?.length?state.seen_responses.join('\n\n'):'None yet. Keep Inspect open and refresh QBO.';$('browser-unrecognized').textContent=state.unrecognized_paths?.length?state.unrecognized_paths.join('\n'):'None';$('browser-bank').textContent=[state.bank,state.qbo_bank_account_id].filter(Boolean).join(' / ')||'Not identified';$('browser-time').textContent=state.last_sync?new Date(state.last_sync).toLocaleString('en-US',{weekday:'short',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true}):'Not synced';$('browser-rows').textContent=state.observed==null?'Not captured':state.observed+' / '+(state.declared??'unknown');$('browser-changes').textContent=state.inserted==null?'Not captured':state.inserted+' / '+state.updated;$('browser-duplicates').textContent=state.unchanged==null?'Not captured':state.unchanged+(state.duplicate_capture_prevented?' (capture skipped)':'');$('browser-coverage').textContent=state.complete==null?'Not captured':state.complete?'Declared complete':'PARTIAL - '+state.reason;$('browser-matching').textContent=state.match_runs?.length?state.match_runs.length+' run(s) queued or reused':'Not started';showBrowserMessage(state.error||'',state.status==='ERROR'?'error':state.status==='PARTIAL'?'warning':'info');for(const id of ['browser-rows','browser-changes','browser-duplicates'])$(id).classList.toggle('empty',state.observed==null);updateCaptureActions();}catch(e){showBrowserMessage(e.message,'error');}
+const when=value=>new Date(value).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+
+// ---- Banks saved in AccuVelocity ----------------------------------------------
+async function loadBanks(){
+ if(!token)return;
+ const value=await api('/status');banks=value.items||[];
+ $('user').textContent=value.user.display_name+' / '+value.user.role;
+ renderBanks();
 }
-const preferences=await chrome.storage.local.get(['autoMatch']);$('auto-match').checked=preferences.autoMatch!==false;
-$('auto-match').onchange=async()=>{await chrome.storage.local.set({autoMatch:$('auto-match').checked});browserStatus();};
-browserStatus();setInterval(browserStatus,2000);
+function emptyRow(text){const li=document.createElement('li');li.className='empty-row';li.textContent=text;return li;}
+function renderBanks(){
+ const list=$('bank-list'),realm=browserState.tab_realm;
+ const shown=realm?banks.filter(b=>b.realm_id===realm):banks;
+ $('banks-title').textContent=realm&&shown[0]?.company?`Banks of ${shown[0].company}`:'Banks in AccuVelocity';
+ list.replaceChildren();
+ if(!token){list.append(emptyRow('Pair the extension to see your banks.'));return;}
+ if(!shown.length){list.append(emptyRow(realm?`Company ${realm} has no banks configured. Add them to customers.json and run sync-config.`:'No banks are configured for capture.'));return;}
+ const current=browserState.qbo_bank_account_id;
+ for(const b of [...shown].sort((x,y)=>String(x.account).localeCompare(String(y.account)))){
+  const li=document.createElement('li');li.className='bank-row'+(b.realm_id===realm&&b.qbo_bank_account_id===current?' current':'');
+  const name=document.createElement('div');name.className='bank-name';
+  const strong=document.createElement('strong');strong.textContent=`${b.account} · ${b.bank}`;
+  const small=document.createElement('small');small.textContent=`QBO account ${b.qbo_bank_account_id}`+(b.as_of?' · saved '+when(b.as_of):'');
+  name.append(strong,small);
+  const [tone,text]=b.observed==null?['none','Not captured']:b.stale?['warn','Older than 24 h']:b.complete?['ok',`Complete · ${b.observed}`]:['warn',`Partial · ${b.observed} of ${b.declared??'?'}`];
+  const chip=document.createElement('span');chip.className='chip '+tone;chip.textContent=text;
+  li.append(name,chip);list.append(li);
+ }
+}
 
-for(const [id,type] of [['passive-start','PASSIVE_START'],['passive-stop','PASSIVE_STOP'],['passive-retry','SYNC_PASSIVE_NOW']])$(id).onclick=async()=>{try{if(type==='PASSIVE_START'&&!$('pending-view').checked)throw Error('Confirm the pending view and cleared filters first.');$(id).disabled=true;await browserAction(type,{confirmed_pending_view:$('pending-view').checked});}catch(e){showBrowserMessage(e.message,'error');}finally{await browserStatus();updateCaptureActions();}};
+// ---- This QBO page -------------------------------------------------------------
+const onQbo=s=>s.mode==='passive'||s.mode==='live-disabled';
+function title(s){
+ if(!onQbo(s))return 'Open QBO Bank transactions';
+ if(s.status==='ERROR')return 'Capture needs attention';
+ if(!s.passive_armed)return 'Ready to capture';
+ if(s.observed==null)return 'Waiting for QBO';
+ if(s.status==='SYNCING')return 'Saving to AccuVelocity…';
+ return s.complete?'Bank complete':'Capturing: keep paging';
+}
+function nextStep(s){
+ if(!token)return 'Pair the extension first (above).';
+ if(!onQbo(s))return 'Open QBO → Transactions → Bank transactions → Pending.';
+ if(s.status==='ERROR')return 'Fix the message above, then Start capture again.';
+ if(!s.tab_realm)return 'Open the company through Switch company in QBO so it can be identified.';
+ if(!s.passive_armed)return 'Tick the box below, select Start capture, then press F5 on the QBO page.';
+ if(s.observed==null)return 'Press F5 on the QBO page. Rows appear here as QBO loads them.';
+ if(s.complete)return 'Complete ✓ All rows are saved in AccuVelocity. Next: pick another bank in QBO\'s account list and stay on Pending.';
+ const left=Math.max(0,(s.declared??0)-s.observed),pages=Math.ceil(left/PAGE_SIZE);
+ return `Open QBO's next page (›). ${left} row${left===1?'':'s'} left, about ${pages} page${pages===1?'':'s'}. Each page is saved as it loads.`;
+}
+async function browserStatus(){
+ try{
+  const saved=await chrome.storage.session.get('pendingToken');
+  if(token!==(saved.pendingToken||'')){token=saved.pendingToken||'';if(token)loadBanks().catch(()=>{});}
+  const s=await browserAction('GET_BROWSER_STATUS');browserState=s;
+  $('browser-status').textContent=title(s);
+  $('session-card').dataset.tone=s.status==='ERROR'?'error':s.complete?'success':s.passive_armed?'active':'waiting';
+  $('browser-mode').textContent=s.passive_armed?'Capturing':onQbo(s)?'QBO page':'No QBO page';
+  $('browser-company').textContent=s.tab_realm?(s.tab_company?`${s.tab_company} (${s.tab_realm})`:`${s.tab_realm}${s.passive_armed?' – not configured':''}`):'Not identified';
+  $('browser-bank').textContent=s.bank?`${s.bank} · QBO ${s.qbo_bank_account_id}`:s.qbo_bank_account_id?`QBO account ${s.qbo_bank_account_id}`:'Not identified';
+  const got=s.observed??0,total=s.declared;
+  $('browser-rows').textContent=s.observed==null?'0 of –':`${got} of ${total??'?'}`;
+  $('progress-bar').style.width=(total?Math.min(100,Math.round(got/total*100)):0)+'%';
+  $('progress-bar').dataset.done=String(!!s.complete);
+  $('next-step').textContent=nextStep(s);
+  const err=$('browser-error');err.textContent=s.status==='ERROR'?(s.error||'Capture stopped.'):'';err.hidden=s.status!=='ERROR';err.dataset.tone='error';
+  $('browser-local').textContent=token?'Paired application session':'Not paired';
+  $('browser-time').textContent=s.last_sync?when(s.last_sync):'Not saved';
+  $('browser-coverage').textContent=s.complete==null?'Not captured':s.complete?'Complete: every pending row QBO declared was received':'Partial: more pages to load';
+  $('browser-seen').textContent=s.seen_responses?.length?s.seen_responses.join('\n\n'):'None yet.';
+  $('browser-unrecognized').textContent=s.unrecognized_paths?.length?s.unrecognized_paths.join('\n'):'None';
+  // Reload the saved-bank list whenever a new save lands.
+  if(token&&s.last_sync&&s.last_sync!==lastSaved){lastSaved=s.last_sync;loadBanks().catch(()=>{});}else renderBanks();
+  render();
+ }catch(e){message(e.message,true);}
+}
 
-function prettyStatus(status=''){return ({'SYNCED':'Capture synchronized','PARTIAL':'Partial capture','SYNCING':'Synchronizing transactions','CONNECTED':'Connected','WAITING FOR BANKING PAGE':'Waiting for Banking page','WAITING FOR DEVTOOLS':'Open Inspect to continue','WAITING FOR DATA':'Waiting for transactions','ERROR':'Capture needs attention','LIVE COLLECTION NOT AUTHORIZED':'Capture unavailable'})[status]||status;}
-function showBrowserMessage(text,tone='info'){const element=$('browser-error');element.textContent=text;element.hidden=!text;element.dataset.tone=tone;element.setAttribute('role',tone==='error'?'alert':'status');}
-function updateCaptureActions(){const onQbo=browserState.mode==='passive'||browserState.mode==='live-disabled',armed=!!browserState.passive_armed;$('passive-start').disabled=busy||!token||!onQbo||armed||!$('pending-view').checked;$('passive-stop').disabled=busy||!token||!armed;$('passive-retry').disabled=busy||!token||!browserState.saved_capture;$('passive-start').lastChild.textContent=armed?'Capture active':'Start capture';}
-$('pending-view').onchange=updateCaptureActions;
-$('code').oninput=()=>{$('pair').disabled=busy||!$('code').value.trim();};
+// ---- Controls --------------------------------------------------------------------
+function render(){
+ const paired=!!token,s=browserState,armed=!!s.passive_armed;
+ $('pair-card').hidden=paired;
+ $('pairing-badge').textContent=paired?'Paired':'Not paired';$('pairing-badge').dataset.paired=String(paired);
+ $('pair').disabled=busy||!$('code').value.trim();
+ $('check').disabled=busy||!paired;$('disconnect').disabled=busy||!paired;
+ $('pending-view').disabled=armed;
+ $('passive-start').disabled=busy||!paired||!onQbo(s)||armed||!$('pending-view').checked;
+ $('passive-start').lastChild.textContent=armed?'Capturing…':'Start capture';
+ $('passive-stop').disabled=busy||!paired||!armed;
+ $('passive-retry').disabled=busy||!paired||!s.saved_capture;
+}
+$('origin').textContent=chrome.runtime.getURL('').replace(/\/$/,'');
+$('pair').onclick=()=>task(async()=>{
+ const base=backendUrl($('backend').value);
+ // The one-time host permission must be requested inside the click.
+ if(needsPermission(base)&&!(await chrome.permissions.request({origins:[base+'/*']})))throw Error('Chrome access to '+base+' was not allowed. Pairing needs it to reach your server.');
+ const result=await api('/exchange',{code:$('code').value},false);token=result.access_token;$('code').value='';
+ await chrome.storage.session.set({pendingToken:token,pendingBackend:base});message('');await loadBanks();
+});
+$('check').onclick=()=>task(loadBanks);
+$('disconnect').onclick=()=>task(async()=>{try{if(token)await api('/disconnect',{});}finally{token='';banks=[];await chrome.storage.session.remove(['pendingToken','pendingBackend']);$('user').textContent='Not paired';renderBanks();}message('Disconnected. Pair again to continue capturing.');});
+$('backend').onchange=()=>{token='';banks=[];chrome.storage.session.remove(['pendingToken','pendingBackend']);render();renderBanks();};
+$('open-app').onclick=()=>{try{chrome.tabs.create({url:backendUrl($('backend').value)+'/'});}catch(e){message(e.message,true);}};
+for(const [id,type] of [['passive-start','PASSIVE_START'],['passive-stop','PASSIVE_STOP'],['passive-retry','SYNC_PASSIVE_NOW']])$(id).onclick=async()=>{
+ try{if(type==='PASSIVE_START'&&!$('pending-view').checked)throw Error('Confirm the Pending view first.');$(id).disabled=true;await browserAction(type,{confirmed_pending_view:$('pending-view').checked});message('');}
+ catch(e){message(e.message,true);}finally{await browserStatus();}
+};
+$('pending-view').onchange=render;
+$('code').oninput=render;
 $('code').onkeydown=event=>{if(event.key==='Enter'&&!$('pair').disabled){event.preventDefault();$('pair').click();}};
+
+browserStatus();setInterval(browserStatus,2000);
+const saved=await chrome.storage.session.get(['pendingToken','pendingBackend']);token=saved.pendingToken||'';if(saved.pendingBackend)$('backend').value=saved.pendingBackend;
+render();if(token)loadBanks().catch(e=>message(e.message,true));

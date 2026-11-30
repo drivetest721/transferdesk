@@ -131,3 +131,11 @@ test('QBO 50-row pages without offsets complete when every pending ID has been s
  const last=capture.accept(body(ids.slice(100)),live);
  assert(last.complete);assert.equal(JSON.parse(last.text).transactions.length,120);
 });
+
+test('passive upload carries only fields the backend accepts (regression: extra currency caused 422)',async()=>{
+ const v=new PassivePages(scopes).accept(page(0,['a'],3),url);
+ const payload=await new PassiveBrowserProvider().collect_pending(v.text,{...scope,currency:'USD',company:'A',bank:'Checking'});
+ const allowed=['pending_view_confirmed','batch_id','captured_at','capture_method','company_id','realm_id','qbo_bank_account_id','source_file_digest','declared_total','observed_item_count','page_start','has_more','pagination_gaps','rows'];
+ assert.deepEqual(Object.keys(payload).filter(k=>!allowed.includes(k)),[]);
+ assert.equal(payload.rows[0].currency,'USD');assert.equal(payload.has_more,true);
+});

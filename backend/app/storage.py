@@ -163,13 +163,15 @@ class Storage:
             db.sa.execute(delete(candidates).where(candidates.c.run_id==identifier))
             tx_values=[{'run_id':identifier,'id':t['id'],'company_code':t['company'],'account':t['account'],
                         'date':str(t['date']),'cents':t['cents'],'origin':t.get('origin','Raw'),
+                        'source_system':t.get('source_system') or 'FILE_UPLOAD',
                         'data':json.dumps(t,default=str)} for t in transactions]
             for offset in range(0,len(tx_values),300):db.sa.execute(observations.insert(),tx_values[offset:offset+300])
             values=[{'run_id':identifier,'id':r['id'],'source_id':r['sourceId'],'counterpart_id':r['counterpartId'],
                      'kind':r['kind'],'status':r['matchStatus'],'score':round(r['score']*100),
+                     'source_system':r.get('sourceSystem') or 'FILE_UPLOAD',
                      'data':json.dumps(r)} for r in payload['rows']]
             for offset in range(0,len(values),300):db.sa.execute(candidates.insert(),values[offset:offset+300])
-            db.sa.execute(runs.update().where(runs.c.id==identifier).values(result_data=json.dumps(payload),status='completed',updated=now(),error=None))
+            db.sa.execute(runs.update().where(runs.c.id==identifier).values(result_data=json.dumps(payload),status='completed',updated=now(),error=None,source_system=payload.get('source_system') or 'FILE_UPLOAD'))
             event(db,'run.completed','run',identifier,details=payload['summary'])
 
     def reviews(self,run_id):

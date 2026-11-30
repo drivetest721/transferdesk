@@ -329,7 +329,7 @@ def test_additive_migration_preserves_existing_records_and_can_be_reversed(tmp_p
     assert names<=set(inspect(engine).get_table_names())
     with engine.connect() as db:
         assert db.execute(select(application_state.c.version)).scalar_one()==7
-        assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='0015_qbo_execution'
+        assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='0016_source_system'
     command.downgrade(config,'0013_statement_transactions')
     assert not names&set(inspect(engine).get_table_names())
     engine.dispose()

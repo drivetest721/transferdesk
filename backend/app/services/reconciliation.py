@@ -62,9 +62,18 @@ def process_run(storage,run):
             row['pendingObservation']=identities.get(row['sourceId'])
             row['otherPendingObservation']=identities.get(row.get('counterpartId'))
             row['postingApproved']=False
+    # Record where every transaction and transfer came from (e.g. AV_EXTENSION).
+    from ..source_systems import for_transaction,combined
+    by_id={}
+    for transaction in engine.transactions:
+        transaction['source_system']=by_id[transaction['id']]=for_transaction(transaction)
+    for row in result.rows:
+        row['sourceSystem']=by_id.get(row['sourceId'])
+        row['otherSourceSystem']=by_id.get(row.get('counterpartId'))
     result.summary['timing']={'processing_seconds':round(perf_counter()-processing_started,6),'basis':'File loading, evidence checks and matching; excludes upload, virus scanning, queue wait and human review.'}
     result.summary['maximum_amount']=max((abs(t['cents']) for t in engine.focus),default=0)/100
     payload={'rows':result.rows,'summary':result.summary,'unclassified':result.unclassified,
+             'source_system':combined(by_id.values()),
              'source':batch.get('source','Uploaded bank exports'),'focus_company':batch['focus_company'],
              'statement_sources':[{k:f.get(k) for k in ('company','account','filename','sha256','row_count','first_date','last_date','source_import_id')} for f in batch['files']],
              'companies':sorted({f['company'] for f in batch['files']}),

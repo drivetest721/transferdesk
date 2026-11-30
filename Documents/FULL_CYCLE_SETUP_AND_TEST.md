@@ -63,7 +63,7 @@ The launcher prints `http://<server-ip>:8000`. Other machines open that address.
 
 1. `chrome://extensions` → Developer mode → **Load unpacked** → `extensions\qbo-pending-sync` (copy the folder to other machines).
 2. Open the popup → Connection settings and copy the **Extension origin**. Put it once in the server's `backend/.env` as `QBO_PENDING_EXTENSION_ORIGINS=` and restart. The manifest keeps the ID the same on every machine, so one value covers all of them.
-3. In the app (any machine): **Import bank files → Captured pending observations → Pair Chrome extension**.
+3. In the app (any machine): **Fetch from QBO → Pending transactions captured by the AV extension → Pair Chrome extension**.
 4. In the extension: Connection settings → Backend address (`http://127.0.0.1:8000` on the server, `http://<server-ip>:8000` elsewhere) → paste the code → **Pair**. Chrome asks once to allow access to a LAN address.
 
 ## 4. Capture
@@ -101,3 +101,10 @@ If capture stops with an *Unsupported response / Top-level keys …* message, or
 - 2,000 rows per bank per capture; 4 MB per normalized upload.
 - Captures older than 24 hours are excluded from new matching.
 - Cross-currency transfers and two-realm atomic posting are not supported (partial intercompany results are kept for recovery).
+
+## Where captured data appears and how it is labelled
+
+- Captured pending rows are shown on **Fetch from QBO → Pending transactions captured by the AV extension** (Import bank files is for manual statement uploads only).
+- Matching runs, transactions and transfers carry a `source_system` column (migration `0016_source_system`):
+  `AV_EXTENSION` (passive capture by the extension), `QBO_JSON_IMPORT`, `MOCK_BROWSER`, `FILE_UPLOAD` (uploaded statements), or `MIXED` for a run combining sources.
+  Example: `SELECT * FROM match_candidates WHERE source_system='AV_EXTENSION';`

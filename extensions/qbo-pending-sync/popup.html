@@ -1,14 +1,55 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AccuVelocity pending sync</title><link rel="stylesheet" href="popup.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AccuVelocity capture</title><link rel="stylesheet" href="popup.css"></head>
 <body>
-<header class="app-header"><div class="brand"><img src="brand.svg" alt="" width="38" height="38"><div><h1>AccuVelocity</h1><p>Bank Reconciliation</p></div></div><span id="pairing-badge" class="connection-badge" data-paired="false">Not paired</span></header>
+<header class="app-header"><div class="brand"><img src="brand.svg" alt="" width="38" height="38"><div><h1>AccuVelocity</h1><p>QBO pending capture</p></div></div><span id="pairing-badge" class="connection-badge" data-paired="false">Not paired</span></header>
 <main>
 <div id="feedback" class="message" role="status" aria-live="polite" hidden></div>
-<section class="session-card" id="session-card" data-tone="waiting" aria-label="Current capture status"><div class="session-top"><span class="eyebrow">BROWSER CONNECTION</span><span class="mode-badge" id="browser-mode">No source detected</span></div><div class="status-line"><span class="status-dot" aria-hidden="true"></span><h2 id="browser-status" role="status" aria-live="polite">Waiting for Banking page</h2></div><div class="context-grid"><div><span>Company / realm</span><strong id="browser-company">Not identified</strong></div><div><span>Bank / QBO account</span><strong id="browser-bank">Not identified</strong></div></div></section>
-<details class="card connection-card" id="connection-settings"><summary><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7 7V4a3 3 0 0 1 6 0v3M5 7h10v10H5z"/></svg></span><span class="summary-copy"><b>Workspace connection</b><small id="user">Pair with your local application</small></span><span class="chevron" aria-hidden="true"></span></summary><div class="card-body"><label for="code">One-time pairing code</label><div class="pair-row"><input id="code" type="password" autocomplete="off" placeholder="Paste the code from your app"><button id="pair" class="primary">Pair extension</button></div><div class="connection-actions"><span class="helper">Code expires in 5 minutes.</span><div class="actions"><button id="check" class="small">Check connection</button><button id="disconnect" class="small danger-quiet">Disconnect</button></div></div><details class="advanced-settings"><summary>Connection settings<span class="chevron" aria-hidden="true"></span></summary><div><label for="backend">Backend address</label><input id="backend" value="http://127.0.0.1:8000" placeholder="Example: http://192.168.1.50:8000"><p class="helper">This computer: http://127.0.0.1:8000. Another computer on your network: http://its-IP:8000. Chrome asks once for access.</p><label>Extension origin</label><code id="origin" class="origin-value"></code><p class="helper">Register this exact origin in your backend configuration.</p></div></details></div></details>
-<section class="card capture-card"><div class="card-heading"><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m13 3 4 4-4 4M3 7h14M7 17l-4-4 4-4m10 4H3"/></svg></span><h2>Capture pending transactions</h2><span class="read-only-tag">Read only</span></div><p class="capture-help">Open QBO Pending / For review, keep Inspect open, then refresh the page yourself.</p><label class="check confirmation"><input id="pending-view" type="checkbox"><span>I am on Pending / For review with search and date filters cleared.</span></label><div class="capture-actions"><button id="passive-start" class="primary"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 9 6-9 6z"/></svg>Start capture</button><button id="passive-stop">Stop</button><button id="passive-retry" class="subtle">Retry saved capture</button></div><p id="browser-error" class="message" role="status" hidden></p></section>
-<section class="metrics-grid" aria-label="Capture figures"><div><span>Received / declared</span><strong id="browser-rows">Not captured</strong></div><div><span>New / updated</span><strong id="browser-changes">Not captured</strong></div><div><span>Duplicates prevented</span><strong id="browser-duplicates">Not captured</strong></div></section>
-<details class="card detail-card"><summary><span class="summary-copy"><b>Capture details</b><small>Coverage, source and matching status</small></span><span class="chevron" aria-hidden="true"></span></summary><div class="card-body"><dl class="status-grid"><div><dt>Page detected</dt><dd id="browser-page">Not detected</dd></div><div><dt>Local connection</dt><dd id="browser-local">Not paired</dd></div><div><dt>Last synchronization</dt><dd id="browser-time">Not synced</dd></div><div><dt>Matching</dt><dd id="browser-matching">Not started</dd></div><div class="full-width"><dt>Capture completeness</dt><dd id="browser-coverage">Not captured</dd></div><div class="full-width"><dt>Configured companies</dt><dd id="browser-scope">Start capture to load</dd></div><div class="full-width"><dt>QBO responses received (structure only, no values)</dt><dd id="browser-seen" style="white-space:pre-wrap;word-break:break-word;font-size:11px">None yet. Keep Inspect open and refresh QBO.</dd></div><div class="full-width"><dt>Unrecognized QBO banking responses (paths only)</dt><dd id="browser-unrecognized" style="white-space:pre-wrap;word-break:break-all">None</dd></div></dl></div></details>
-<section class="card"><label class="check"><input id="auto-match" type="checkbox"><span>Start matching automatically after a complete capture</span></label></section>
-</main><footer class="app-footer"><span class="shield-icon" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 1 2 3v4c0 4 6 8 6 8s6-4 6-8V3zM5 8l2 2 4-4"/></svg></span>Observations only. No QBO accounting changes.</footer>
+
+<!-- 1. Pairing: shown only until the extension is paired. -->
+<section id="pair-card" class="card pad" hidden>
+ <div class="card-heading"><span class="step">1</span><h2>Connect to AccuVelocity</h2></div>
+ <p class="capture-help">In AccuVelocity open <b>Fetch from QBO → Pending transactions captured by the AV extension → Pair Chrome extension</b>, then paste the code here.</p>
+ <label for="code">Pairing code</label>
+ <div class="pair-row"><input id="code" type="password" autocomplete="off" placeholder="Paste the code from the app"><button id="pair" class="primary">Pair</button></div>
+ <details class="advanced-settings"><summary>Server address<span class="chevron" aria-hidden="true"></span></summary><div>
+  <label for="backend">AccuVelocity server</label><input id="backend" value="http://127.0.0.1:8000" placeholder="Example: http://192.168.1.50:8000">
+  <p class="helper">This computer: http://127.0.0.1:8000. Another computer on your network: http://its-IP:8000.</p>
+  <label>Extension origin (for the server's .env)</label><code id="origin" class="origin-value"></code>
+ </div></details>
+</section>
+
+<!-- 2. This QBO page: what is being captured right now. -->
+<section id="session-card" class="session-card" data-tone="waiting" aria-label="Current page">
+ <div class="session-top"><span class="eyebrow">THIS QBO PAGE</span><span class="mode-badge" id="browser-mode">No QBO page</span></div>
+ <div class="status-line"><span class="status-dot" aria-hidden="true"></span><h2 id="browser-status" role="status" aria-live="polite">Open QBO Bank transactions</h2></div>
+ <div class="context-grid"><div><span>Company</span><strong id="browser-company">Not identified</strong></div><div><span>Bank</span><strong id="browser-bank">Not identified</strong></div></div>
+ <div class="progress-block">
+  <div class="progress-label"><span>Captured</span><strong id="browser-rows">0 of –</strong></div>
+  <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+  <p id="next-step" class="next-step">Go to Banking → Pending in QBO.</p>
+ </div>
+ <p id="browser-error" class="message" role="status" hidden></p>
+ <label class="check confirmation"><input id="pending-view" type="checkbox"><span>I am on the <b>Pending</b> tab with search and date filters cleared, and Inspect (F12) is open.</span></label>
+ <div class="capture-actions"><button id="passive-start" class="primary"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 9 6-9 6z"/></svg><span>Start capture</span></button><button id="passive-stop">Stop</button><button id="open-app" class="subtle">Open AccuVelocity</button></div>
+</section>
+
+<!-- 3. Every configured bank of the company: what is done and what is left. -->
+<section class="card pad" aria-label="Banks of this company">
+ <div class="card-heading"><h2 id="banks-title">Banks in AccuVelocity</h2><button id="check" class="small subtle" title="Refresh">Refresh</button></div>
+ <p class="helper">Saved in AccuVelocity. Open each bank's Pending tab in QBO and page through it until it shows Complete.</p>
+ <ul id="bank-list" class="bank-list"><li class="empty-row">Pair the extension to see your banks.</li></ul>
+</section>
+
+<!-- 4. Account and diagnostics, out of the way. -->
+<details class="card"><summary><span class="summary-copy"><b>Account and diagnostics</b><small id="user">Not paired</small></span><span class="chevron" aria-hidden="true"></span></summary><div class="card-body">
+ <dl class="status-grid">
+  <div><dt>Local connection</dt><dd id="browser-local">Not paired</dd></div>
+  <div><dt>Last save</dt><dd id="browser-time">Not saved</dd></div>
+  <div class="full-width"><dt>Coverage</dt><dd id="browser-coverage">Not captured</dd></div>
+  <div class="full-width"><dt>QBO responses received (structure only, no values)</dt><dd id="browser-seen" class="mono">None yet.</dd></div>
+  <div class="full-width"><dt>Unrecognized QBO banking responses (paths only)</dt><dd id="browser-unrecognized" class="mono">None</dd></div>
+ </dl>
+ <div class="actions spaced"><button id="passive-retry" class="small">Resend last capture</button><button id="disconnect" class="small danger-quiet">Disconnect</button></div>
+</div></details>
+</main><footer class="app-footer"><span class="shield-icon" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 1 2 3v4c0 4 6 8 6 8s6-4 6-8V3zM5 8l2 2 4-4"/></svg></span>Read only. Reads what QBO shows you; never changes QBO.</footer>
 <script type="module" src="popup.mjs"></script></body></html>

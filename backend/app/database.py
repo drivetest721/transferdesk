@@ -87,18 +87,22 @@ runs=Table('runs',metadata,
     Column('id',String(32),primary_key=True),Column('import_id',String(32),ForeignKey('imports.id'),nullable=False),
     Column('status',String(20),nullable=False),stamp('created'),stamp('updated'),Column('config',longtext,nullable=False),
     Column('error',Text),Column('result_path',Text),Column('attempts',Integer,nullable=False,server_default='0'),
-    Column('result_data',longtext))
+    Column('result_data',longtext),
+    # Where the matched transactions came from (see source_systems.py).
+    Column('source_system',String(40),nullable=False,server_default='FILE_UPLOAD'))
 Index('ix_runs_status',runs.c.status,runs.c.created)
 observations=Table('transaction_observations',metadata,
     Column('run_id',String(32),ForeignKey('runs.id'),primary_key=True),Column('id',String(32),primary_key=True),
     Column('company_code',String(80),nullable=False),Column('account',String(100),nullable=False),
     Column('date',String(10),nullable=False),Column('cents',BigInteger,nullable=False),
-    Column('origin',String(60),nullable=False),Column('data',longtext,nullable=False))
+    Column('origin',String(60),nullable=False),Column('data',longtext,nullable=False),
+    Column('source_system',String(40),nullable=False,server_default='FILE_UPLOAD'))
 candidates=Table('match_candidates',metadata,
     Column('run_id',String(32),ForeignKey('runs.id'),primary_key=True),Column('id',String(32),primary_key=True),
     Column('source_id',String(32),nullable=False),Column('counterpart_id',String(32)),
     Column('kind',String(20),nullable=False),Column('status',String(60),nullable=False),Column('score',Integer,nullable=False),
-    Column('data',longtext,nullable=False))
+    Column('data',longtext,nullable=False),
+    Column('source_system',String(40),nullable=False,server_default='FILE_UPLOAD'))
 Index('ix_candidate_source',candidates.c.run_id,candidates.c.source_id)
 reviews=Table('reviews',metadata,
     Column('run_id',String(32),ForeignKey('runs.id'),primary_key=True),Column('source_id',String(32),primary_key=True),
