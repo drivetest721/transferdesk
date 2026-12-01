@@ -50,3 +50,24 @@ def test_reset_refuses_active_matching(admin):
         reset(storage,apply=True)
     with storage.connection() as db:
         assert db.sa.execute(select(func.count()).select_from(runs)).scalar_one()==1
+
+
+def test_reset_clears_extension_captures_and_bank_capture_mappings(admin,monkeypatch):
+    from backend.tests.test_pending_sync import mapping,payload,ingest,ORIGIN
+    from backend.app.pending_sync import PREFIX
+    from backend.app.database import pending_mappings,pending_observations,pending_batches,accounts
+    monkeypatch.setenv('QBO_PENDING_EXTENSION_ORIGINS',ORIGIN)
+    co=company(admin,'PASSIVE');bank=account(admin,co)
+    mapping(admin,co,bank,'123456789','567')
+    assert admin.get(PREFIX+'/status').json()['items'][0]['source']=='Not captured yet'
+    assert ingest(admin,payload(co,'123456789')).status_code==200
+    storage=admin.app.state.storage
+    preview=reset(storage)['preview']
+    assert preview['pending_bank_mappings']==1 and preview['pending_observations']==1 and preview['pending_observation_batches']==1
+    result=reset(storage,apply=True)
+    assert 'sync-config' in result['next_step']
+    with storage.connection() as db:
+        for table in (pending_mappings,pending_observations,pending_batches):
+            assert db.sa.execute(select(func.count()).select_from(table)).scalar_one()==0
+        assert db.sa.execute(select(func.count()).select_from(accounts)).scalar_one()==1
+    assert admin.get(PREFIX+'/status').json()['items']==[]

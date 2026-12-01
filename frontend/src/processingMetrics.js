@@ -3,6 +3,7 @@ import {category} from './review.js';
 import {transferLabels} from './transferPresentation.js';
 
 export const PROCESS_SERIES=[
+ ['rulesApplied','Rules applied','#6975a9'],
  ['existing',transferLabels.existing,'#8796a4'],
  ['posted',transferLabels.posted,'#216e39'],
  ['partial',transferLabels.partial,'#a06b27'],
@@ -17,6 +18,15 @@ export const PROCESS_SERIES=[
 ];
 export const processingLabels=Object.fromEntries(PROCESS_SERIES.map(([key,label])=>[key,label]));
 
+export function captureMetrics(items,range={}){
+ let total=0,rulesApplied=0;
+ for(const item of items)for(const [day,counts] of Object.entries(item.daily_counts||{})){
+  if(range.from&&day<range.from||range.to&&day>range.to)continue;
+  total+=counts.total;rulesApplied+=counts.rules_applied;
+ }
+ return {total,rulesApplied,withoutRules:total-rulesApplied};
+}
+
 export const isAlreadyMapped=row=>(row.qboPosting?.source_status||row.qboPosting?.status)==='linked'&&row.qboPosting.receipts?.length>0||row.existingMapped===true||/^Existing QBO match corroborated/i.test(row.originalStatus||row.status||'');
 
 export function processingMetrics(groups,reviews={},unclassified=[],month='',history=[]){
@@ -24,7 +34,7 @@ export function processingMetrics(groups,reviews={},unclassified=[],month='',his
  for(const entry of base.entries){if(seen.has(entry.id))continue;seen.add(entry.id);
   const approval=ownerMetrics([entry],reviews,'',history);
   const originalPosting=entry.source.qboPosting,posting=originalPosting&&{...originalPosting,status:originalPosting.source_status||originalPosting.status};
-  const bucket=posting?.status==='posted'&&posting.receipts?.length?'posted':['partial','uncertain','executing'].includes(posting?.status)?'partial':entry.decision==='Not a transfer'?'excluded':isAlreadyMapped(entry.source)?'existing':entry.decision==='Reviewed'?(approval.approvedUnchanged?'approvedUnchanged':approval.approvedWithHumanInput?'approvedWithInput':'approvalUnknown'):['Held for review','Check again later','Manual Processing'].includes(entry.decision)?'manual':entry.decision==='Candidate rejected'?'limited':entry.state==='matched'&&!entry.conflict?'enginePending':['matched','suggested'].includes(category(entry.source))?'suggestions':'limited';
+  const bucket=entry.source.rulesApplied===true?'rulesApplied':posting?.status==='posted'&&posting.receipts?.length?'posted':['partial','uncertain','executing'].includes(posting?.status)?'partial':entry.decision==='Not a transfer'?'excluded':isAlreadyMapped(entry.source)?'existing':entry.decision==='Reviewed'?(approval.approvedUnchanged?'approvedUnchanged':approval.approvedWithHumanInput?'approvedWithInput':'approvalUnknown'):['Held for review','Check again later','Manual Processing'].includes(entry.decision)?'manual':entry.decision==='Candidate rejected'?'limited':entry.state==='matched'&&!entry.conflict?'enginePending':['matched','suggested'].includes(category(entry.source))?'suggestions':'limited';
   if(bucket==='posted'&&approval.approvedUnchanged)postedUnchanged++;
   entries.push({...entry,bucket});
  }
@@ -32,9 +42,9 @@ export function processingMetrics(groups,reviews={},unclassified=[],month='',his
  const counts=Object.fromEntries(PROCESS_SERIES.map(([key])=>[key,entries.filter(e=>e.bucket===key).length]));
  const months=[...new Set(entries.map(e=>e.source.date?.slice(0,7)).filter(Boolean))].sort().map(month=>({month,total:entries.filter(e=>e.source.date?.startsWith(month)).length}));
  const banks=[...new Set(entries.map(e=>String(e.source.account||'Unknown')))].sort().map(account=>({account,total:entries.filter(e=>String(e.source.account||'Unknown')===account).length}));
- const workEntries=entries.filter(e=>!['existing','excluded'].includes(e.bucket));
+ const workEntries=entries.filter(e=>!['rulesApplied','existing','excluded'].includes(e.bucket));
  const types=['Interbank','Intercompany','Needs classification','Unclassified'].map(kind=>{const selected=workEntries.filter(e=>e.source.kind===kind);return {key:kind,label:({'Interbank':'Between own bank accounts','Intercompany':'Between companies','Needs classification':'Transfer type needs review','Unclassified':'Transfer type not identified'})[kind]||kind,total:selected.length,...Object.fromEntries(['matched','suggested','missing'].map(state=>[state,selected.filter(e=>matchState(e.source)===state).length]))};}).filter(g=>g.total);
- return {entries,counts,total:entries.length,processed:workEntries.length,postedUnchanged,banks,months,types,workEntries};
+ return {entries,counts,total:entries.length,withoutRules:entries.length-counts.rulesApplied,processed:workEntries.length,postedUnchanged,banks,months,types,workEntries};
 }
 
 export const percentage=(count,total)=>total?(count/total*100).toFixed(1).replace(/\.0$/,''):'0';

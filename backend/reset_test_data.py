@@ -23,7 +23,13 @@ TABLES = {
     'request_logs', 'notification_reads', 'notification_outbox',
     'pending_observation_batches', 'pending_observations', 'qbo_fetches',
     'collaboration_notes', 'mention_notifications', 'statement_transactions',
+    # Bank capture mappings created from customers.json (the rows listed under
+    # "Pending transactions captured by the AV extension"). They are recreated by
+    # `python -m backend.manage sync-config` or a backend restart.
+    'pending_bank_mappings',
 }
+RESTORE_HINT = ('Bank capture mappings were cleared. Before capturing again run '
+                '`python -m backend.manage sync-config` (or restart the backend) to recreate them from customers.json.')
 
 
 def reset(storage, apply=False):
@@ -50,7 +56,7 @@ def reset(storage, apply=False):
         remaining={t.name:db.execute(select(func.count()).select_from(t)).scalar_one() for t in tables}
         if any(remaining.values()):
             raise RuntimeError('Reset verification failed. Changes have been rolled back; the backup is retained.')
-    return {'cleared': counts, 'verified_empty':remaining,'backup': str(backup)}
+    return {'cleared': counts, 'verified_empty':remaining,'backup': str(backup),'next_step':RESTORE_HINT}
 
 
 def main():

@@ -25,7 +25,7 @@ def test_passive_scope_opt_in_validation_idempotency_and_no_qbo_requests(admin,m
     assert ingest(admin,body).json()['unchanged']==1
     status=admin.get(PREFIX+'/status').json();assert status['passive_capture']['ready']
     assert [(s['realm_id'],[b['qbo_bank_account_id'] for b in s['banks']]) for s in status['passive_capture']['scopes']]==[('123456789',['567'])]
-    assert status['items'][0]['source']=='Passive QBO browser responses'
+    assert status['items'][0]['source']=='AV extension'
     matched=admin.post(PREFIX+'/match',json={'company_id':co['id'],'capture_method':'PASSIVE_QBO_BROWSER','automatic':True})
     assert matched.status_code==200,matched.text
     from backend.app.services.jobs import claim

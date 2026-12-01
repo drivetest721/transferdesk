@@ -62,6 +62,11 @@ class ReconciliationEngine(LoadersMixin, ReferencesMixin, MatchingMixin, Scoring
         return self
 
     def match(self):
+        # Retain rule rows for source totals/registers, but never offer them as
+        # either side of an interbank/intercompany candidate.
+        received,focus=self.transactions,self.focus
+        self.transactions=[t for t in received if not t.get('rules_applied')]
+        self.focus=[t for t in focus if not t.get('rules_applied')]
         self.interbank_pairs = self.possible_pairs(self.transactions,self.FOCUS_COMPANY,'Interbank',2)
         # Human reviews are never imported as posting approvals.
         self.apply_decisions(self.interbank_pairs,{})
@@ -69,6 +74,7 @@ class ReconciliationEngine(LoadersMixin, ReferencesMixin, MatchingMixin, Scoring
         self.apply_decisions(self.intercompany_pairs,{})
         self.all_pairs = self.interbank_pairs + self.intercompany_pairs
         self.tables, self.unclassified = self.build_review_tables()
+        self.transactions,self.focus=received,focus
         return self
 
     def result(self):

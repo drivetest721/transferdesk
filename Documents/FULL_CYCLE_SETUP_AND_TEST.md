@@ -69,16 +69,16 @@ The launcher prints `http://<server-ip>:8000`. Other machines open that address.
 ## 4. Capture
 
 1. In QBO, open the company through **Switch company** (the URL shows `companyId=...`). The extension remembers that company for the tab; capture refuses data whose company it cannot identify.
-2. Open **Banking → For review** for a mapped bank, clear search/date filters, open **Inspect** and keep it open.
-3. In the extension tick the confirmation and **Start capture**. *Company / realm* must show the right company.
-4. Refresh QBO. Each bank you open is captured in its own sweep; status ends **SYNCED** (complete) or **PARTIAL**. Repeat for every bank and every company.
-5. All rows are stored, including rule-applied rows (`ruleId`, `ruleName`, `categorySource` are kept for later exclusion rules). Currently all rows are matched.
+2. Open **Banking → For review** for a mapped bank and clear search/date filters. DevTools / Inspect is **not** needed.
+3. In the extension tick the confirmation and **Start capture**. *Company / realm* must show the right company. The rows already on screen are saved at once.
+4. Page through the list (›) and open the other banks. Each bank is captured in its own sweep; status ends **SYNCED** (complete) or **PARTIAL**. Repeat for every bank and every company.
+5. All rows are stored, including rule-applied rows. `ruleId`, `ruleName` and explicit rule `categorySource` evidence identify rows that bypass interbank/intercompany matching. Total received = Rules applied + Without rules. See [Rule-based processing](RULE_BASED_PROCESSING.md).
 
 If capture stops with an *Unsupported response / Top-level keys …* message, or **Unrecognized QBO banking responses** lists paths, the real QBO response shape differs from the supported one. Send those key names and paths (no values, cookies or headers) so an adapter can be added.
 
 ## 5. Match, review, post
 
-1. Matching starts automatically after complete captures (or **Find transfers from pending imports**). Check the company period allows the dates.
+1. Matching starts after complete captures when **Automatically process complete captures for this company** is enabled. Use **Process transactions** to start manually with available observations. Rule-applied rows remain counted but bypass matching. Check the company period allows the dates.
 2. Transfers page: open each candidate, check both sides and the match checks, edit AV_ descriptions, approve.
 3. Posting prerequisites: both banks have posting links (created by sync), Manager posting allowance in Team, open local period, QBO close date earlier than the transfer date.
 4. Drawer → **Check QBO books** → choose create/link → prepare preview.
@@ -108,3 +108,10 @@ If capture stops with an *Unsupported response / Top-level keys …* message, or
 - Matching runs, transactions and transfers carry a `source_system` column (migration `0016_source_system`):
   `AV_EXTENSION` (passive capture by the extension), `QBO_JSON_IMPORT`, `MOCK_BROWSER`, `FILE_UPLOAD` (uploaded statements), or `MIXED` for a run combining sources.
   Example: `SELECT * FROM match_candidates WHERE source_system='AV_EXTENSION';`
+
+## How capture works without DevTools (extension 1.1.0)
+
+- `qbo-hook.js` runs inside QBO pages (`https://qbo.intuit.com/*`) from page start. It wraps the page's `fetch`/`XMLHttpRequest` and copies only the allowlisted `getTransactions`/`getInitialData` responses. It never sends, changes, delays or replays a request and never reads headers, cookies or request bodies.
+- Copies stay in the page until **Start capture**; then the latest pages already loaded are saved, and new pages are saved as QBO loads them.
+- After installing or reloading the extension, press F5 once on any QBO tab that was already open (Chrome adds the scripts only to pages loaded afterwards).
+- Chrome now shows the extension can "read and change your data on qbo.intuit.com"; this is required for in-page capture.

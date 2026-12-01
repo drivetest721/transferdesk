@@ -33,7 +33,7 @@ async function detect(tabId,url,loading=false){
  const context=pageContext(url);
  if(context.mode==='mock'&&loading){revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('snapshot:'+tabId);return setState(tabId,{mode:'mock',status:'WAITING FOR DATA'});}
  if(context.mode==='live-disabled'&&context.banking&&(await read('passive:'+tabId))){if(loading){await setState(tabId,{mode:'passive',status:'WAITING FOR DATA',error:'Refresh observed. Waiting for verified pending response pages.'});}return;}
- if(context.mode==='live-disabled'&&context.banking){await setState(tabId,{mode:'passive',status:'CONNECTED',error:'Capture is stopped. Open Inspect, then select Start capture.'});return;}
+ if(context.mode==='live-disabled'&&context.banking){await setState(tabId,{mode:'passive',status:'CONNECTED',error:'Capture is stopped. Select Start capture.'});return;}
  if(context.mode!=='mock'){if(await read('passive:'+tabId))await stopPassive(tabId);revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('snapshot:'+tabId);return setState(tabId,{mode:context.mode,status:context.mode==='live-disabled'&&context.banking?'LIVE COLLECTION NOT AUTHORIZED':'WAITING FOR BANKING PAGE',error:context.mode==='live-disabled'?'Real QBO collection is disabled. No page data or credentials are accessed.':''});}
 }
 async function trackRealm(tabId,url){
@@ -61,7 +61,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if(message.type==='PASSIVE_STOP'){await stopPassive(tab.id);return {status:'CONNECTED',mode:'passive',error:'Passive response capture stopped.'};}
   if(message.type==='SYNC_PASSIVE_NOW'){
    if(!(await read('passive:'+tab.id)))throw Error('Start passive capture on this tab first.');
-   const event=await read('passive-snapshot:'+tab.id);if(!event)throw Error('No verified pending response captured. Keep Inspect open and refresh QBO manually.');
+   const event=await read('passive-snapshot:'+tab.id);if(!event)throw Error('No verified pending response captured yet. Open the For review list of the bank in QBO.');
    await syncPassive(tab.id,event,true);return await read('tab:'+tab.id);
   }
   if(message.type==='GET_BROWSER_STATUS'){
@@ -92,28 +92,29 @@ async function configurePassive(tabId){
  port?.postMessage({type:'CONFIG',enabled:true,scopes:scope.scopes,tab_realm:realm});
  const company=scope.scopes.find(s=>s.realm_id===realm);
  const where=!realm?'Company not identified yet: open it through Switch company (URL shows companyId=...), then go to Banking.':!company?`Company ${realm} is not configured for capture.`:`Company ${company.company} (${realm}).`;
- await setState(tabId,{status:port?'WAITING FOR DATA':'WAITING FOR DEVTOOLS',mode:'passive',company:company?.company,realm_id:realm||'',error:(port?'On For review, clear filters and refresh QBO manually. ':'Open Inspect / DevTools, then refresh QBO manually. ')+where});
+ await setState(tabId,{status:port?'WAITING FOR DATA':'WAITING FOR QBO PAGE',mode:'passive',company:company?.company,realm_id:realm||'',error:(port?'On For review, clear filters; rows already shown are saved, then page through with ›. ':'Refresh the QBO page once (F5) so the extension can read it. ')+where});
 }
 async function stopPassive(tabId){await chrome.storage.session.remove(['passive:'+tabId,'passive-snapshot:'+tabId]);await setState(tabId,{status:'CONNECTED',mode:'passive',error:'Passive response capture stopped.'});}
 async function syncPassive(tabId,event,manual=false){
  const armed=await read('passive:'+tabId);if(!armed||!scopeAllows(armed.scopes,event.realm_id,event.qbo_bank_account_id))throw Error('Observed response does not belong to a configured company and bank.');
  const tab=await chrome.tabs.get(tabId),revision=(revisions.get(tabId)||0)+1;revisions.set(tabId,revision);
- const source={text:event.text,realm_id:event.realm_id,qbo_bank_account_id:event.qbo_bank_account_id,ready:true,mode:'passive',acquisition:'devtools-response',url:tab.url};
+ const source={text:event.text,realm_id:event.realm_id,qbo_bank_account_id:event.qbo_bank_account_id,ready:true,mode:'passive',acquisition:'page-response',url:tab.url};
  parseFixture(source.text);await write('passive-snapshot:'+tabId,source);
  // Capture only: matching is started manually in the application for now.
  return shared.run(source,{manual,autoMatch:false,notify:state=>{if(revisions.get(tabId)===revision)setState(tabId,state).catch(()=>{});}});
 }
+// Each QBO page (top frame) connects from qbo-capture.js; no DevTools needed.
 chrome.runtime.onConnect.addListener(port=>{
- if(port.name!=='passive-qbo'||port.sender?.url!==chrome.runtime.getURL('devtools.html')){port.disconnect();return;}
- let tabId;
+ const sender=port.sender;
+ if(port.name!=='passive-qbo-page'||sender?.id!==chrome.runtime.id||!sender.tab||sender.frameId!==0||pageContext(sender.url||'').mode!=='live-disabled'){port.disconnect();return;}
+ const tabId=sender.tab.id;passivePorts.set(tabId,port);
  port.onMessage.addListener(message=>{(async()=>{
+  if(passivePorts.get(tabId)!==port)throw Error('Unregistered QBO page observer');
   if(message.type==='HELLO'){
-   if(!Number.isInteger(message.tab_id))throw Error('Invalid inspected tab');tabId=message.tab_id;passivePorts.set(tabId,port);await configurePassive(tabId);return;
-  }
-  if(tabId==null||passivePorts.get(tabId)!==port)throw Error('Unregistered DevTools observer');
-  if(message.type==='NAVIGATED'){
-   revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('passive-snapshot:'+tabId);
-   if(message.realm&&/^\d{1,40}$/.test(message.realm))await write('realm:'+tabId,message.realm);else if(message.left_qbo)await chrome.storage.session.remove('realm:'+tabId);
+   if(/^\d{1,40}$/.test(String(message.realm||'')))await write('realm:'+tabId,message.realm);
+   // Answer at once from the saved scope so early QBO responses are not missed; then refresh it.
+   const armed=await read('passive:'+tabId),realm=await read('realm:'+tabId)||null;
+   port.postMessage(armed?{type:'CONFIG',enabled:true,scopes:armed.scopes,tab_realm:realm}:{type:'CONFIG',enabled:false,tab_realm:realm});
    await configurePassive(tabId);return;
   }
   if(message.type==='REALM'){if(/^\d{1,40}$/.test(String(message.realm||''))&&(await read('realm:'+tabId))!==message.realm){await write('realm:'+tabId,message.realm);await configurePassive(tabId);}return;}
@@ -121,6 +122,7 @@ chrome.runtime.onConnect.addListener(port=>{
   if(message.type==='UNRECOGNIZED'){const list=await read('unrecognized:'+tabId)||[];const path=String(message.path||'').slice(0,200);if(path&&!list.includes(path)&&list.length<10)await write('unrecognized:'+tabId,[...list,path]);return;}
   if(message.type==='CAPTURE_ERROR'){await stopPassive(tabId);await setState(tabId,{status:'ERROR',mode:'passive',error:String(message.error||'Response validation failed').slice(0,500)});return;}
   if(message.type==='CAPTURE')await syncPassive(tabId,message.event);
- })().catch(async error=>{if(tabId!=null){await stopPassive(tabId).catch(()=>{});await setState(tabId,{status:'ERROR',mode:'passive',error:error.message});}});});
- port.onDisconnect.addListener(()=>{if(tabId!=null&&passivePorts.get(tabId)===port){passivePorts.delete(tabId);revisions.set(tabId,(revisions.get(tabId)||0)+1);chrome.storage.session.remove('passive-snapshot:'+tabId);setState(tabId,{status:'WAITING FOR DEVTOOLS',mode:'passive',error:'Inspect closed or observer disconnected. Reopen Inspect and refresh manually.'}).catch(()=>{});}});
+ })().catch(async error=>{await stopPassive(tabId).catch(()=>{});await setState(tabId,{status:'ERROR',mode:'passive',error:error.message}).catch(()=>{});});});
+ // A reload or navigation disconnects the old page; the new page connects again.
+ port.onDisconnect.addListener(()=>{if(passivePorts.get(tabId)===port)passivePorts.delete(tabId);});
 });

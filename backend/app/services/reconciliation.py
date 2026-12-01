@@ -46,6 +46,16 @@ def process_run(storage,run):
     validate_loaded_accounts(storage,batch,engine)
     from .posting_execution import reserve_known_observations
     reserve_known_observations(storage,engine.transactions,run['id'])
+    if batch.get('source_kind')=='pending_observations':
+        from ..pending_rules import rule_applied
+        pending_files={str(Path(f['path'])):f for f in batch['files']}
+        for transaction in engine.transactions:
+            source=pending_files.get(transaction['file'])
+            index=transaction['source_row']-2
+            if source and 0<=index<len(source.get('pending_rows',[])):
+                observation=source['pending_rows'][index]
+                transaction['pending_observation']=observation
+                transaction['rules_applied']=rule_applied(observation)
     ensure_period_access(storage,[t['company'] for t in engine.transactions],[(t['company'],t['date']) for t in engine.transactions])
     result=engine.match().result()
     if batch.get('source_kind')=='pending_observations':
@@ -62,6 +72,9 @@ def process_run(storage,run):
             row['pendingObservation']=identities.get(row['sourceId'])
             row['otherPendingObservation']=identities.get(row.get('counterpartId'))
             row['postingApproved']=False
+        rule_count=sum(bool(t.get('rules_applied')) for t in engine.focus)
+        result.summary['rules_applied']=rule_count
+        result.summary['without_rules']=len(engine.focus)-rule_count
     # Record where every transaction and transfer came from (e.g. AV_EXTENSION).
     from ..source_systems import for_transaction,combined
     by_id={}

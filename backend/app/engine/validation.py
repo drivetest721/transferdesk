@@ -42,7 +42,7 @@ def validate_pair_sets(engine):
         db.executemany('INSERT INTO tx VALUES(?,?,?,?,?,?,?,?,?,?)',[
             (t['id'],t['company'],t['account'],str(t['date']),t['cents'],t['account_type']=='Bank',t['currency'],
              '|'.join(sorted(engine.bank_transfer_references(t['description'],t['cents'])[0])),
-             engine.bank_transfer_references(t['description'],t['cents'])[1],bool(t.get('posting_reserved'))) for t in engine.transactions])
+             engine.bank_transfer_references(t['description'],t['cents'])[1],bool(t.get('posting_reserved') or t.get('rules_applied'))) for t in engine.transactions])
         db.execute('CREATE INDEX ix_cents_day ON tx(cents,day)')
         db.create_function('eligible_evidence',2,lambda a,b:int(engine.current_evidence_allows_pair(engine.by_id[a],engine.by_id[b])))
         predicate="""SELECT a.id,b.id FROM tx a JOIN tx b ON a.cents=-b.cents

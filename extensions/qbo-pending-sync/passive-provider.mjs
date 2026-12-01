@@ -36,8 +36,8 @@ function responseRealm(raw,data,url){
  return realms[0]??null;
 }
 
-// Accumulates only response bodies already delivered to the human-driven page.
-// No fetch, request replay, headers, cookies, script injection or browser commands.
+// Accumulates only response bodies already delivered to the human-driven page
+// (copied by qbo-hook.js). No fetch, request replay, headers, cookies or QBO actions.
 // scopes: [{realm_id, banks:[{qbo_bank_account_id, currency}]}] from the backend
 // configuration. One independent page sweep is kept per (company, bank).
 export class PassivePages{
@@ -93,7 +93,7 @@ export class PassivePages{
   const complete=!sweep.filtered&&sweep.rows.size===total;
   const snapshot={realmId:realm,qboAccountId:bank,totalTransactionsCount:total,offset:0,hasMore:!complete,paginationGaps:!complete,capturedAt:new Date(this.clock()).toISOString(),transactions:[...sweep.rows.values()]};
   const encoded=JSON.stringify(snapshot);if(new TextEncoder().encode(encoded).length>PASSIVE_MAX)throw Error('Accumulated capture exceeds 16 MB. Capture is not complete.');
-  return {text:encoded,realm_id:realm,qbo_bank_account_id:bank,ready:true,mode:'passive',acquisition:'devtools-response',complete,realm_source:observed?'response':'tab'};
+  return {text:encoded,realm_id:realm,qbo_bank_account_id:bank,ready:true,mode:'passive',acquisition:'page-response',complete,realm_source:observed?'response':'tab'};
  }
 }
 

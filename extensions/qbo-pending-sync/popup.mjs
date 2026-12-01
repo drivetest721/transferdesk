@@ -55,8 +55,8 @@ function nextStep(s){
  if(!onQbo(s))return 'Open QBO → Transactions → Bank transactions → Pending.';
  if(s.status==='ERROR')return 'Fix the message above, then Start capture again.';
  if(!s.tab_realm)return 'Open the company through Switch company in QBO so it can be identified.';
- if(!s.passive_armed)return 'Tick the box below, select Start capture, then press F5 on the QBO page.';
- if(s.observed==null)return 'Press F5 on the QBO page. Rows appear here as QBO loads them.';
+ if(!s.passive_armed)return 'Tick the box below and select Start capture. Rows already on screen are saved.';
+ if(s.observed==null)return s.status==='WAITING FOR QBO PAGE'?'Press F5 once on the QBO page (needed only after installing or reloading the extension).':'Open the For review list of a bank in QBO. Rows appear here as QBO loads them.';
  if(s.complete)return 'Complete ✓ All rows are saved in AccuVelocity. Next: pick another bank in QBO\'s account list and stay on Pending.';
  const left=Math.max(0,(s.declared??0)-s.observed),pages=Math.ceil(left/PAGE_SIZE);
  return `Open QBO's next page (›). ${left} row${left===1?'':'s'} left, about ${pages} page${pages===1?'':'s'}. Each page is saved as it loads.`;

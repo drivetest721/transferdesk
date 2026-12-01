@@ -80,21 +80,43 @@ test('actual QBO For review rows (structured statuses, timestamps, rule fields) 
  assert.equal(r.rule_id,'28');assert.equal(r.category_source,'Rule');assert.equal(r.assessment_status[1].status,'fail');assert.equal(r.enrichment_status.matching,'COMPLETE');
 });
 
-test('DevTools observer reads only allowlisted finished bodies, without headers, request bodies or requests',async()=>{
- const originalChrome=globalThis.chrome,originalFetch=globalThis.fetch;let finished,config;const sent=[];
- globalThis.fetch=()=>{throw Error('The passive observer must not issue HTTP requests');};
- globalThis.chrome={runtime:{lastError:null,connect:()=>({onMessage:{addListener:fn=>{config=fn;}},onDisconnect:{addListener:()=>{}},postMessage:message=>sent.push(message)})},devtools:{inspectedWindow:{tabId:1},network:{onNavigated:{addListener:()=>{}},onRequestFinished:{addListener:fn=>{finished=fn;}}}}};
+test('page observer captures only after Start capture, and saves pages already loaded',async()=>{
+ const originalFetch=globalThis.fetch;globalThis.fetch=()=>{throw Error('The page observer must not issue HTTP requests');};
  try{
-  await import('../../extensions/qbo-pending-sync/devtools.mjs?passive-test');config({type:'CONFIG',enabled:true,scopes,tab_realm:null});
-  const request=new Proxy({url,method:'POST'},{get(target,key){if(['headers','cookies','postData'].includes(key))throw Error('Credential/request data was accessed');return target[key];}});
-  finished({request,response:{status:200,content:{mimeType:'application/json',size:500}},getContent:callback=>callback(page(0,['a'],1),'')});
-  assert.equal(sent.at(-1).type,'CAPTURE');assert(sent.at(-1).event.complete);
-  finished({request:{url:'https://qbo.intuit.com/app/switchCompany?companyId=987654321',method:'GET'},response:{status:200,content:{mimeType:'text/html',size:1}},getContent:()=>{throw Error('Unrelated body read');}});
-  assert.deepEqual(sent.at(-1),{type:'REALM',realm:'987654321'});
-  finished({request:{url:'https://qbo.intuit.com/oauth/token',method:'POST'},response:{status:200,content:{mimeType:'application/json',size:1}},getContent:()=>{throw Error('Unrelated body read');}});
-  const manifest=JSON.parse(fs.readFileSync(new URL('../../extensions/qbo-pending-sync/manifest.json',import.meta.url)));
-  assert.equal(manifest.devtools_page,'devtools.html');assert(!manifest.permissions.includes('debugger'));assert(!manifest.permissions.includes('cookies'));assert(manifest.key);
- }finally{globalThis.chrome=originalChrome;globalThis.fetch=originalFetch;}
+  const {createObserver}=await import('../../extensions/qbo-pending-sync/page-observer.mjs');
+  const sent=[],observer=createObserver(m=>sent.push(m));
+  const json='application/json';
+  observer.response({url:'https://qbo.intuit.com/app/switchCompany?companyId=123456789',method:'GET',status:200,mime:'text/html',body:null});
+  assert.deepEqual(sent.at(-1),{type:'REALM',realm:'123456789'});
+  observer.response({url,method:'POST',status:200,mime:json,body:page(0,['a','b'])});
+  observer.response({url:'https://qbo.intuit.com/api/neo/v1/company/1/olb/ng/getBankFeedSettings',method:'GET',status:200,mime:json,body:null});
+  assert(!sent.some(m=>m.type==='CAPTURE'||m.type==='UNRECOGNIZED'),'nothing is sent before capture starts');
+  observer.config({type:'CONFIG',enabled:true,scopes,tab_realm:'123456789'});
+  assert.equal(sent.at(-1).type,'CAPTURE');assert(!sent.at(-1).event.complete);assert.equal(sent.at(-1).event.acquisition,'page-response');
+  observer.response({url,method:'POST',status:200,mime:json,body:page(2,['c'])});
+  assert(sent.at(-1).event.complete);
+  observer.response({url,method:'POST',status:200,mime:json,body:null,note:'too large'});
+  assert.equal(sent.at(-1).type,'CAPTURE_ERROR');
+  observer.config({type:'CONFIG',enabled:false});const before=sent.length;
+  observer.response({url,method:'POST',status:200,mime:json,body:page(0,['a'])});
+  assert(!sent.slice(before).some(m=>m.type==='CAPTURE'),'stopping capture stops sending');
+ }finally{globalThis.fetch=originalFetch;}
+});
+
+test('in-page hook copies allowlisted QBO responses without changing what the page receives',async()=>{
+ const vm=await import('node:vm');const events=[];
+ const body=page(0,['a']),live='https://qbo.intuit.com/api/neo/v1/company/123456789/olb/ng/getTransactions?reviewState=PENDING&accountId=567';
+ const nativeFetch=async input=>new Response(String(input).includes('getTransactions')?body:'{"secret":1}',{status:200,headers:{'content-type':'application/json'}});
+ const window={fetch:nativeFetch};
+ const context={window,document:{dispatchEvent:e=>events.push(JSON.parse(e.detail))},location:{href:'https://qbo.intuit.com/app/banking'},CustomEvent,URL,Request,Promise,JSON,String};
+ vm.runInNewContext(fs.readFileSync(new URL('../../extensions/qbo-pending-sync/qbo-hook.js',import.meta.url),'utf8'),context);
+ const response=await window.fetch(live);assert.equal(await response.text(),body,'the page still reads the full body');
+ await window.fetch('https://qbo.intuit.com/api/neo/v1/company/1/user/profile');
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(events.length,1);assert.equal(events[0].url,live);assert.equal(events[0].body,body);assert.equal(events[0].status,200);
+ const manifest=JSON.parse(fs.readFileSync(new URL('../../extensions/qbo-pending-sync/manifest.json',import.meta.url)));
+ assert.equal(manifest.devtools_page,undefined);assert(manifest.content_scripts.some(c=>c.world==='MAIN'&&c.js.includes('qbo-hook.js')&&c.run_at==='document_start'));
+ assert(!manifest.permissions.includes('debugger'));assert(!manifest.permissions.includes('cookies'));assert(!manifest.permissions.includes('webRequest'));assert(manifest.key);
 });
 
 test('the live QBO endpoint observed on 27 Nov 2026 is accepted and names its company in the path',()=>{
@@ -138,4 +160,10 @@ test('passive upload carries only fields the backend accepts (regression: extra 
  const allowed=['pending_view_confirmed','batch_id','captured_at','capture_method','company_id','realm_id','qbo_bank_account_id','source_file_digest','declared_total','observed_item_count','page_start','has_more','pagination_gaps','rows'];
  assert.deepEqual(Object.keys(payload).filter(k=>!allowed.includes(k)),[]);
  assert.equal(payload.rows[0].currency,'USD');assert.equal(payload.has_more,true);
+});
+
+test('every extension script parses (popup and background are not imported by other tests)',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const dir=new URL('../../extensions/qbo-pending-sync/',import.meta.url);
+ for(const name of fs.readdirSync(dir).filter(f=>/\.(mjs|js)$/.test(f)))execFileSync(process.execPath,['--check',new URL(name,dir).pathname.replace(/^\/([A-Za-z]:)/,'$1')]);
 });

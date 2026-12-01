@@ -26,6 +26,10 @@ def include_unmatched_entries(result, transactions):
                 'sheet':t.get('sheet'),'row':t.get('source_row'),'sha256':t.get('file_sha256'),
                 'origin':t.get('origin','Raw'),'ownership_verified':t.get('ownership_verified',False)}}})
         represented.add(t['id'])
+        if t.get('rules_applied'):
+            result['rows'][-1].update(rulesApplied=True,status='Rules applied',
+                reason='QBO rule evidence observed. Bypassed interbank and intercompany matching; book posting remains unknown.',
+                coding='Bypassed: QBO rule applied',approvalBlocked=True,classificationNeeded=False)
     summary=result.setdefault('summary',{})
     summary['includes_all_bank_entries']=True
     summary['transactions']=len(represented)

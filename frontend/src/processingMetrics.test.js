@@ -1,8 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {processingMetrics,timeEstimate,isAlreadyMapped} from './processingMetrics.js';
+import {processingMetrics,timeEstimate,isAlreadyMapped,captureMetrics} from './processingMetrics.js';
 import {demoDashboard} from '../test-fixtures/dashboardDemo.js';
 const group=(id,state='matched',extra={})=>{const source={id:id+'-candidate',sourceId:id,counterpartId:id+'-other',kind:'Interbank',date:'2026-06-10',account:'5354',matchStatus:state,score:state==='matched'?.95:state==='suggested'?.65:0,...extra};return {id,source,options:[source]};};
+
+test('received capture counts cover full banks and selected dates before processing',()=>{
+ const items=[{daily_counts:{'2026-06-10':{total:464,rules_applied:300},'2026-07-01':{total:20,rules_applied:5}}},{daily_counts:{'2026-06-10':{total:10,rules_applied:2}}}];
+ assert.deepEqual(captureMetrics(items),{total:494,rulesApplied:307,withoutRules:187});
+ assert.deepEqual(captureMetrics(items,{from:'2026-06-01',to:'2026-06-30'}),{total:474,rulesApplied:302,withoutRules:172});
+ assert.deepEqual(captureMetrics([]),{total:0,rulesApplied:0,withoutRules:0});
+});
+
+test('rule bypass reconciles received totals without posting or savings credit',()=>{
+ const result=processingMetrics([group('rule','unresolved',{rulesApplied:true}),group('plain'),group('recorded','matched',{existingMapped:true})]);
+ assert.equal(result.total,3);
+ assert.equal(result.counts.rulesApplied,1);
+ assert.equal(result.withoutRules,2);
+ assert.equal(result.total,result.counts.rulesApplied+result.withoutRules);
+ assert.equal(result.counts.existing,1);
+ assert.equal(result.processed,1);
+ assert.equal(result.workEntries[0].id,'plain');
+ assert.equal(Object.values(result.counts).reduce((a,b)=>a+b,0),3);
+ assert.equal(processingMetrics([group('rule','unresolved',{rulesApplied:true})],{},[],'2026-07').counts.rulesApplied,0);
+});
 
 test('visible unclassified entries count once as missing in dashboard totals and charts',()=>{
  const rows=[group('unknown','unresolved',{kind:'Unclassified',counterpartId:null})];
@@ -22,7 +42,7 @@ test('processing buckets reconcile and separate existing mappings, approvals and
  const unclassified=[{id:'unknown',date:'2026-07-01',account:'5504'},{id:'missing',date:'2026-06-10',account:'5354'}];
  const result=processingMetrics([...rows,rows[0],{...rows[0],source:{...rows[0].source,kind:'Intercompany'}}],reviews,unclassified);
  assert.equal(result.total,8);assert.equal(result.processed,7);
- assert.deepEqual(result.counts,{existing:1,posted:0,partial:0,excluded:0,approvedUnchanged:1,approvedWithInput:1,enginePending:1,suggestions:1,limited:2,manual:0,approvalUnknown:1});
+ assert.deepEqual(result.counts,{rulesApplied:0,existing:1,posted:0,partial:0,excluded:0,approvedUnchanged:1,approvedWithInput:1,enginePending:1,suggestions:1,limited:2,manual:0,approvalUnknown:1});
  assert.equal(Object.values(result.counts).reduce((a,b)=>a+b,0),result.total);
  assert.equal(result.counts.existing+result.processed,result.total);
  assert.equal(result.banks.reduce((a,b)=>a+b.total,0),result.total);

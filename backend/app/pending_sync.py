@@ -19,9 +19,30 @@ from .database import (pending_mappings as mappings,pending_tokens as tokens,pen
 from .auth import COOKIE,public_user
 from .audit import event
 from .storage import now
+from .pending_rules import rule_applied
 
 PREFIX='/api/qbo/pending-observations'
 router=APIRouter(prefix=PREFIX)
+
+
+def processing_setting(storage,company_id):
+    from .preferences import workspace
+    return workspace(storage,'pending_processing_'+company_id,{'automatic':True})
+
+
+class ProcessingSettings(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    company_id:str
+    automatic:bool
+    expected_version:int=Field(ge=0)
+
+
+@router.post('/processing-settings')
+def set_processing(request:Request,body:ProcessingSettings):
+    check_company(request.app.state.storage,request.state.user,body.company_id)
+    from .preferences import save_workspace
+    return save_workspace(request,'pending_processing_'+body.company_id,{'automatic':body.automatic},body.expected_version)
+
 MAX_BYTES=4*1024*1024
 def digest(value):return hashlib.sha256(value.encode()).hexdigest()
 def encoded(value):return json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=True)
@@ -422,7 +443,14 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
             counts={key:sum(r['accept_type']==key for r in visible) for key in ('ADD','MATCH','TRANSFER') if any(r['accept_type']==key for r in visible)}
             filtered=[r for r in visible if not accept_type or r['accept_type']==accept_type]
             stale=bool(latest and datetime.fromisoformat(latest['captured_at'])<utc()-timedelta(hours=24))
-            items.append({**dict(m),'company':co['code'],'bank':bank['name'],'currency':bank['currency'] or '','account':bank['last_four'],'source':('Passive QBO browser responses' if latest and latest.get('capture_method')=='PASSIVE_QBO_BROWSER' else 'Mock browser observations' if latest and latest.get('capture_method')=='MOCK_BROWSER' else 'User-supplied pending JSON'),'capture_method':latest.get('capture_method') if latest else None,'as_of':latest['captured_at'] if latest else None,'observed':latest['observed_item_count'] if latest else None,'declared':latest['declared_total'] if latest else None,'complete':latest['result']['complete'] if latest else None,'coverage':latest['result']['reason'] if latest else 'Unknown / Not synced','stale':stale,'retained_observations':len(staged),'accept_types':counts,'rows':filtered[:100],'error_count':latest['result']['rejected'] if latest else None,'match_run_id':latest['result'].get('match_run_id') if latest else None})
+            items.append({**dict(m),'company':co['code'],'bank':bank['name'],'currency':bank['currency'] or '','account':bank['last_four'],'source':('Not captured yet' if not latest else 'AV extension' if latest.get('capture_method')=='PASSIVE_QBO_BROWSER' else 'Mock browser observations' if latest.get('capture_method')=='MOCK_BROWSER' else 'User-supplied pending JSON'),'capture_method':latest.get('capture_method') if latest else None,'as_of':latest['captured_at'] if latest else None,'observed':latest['observed_item_count'] if latest else None,'declared':latest['declared_total'] if latest else None,'complete':latest['result']['complete'] if latest else None,'coverage':latest['result']['reason'] if latest else 'Unknown / Not synced','stale':stale,'retained_observations':len(staged),'accept_types':counts,'rows':filtered[:100],'error_count':latest['result']['rejected'] if latest else None,'match_run_id':latest['result'].get('match_run_id') if latest else None})
+            rules_count=sum(rule_applied(r) for r in visible)
+            items[-1].update(customer_id=co['customer_id'],rules_applied=rules_count,without_rules=len(visible)-rules_count,processing=processing_setting(storage,co['id']))
+            days={}
+            for row in visible:
+                day=days.setdefault(row['txn_date'],{'total':0,'rules_applied':0})
+                day['total']+=1;day['rules_applied']+=int(rule_applied(row))
+            items[-1]['daily_counts']=days
     return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'passive_capture':passive_policy(storage,user),'live_capture_enabled':passive_policy(storage,user)['ready'],'mock_browser_enabled':os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()=='true','qbo_write_back':False}
 
 
@@ -447,6 +475,8 @@ def match_pending(request:Request,body:MatchBody):
         policy=passive_policy(storage,user)
         if not any(scope['company_id']==body.company_id for scope in policy['scopes']):raise HTTPException(403,'Passive matching scope is unavailable.')
     focus=check_company(storage,user,body.company_id)
+    if body.automatic and not processing_setting(storage,body.company_id)['value']['automatic']:
+        return {'run_id':None,'skipped':True,'reason':'Automatic processing is disabled for this company.'}
     from .registry import list_registry
     from .company_periods import ensure_period_access
     registry=list_registry(storage)
@@ -490,7 +520,7 @@ def match_pending(request:Request,body:MatchBody):
     if not any(f['company_id']==focus['id'] for f in files):raise HTTPException(409,'No recent pending observations for this company; import a current fixture first')
     try:ensure_period_access(storage,[co for co,_ in all_rows],all_rows)
     except ValueError as exc:raise HTTPException(409,str(exc))
-    fingerprint=digest(encoded([focus['id'],[(f['company_id'],f['bank_account_id'],f['company_version'],f['account_version'],f['sha256'],[(r['source_pending_id'],digest(encoded({k:v for k,v in r.items() if k not in ('captured_at','batch_id','source_file_digest')}))) for r in f['pending_rows']]) for f in files]]))
+    fingerprint=digest(encoded(['rule-bypass-v1',focus['id'],[(f['company_id'],f['bank_account_id'],f['company_version'],f['account_version'],f['sha256'],[(r['source_pending_id'],digest(encoded({k:v for k,v in r.items() if k not in ('captured_at','batch_id','source_file_digest')}))) for r in f['pending_rows']]) for f in files]]))
     # Serialize materialization, preventing concurrent duplicate run/review sets.
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)

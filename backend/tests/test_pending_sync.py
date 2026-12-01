@@ -25,7 +25,7 @@ def setup(client):
     return a,b,ba,bb
 
 def payload(co,realm='realm-a',external='567',amount='-15000.00',suffix='0143',identifier='9448:ofx'):
-    return {'batch_id':uuid.uuid4().hex,'company_id':co['id'],'realm_id':realm,'qbo_bank_account_id':external,'source_file_digest':'a'*64,'captured_at':datetime.now(timezone.utc).isoformat(),'capture_method':'USER_SUPPLIED_QBO_JSON','declared_total':1,'observed_item_count':1,'rows':[{'source_pending_id':identifier,'txn_date':'2026-06-10','amount':amount,'currency':'USD','orig_description':f'Transfer to CHECKING xxx{suffix}' if amount.startswith('-') else f'Transfer from CHECKING xxx{suffix}','accept_type':'ADD','category_source':'Rule','suggestion_confidence':'ReadyToGo','assessment_status':'NEEDS_REVIEW'}]}
+    return {'batch_id':uuid.uuid4().hex,'company_id':co['id'],'realm_id':realm,'qbo_bank_account_id':external,'source_file_digest':'a'*64,'captured_at':datetime.now(timezone.utc).isoformat(),'capture_method':'USER_SUPPLIED_QBO_JSON','declared_total':1,'observed_item_count':1,'rows':[{'source_pending_id':identifier,'txn_date':'2026-06-10','amount':amount,'currency':'USD','orig_description':f'Transfer to CHECKING xxx{suffix}' if amount.startswith('-') else f'Transfer from CHECKING xxx{suffix}','accept_type':'ADD','category_source':'','suggestion_confidence':'ReadyToGo','assessment_status':'NEEDS_REVIEW'}]}
 
 
 def test_mock_mode_is_opt_in_and_extended_observations_remain_unposted(admin,monkeypatch):
@@ -93,6 +93,64 @@ def test_automatic_mock_matching_does_not_mix_user_json_or_disabled_mock_data(ad
     assert admin.post(PREFIX+'/match',json={'company_id':a['id'],'automatic':True,'capture_method':'MOCK_BROWSER'}).status_code==409
 
 def ingest(client,body,**kwargs):return client.post(PREFIX+'/import',json=body,**kwargs)
+
+
+def test_rule_rows_bypass_both_matching_sides_and_remain_counted(admin):
+    a,b,_,_=setup(admin)
+    left=payload(a)
+    left['rows'].append({**left['rows'][0],'source_pending_id':'rule-row','rule_id':'rule-1'})
+    left.update(declared_total=2,observed_item_count=2)
+    assert ingest(admin,left).status_code==200
+    right=payload(b,'realm-b',amount='15000.00',suffix='5354')
+    right['rows'][0]['rule_name']='QBO transfer rule'
+    assert ingest(admin,right).status_code==200
+    status=admin.get(PREFIX+'/status',params={'company_id':a['id']}).json()['items'][0]
+    assert (status['observed'],status['rules_applied'],status['without_rules'])==(2,1,1)
+    assert status['customer_id']==a['customer_id']
+    assert status['daily_counts']=={'2026-06-10':{'total':2,'rules_applied':1}}
+    from backend.app.services.jobs import claim
+    from backend.app.services.reconciliation import process_run
+    storage=admin.app.state.storage
+    for co,expected in [(a,(1,1)),(b,(1,0))]:
+        response=admin.post(PREFIX+'/match',json={'company_id':co['id']})
+        assert response.status_code==200,response.text
+        process_run(storage,claim(storage))
+        identifier=response.json()['run_id']
+        summary=admin.get('/api/runs/'+identifier).json()['summary']
+        assert (summary['rules_applied'],summary['without_rules'])==expected
+        groups=admin.get('/api/runs/'+identifier+'/transactions').json()['items']
+        assert len(groups)==sum(expected)
+        assert all(g['source']['counterpartId'] is None for g in groups)
+        assert sum(g['source'].get('rulesApplied',False) for g in groups)==expected[0]
+    # Removing rule evidence makes the unchanged transfer eligible on a fresh run.
+    right.update(batch_id=uuid.uuid4().hex,captured_at=datetime.now(timezone.utc).isoformat())
+    right['rows'][0]['rule_name']=''
+    assert ingest(admin,right).status_code==200
+    response=admin.post(PREFIX+'/match',json={'company_id':a['id']})
+    process_run(storage,claim(storage))
+    groups=admin.get('/api/runs/'+response.json()['run_id']+'/transactions').json()['items']
+    assert any(g['source']['matchStatus']=='matched' for g in groups)
+
+
+def test_auto_processing_setting_blocks_automatic_but_allows_manual_runs(admin):
+    a,_,_,_=setup(admin)
+    assert ingest(admin,payload(a)).status_code==200
+    response=admin.post(PREFIX+'/processing-settings',json={'company_id':a['id'],'automatic':False,'expected_version':0})
+    assert response.status_code==200,response.text
+    assert admin.post(PREFIX+'/processing-settings',json={'company_id':a['id'],'automatic':True,'expected_version':0}).status_code==409
+    response=admin.post(PREFIX+'/match',json={'company_id':a['id'],'automatic':True})
+    assert response.json()['skipped'] and response.json()['run_id'] is None
+    assert admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()['run_id']
+
+
+@pytest.mark.parametrize('row,expected',[
+    ({'rule_id':'0'},False),({'rule_id':'-1'},False),({'accept_type':'MATCH','category_id':'1'},False),
+    ({'rule_id':'r1'},True),({'rule_name':'Transfer rule'},True),({'category_source':'Bank Rule'},True),
+    ({'category_source':'Manual'},False),
+])
+def test_rule_evidence_is_explicit(row,expected):
+    from backend.app.pending_rules import rule_applied
+    assert rule_applied(row)==expected
 
 def test_idempotent_distinct_observations_changes_and_no_posting(admin):
     a,b,_,_=setup(admin);body=payload(a);body['declared_total']=559

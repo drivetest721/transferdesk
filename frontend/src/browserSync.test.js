@@ -19,7 +19,7 @@ test('actual-shaped observations preserve dates, signed amounts and suggested me
 });
 
 test('opening a ready mock page imports observations and starts the existing matching endpoint',async()=>{
- const h=harness();await h.controller.run(event());assert.equal(h.calls.filter(c=>c.path==='/import').length,1);assert.equal(h.calls.find(c=>c.path==='/match').body.company_id,company);assert.equal(h.calls.find(c=>c.path==='/match').body.automatic,false);assert.equal(h.states.at(-1).status,'SYNCED');assert.equal(h.states.at(-1).mode,'mock');
+ const h=harness();await h.controller.run(event());assert.equal(h.calls.filter(c=>c.path==='/import').length,1);assert.equal(h.calls.find(c=>c.path==='/match').body.company_id,company);assert.equal(h.calls.find(c=>c.path==='/match').body.automatic,true);assert.equal(h.states.at(-1).status,'SYNCED');assert.equal(h.states.at(-1).mode,'mock');
 });
 
 test('loading waits, refreshes coalesce, and later refreshes can update freshness',async()=>{
@@ -31,8 +31,8 @@ test('same bank ID in different realms and switching banks select exact mappings
  const savings=source({qboAccountId:'568'});savings.transactions[0].qboAccountId='568';await h.controller.run(event(savings));assert.equal(h.calls.filter(c=>c.path==='/import').at(-1).body.qbo_bank_account_id,'568');assert.throws(()=>selectMapping(mappings,'missing','567'));assert.throws(()=>selectMapping([...mappings,mappings[0]],'realm-a','567'));
 });
 
-test('partial pages never report synced, but their new rows are matched right away',async()=>{
- for(const extra of [{totalTransactionsCount:559},{offset:1},{hasMore:true},{paginationGaps:true}]){const h=harness();await h.controller.run(event(source(extra)));assert.equal(h.states.at(-1).status,'PARTIAL');const match=h.calls.find(c=>c.path==='/match');assert(match&&match.body.automatic===false);}
+test('partial pages remain saved and wait for manual processing or complete coverage',async()=>{
+ for(const extra of [{totalTransactionsCount:559},{offset:1},{hasMore:true},{paginationGaps:true}]){const h=harness();await h.controller.run(event(source(extra)));assert.equal(h.states.at(-1).status,'PARTIAL');const match=h.calls.find(c=>c.path==='/match');assert.equal(match,undefined);}
 });
 
 test('duplicate IDs stop import, while equal amounts with distinct IDs survive',async()=>{
@@ -61,5 +61,5 @@ test('concurrent captures serialize; changed suggestion metadata is not skipped'
 test('live provider is disabled and QBO detection never collects page data',async()=>{
  assert.deepEqual(pageContext('https://qbo.intuit.com/app/banking'),{mode:'live-disabled',banking:true});assert.equal(pageContext('https://qbo.intuit.com.evil.invalid/app/banking').mode,'none');assert.equal(pageContext('http://localhost:8000/another/page').mode,'none');assert.equal(pageContext('http://localhost:8000/__qbo_mock__/').mode,'mock');
  const h=harness();await assert.rejects(h.controller.run({...event(),url:'https://qbo.intuit.com/app/banking'}),/NOT AUTHORIZED/);assert.equal(h.calls.length,0);assert.throws(()=>new FutureAuthorizedQBOProvider().collect_pending());
- const manifest=JSON.parse(fs.readFileSync(new URL('../../extensions/qbo-pending-sync/manifest.json',import.meta.url)));assert.deepEqual(manifest.permissions,['storage','tabs']);assert(!manifest.host_permissions.some(h=>h.includes('intuit')));assert(manifest.content_scripts.every(s=>s.matches.every(p=>p.includes('/__qbo_mock__/'))));
+ const manifest=JSON.parse(fs.readFileSync(new URL('../../extensions/qbo-pending-sync/manifest.json',import.meta.url)));assert.deepEqual(manifest.permissions,['storage','tabs']);assert(!manifest.host_permissions.some(h=>h.includes('intuit')));for(const s of manifest.content_scripts)assert(s.matches.every(p=>p.includes('/__qbo_mock__/'))||s.matches.every(p=>/^https:\/\/(\*\.)?qbo\.intuit\.com\/\*$/.test(p))&&['qbo-hook.js','qbo-capture.js'].includes(s.js.join()));
 });

@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {transferLegs,transferState,decisionFor,inTransferView,uniqueTransferGroups,TRANSFER_TILE_ORDER} from './transferPresentation.js';
 
+test('rule-applied source entries bypass the transfer review queues',()=>{
+ const row={id:'rule',source:{rulesApplied:true,matchStatus:'unresolved',score:0}};
+ for(const view of ['all','low_review','missing','ready','approved'])assert.equal(inTransferView(row,{},view),false);
+});
+
 test('confidence bands distinguish suggestions from human holds with exact boundaries',()=>{
  for(const [score,state] of [[.49,'low_review'],[.5,'low_review'],[.7499,'low_review'],[.75,'suggested'],[.9499,'suggested'],[.95,'matched']]){
   const group={id:'a',source:{matchStatus:'matched',score}};

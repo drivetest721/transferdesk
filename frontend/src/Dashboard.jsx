@@ -8,7 +8,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {request,post} from './api.js';
 import {referenceOutcomes} from './dashboard.js';
 import {transferLabels} from './transferPresentation.js';
-import {processingMetrics,processingLabels,percentage,timeEstimate} from './processingMetrics.js';
+import {processingMetrics,processingLabels,percentage,timeEstimate,captureMetrics} from './processingMetrics.js';
 import {InfoButton} from './Tooltips.jsx';
 import CustomSelect from './CustomSelect.jsx';
 import FieldLabel from './FieldLabel.jsx';
@@ -25,6 +25,7 @@ const elapsed=value=>value==null?'Not available':Math.abs(value)>=3600?(value/36
 
 
 export default function Dashboard({company,allCompanies=false,customerId,registry,profile}){
+ const [captures,setCaptures]=useState([]),[captureError,setCaptureError]=useState('');
  const [bench,setBench]=useState({}),[benchVersion,setBenchVersion]=useState(0),[benchError,setBenchError]=useState(''),[benchSaving,setBenchSaving]=useState(false);
  useEffect(()=>{let active=true;request('/api/preferences').then(value=>{if(active){setBench(value.dashboard_benchmarks||{});setBenchVersion(value.version);}}).catch(e=>{if(active)setBenchError(e.message);});return()=>{active=false;};},[]);
  const [state,setState]=useState({loading:true,groups:[],reviews:{},run:null,unclassified:[],latest:null,runs:[]}),[error,setError]=useState(''),[revision,setRevision]=useState(0),[selectedRun,setSelectedRun]=useState(''),[range,setRange]=useState({from:'',to:''});
@@ -58,16 +59,24 @@ export default function Dashboard({company,allCompanies=false,customerId,registr
  function benchmark(key,value){setBench(previous=>({...previous,[key]:value}));}
  async function saveBenchmarks(){setBenchSaving(true);setBenchError('');try{const saved=await post('/api/preferences/dashboard-benchmarks',{manualSeconds:manualValue===''?null:Number(manualValue),reviewSeconds:reviewValue===''?null:Number(reviewValue),expected_version:benchVersion});setBench(saved.dashboard_benchmarks||{});setBenchVersion(saved.version);}catch(e){setBenchError(e.message);}finally{setBenchSaving(false);}}
  const dates=metrics.entries.map(e=>e.source.date).filter(Boolean).sort();
+ useEffect(()=>{let active=true;setCaptures([]);setCaptureError('');
+  async function loadCaptures(){try{const result=await request('/api/qbo/pending-observations/status');if(active){setCaptures(result.items);setCaptureError('');}}catch(e){if(active){setCaptures([]);setCaptureError(e.message);}}}
+  loadCaptures();const timer=setInterval(loadCaptures,10000);return()=>{active=false;clearInterval(timer);};
+ },[company?.id,customerId,revision,allCompanies]);
+ const currentCaptures=captures.filter(i=>(allCompanies?i.customer_id===customerId:i.company_id===company?.id)&&i.observed!=null);
+ const liveCounts=!selectedRun&&currentCaptures.length>0;
+ const received=liveCounts?captureMetrics(currentCaptures,range):{total:metrics.total,rulesApplied:metrics.counts.rulesApplied,withoutRules:metrics.withoutRules};
  if(state.loading)return <section className="panel dashboard-empty" role="status">Loading the latest completed matching run...</section>;
  if(error)return <section className="error-message" role="alert">{error}<div className="admin-actions"><button className="button" onClick={()=>setRevision(r=>r+1)}>Retry</button></div></section>;
 
  const cards=[
-  ['Total bank entries',metrics.total,'Distinct source bank entries in the selected completed snapshots and dates. Includes ordinary payments and entries needing classification. Both actual bank legs count when present.','Bank entries in the selected dates','neutral'],
+  ['Total received',received.total,liveCounts?'Observed rows in the latest capture per bank within the selected dates. Partial captures count only observed rows.':'Distinct source bank entries in the selected completed snapshots and dates. Both actual bank legs count when present.',liveCounts?'Latest captured bank entries':'Bank entries in the selected dates','neutral'],
   [processingLabels.posted,metrics.counts.posted,'Accounting operations completed with verified QBO receipts. Existing linked entries are counted separately.','Verified in QuickBooks','green'],
   [processingLabels.partial,metrics.counts.partial,'A company operation remains unfinished or uncertain. Confirmed operations are preserved and are not posted again.','Review the unfinished posting','amber'],
   [processingLabels.excluded,metrics.counts.excluded,'Entries explicitly excluded by an accountant. Retained in the source total and excluded from new matching work.','Excluded from transfer matching','neutral'],
-  [processingLabels.existing,metrics.counts.existing,'Existing QBO mappings corroborated by the engine. Excluded from new matching work and time-saved credits.','Existing QuickBooks entry','neutral'],
-  ['Entries checked for matching',metrics.processed,'Transfer entries examined for new matching work: total minus entries already recorded in QuickBooks and entries explicitly marked Not a transfer. Includes successful matches, suggestions and manual cases; processed does not mean successfully matched.','Excludes existing entries and non-transfers','neutral'],
+  [processingLabels.rulesApplied,received.rulesApplied,'Captured entries with QBO rule evidence. Retained in total received and bypassed by both matching stages. Rule evidence does not confirm posting.','Bypassed interbank and intercompany matching','neutral'],
+  ['Without rules',received.withoutRules,'Total received minus rule-applied entries. These entries follow the matching workflow and existing accounting safeguards.','Eligible for processing checks','neutral'],
+  ['Entries checked for matching',metrics.processed,'Transfer entries examined for new matching work: total minus rule-applied entries, entries already recorded in QuickBooks and entries explicitly marked Not a transfer. Includes successful matches, suggestions and manual cases; processed does not mean successfully matched.','Excludes existing entries and non-transfers','neutral'],
   [processingLabels.enginePending,metrics.counts.enginePending,'New engine matches awaiting accountant acceptance, with no unresolved review or coding conflict.','Matching pair found; approval needed','neutral'],
   [processingLabels.approvedUnchanged,metrics.counts.approvedUnchanged,'New engine matches accepted by an accountant with the same counterpart and no recorded rejection or different selection. Existing QBO mappings are excluded.','Suggested match approved as shown','green'],
   [processingLabels.approvedWithInput,metrics.counts.approvedWithInput,'New work accepted after selecting a suggestion, changing or rejecting a match. Existing QBO mappings are excluded.','Matching choice or entry details changed','green'],
@@ -81,7 +90,9 @@ export default function Dashboard({company,allCompanies=false,customerId,registr
  return <div className="dashboard-page owner-dashboard processing-dashboard">
   <div className="dashboard-toolbar"><div><b>{allCompanies?'All Companies':company?.pseudoname||company?.name||'Selected company'}</b><span>{dates.length?`${date(dates[0],profile?.date_format)} - ${date(dates.at(-1),profile?.date_format)}`:'No entries in this selection'}</span></div><div className="dashboard-tools">{!allCompanies&&<label><FieldLabel text="Matching result"/><CustomSelect disabled={!state.run} value={state.run?.id||''} onChange={e=>{setSelectedRun(e.target.value);}}>{!state.run&&<option value="">{'\u2014'}</option>}{(state.runs||[]).map((run,index)=><option key={run.id} value={run.id}>{dateTime(run.created,profile?.timezone)}{run.file_count!=null?' | '+run.file_count+' files':''}{index===0?' | Latest':''}</option>)}</CustomSelect></label>}{allCompanies&&<span className="dashboard-scope-note">Latest completed result per company</span>}<TransferDateRange from={range.from} to={range.to} onChange={(from,to)=>setRange({from,to})}/><button className="button" onClick={()=>setRevision(r=>r+1)} aria-label="Refresh" data-tooltip="Refresh"><AppIcon name="refresh" size={18}/></button></div></div>
   {state.run&&state.latest&&!selectedRun&&state.latest.id!==state.run.id&&<div className="page-note page-note-warning">A newer run is {state.latest?.status}. The completed snapshot remains selected.</div>}
-  <div className={'dashboard-kpis'+(metrics.counts.approvalUnknown?' has-unknown':'')}>{cards.map(([label,value,help,caption,tone])=><Kpi key={label} label={label} value={count(value)} percent={percentage(value,metrics.total)} help={help} caption={caption} tone={tone}/>)}</div>
+  {captureError&&<p className="page-note" role="alert">Capture counts could not be refreshed: {captureError}. Showing completed-result counts.</p>}
+  <p className="page-note">{count(received.total)} total received = {count(received.rulesApplied)} rules applied + {count(received.withoutRules)} without rules. {liveCounts?'Received counts follow the latest captures, including rows awaiting processing. Other KPIs and charts follow completed matching results.':'Counts follow the selected completed result and dates.'}</p>
+  <div className={'dashboard-kpis'+(metrics.counts.approvalUnknown?' has-unknown':'')}>{cards.map(([label,value,help,caption,tone])=><Kpi key={label} label={label} value={count(value)} percent={percentage(value,['Total received','Rules applied','Without rules'].includes(label)?received.total:metrics.total)} help={help} caption={caption} tone={tone}/>)}</div>
   {/* <div className="dashboard-reconciliation"><b>{count(metrics.total)} total = {count(metrics.counts.existing)} entries already recorded in QuickBooks + {count(metrics.processed)} processed for new matching.</b>
   <span>New work = {count(metrics.counts.approvedUnchanged)} approved unchanged + {count(metrics.counts.approvedWithInput)} approved with input + {count(metrics.counts.enginePending)} engine matches to check + {count(metrics.counts.manual)} manual cases{metrics.counts.approvalUnknown?' + '+count(metrics.counts.approvalUnknown)+' approvals without selection details':''}.</span>
   </div> */}

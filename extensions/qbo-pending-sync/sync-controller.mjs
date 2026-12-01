@@ -17,7 +17,7 @@ export class SyncController{
   this.queues.set(key,pending);pending.finally(()=>{if(this.queues.get(key)===pending)this.queues.delete(key);}).catch(()=>{});return pending;
  }
  async sync(key,event,{manual,autoMatch,notify}){
-  const passive=event.mode==='passive'&&event.acquisition==='devtools-response',mode=passive?'passive':'mock',captureMethod=passive?'PASSIVE_QBO_BROWSER':'MOCK_BROWSER';
+  const passive=event.mode==='passive'&&event.acquisition==='page-response',mode=passive?'passive':'mock',captureMethod=passive?'PASSIVE_QBO_BROWSER':'MOCK_BROWSER';
   if(passive?pageContext(event.url).mode!=='live-disabled'||!pageContext(event.url).banking:pageContext(event.url).mode!=='mock')throw Error('LIVE COLLECTION NOT AUTHORIZED');
   if(!event.ready){notify({status:'WAITING FOR DATA',mode});return;}
   let record=await this.read(key)||{};
@@ -41,13 +41,12 @@ export class SyncController{
    record={fingerprint:hash,result,synced_at:this.clock(),match_error:false};await this.write(key,record);
    const summary={...result,status:result.complete?'SYNCED':'PARTIAL',mode,company:mapping.company,bank:mapping.bank,realm_id:mapping.realm_id,qbo_bank_account_id:mapping.qbo_bank_account_id,last_sync:new Date(record.synced_at).toISOString()};
    notify(summary);
-   // Match partial captures too (e.g. the first 50 of 464 rows), so transfers appear
-   // while the rest is still being paged in. Unchanged re-captures start nothing.
-   if(autoMatch&&result.observed>0&&(result.complete||result.inserted>0||result.updated>0)){
+   // Automatic processing waits for complete captures and respects saved company settings.
+   if(autoMatch&&result.observed>0&&result.complete){
     try{
      const refreshed=await this.api('/status');
-     const companyIds=[...new Set([mapping.company_id,...refreshed.items.filter(m=>m.customer_id===mapping.customer_id&&m.capture_method===captureMethod&&!m.stale&&m.observed>0).map(m=>m.company_id)])];
-     const runs=[];for(const company_id of companyIds)runs.push(await this.api('/match',{company_id,automatic:false,capture_method:captureMethod}));
+     const companyIds=[...new Set([mapping.company_id,...refreshed.items.filter(m=>m.customer_id===mapping.customer_id&&m.capture_method===captureMethod&&m.complete&&!m.stale&&m.observed>0).map(m=>m.company_id)])];
+     const runs=[];for(const company_id of companyIds)runs.push(await this.api('/match',{company_id,automatic:true,capture_method:captureMethod}));
      summary.match_runs=runs;record.result={...result,match_runs:runs};await this.write(key,record);notify(summary);
     }catch(error){record.match_error=true;await this.write(key,record);notify({...summary,status:'ERROR',stage:'matching',error:'Observations saved, but matching could not start: '+error.message});}
    }
