@@ -31,7 +31,7 @@ Use terminal 1:
 ```powershell
 cd C:\Customer\REAL\QBO
 .\.venv\Scripts\python.exe -m backend.manage migrate
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8004
 ```
 
 API: http://127.0.0.1:8000. Health check: http://127.0.0.1:8000/api/health. API documentation: http://127.0.0.1:8000/docs.

@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+env/
+.env
+auth/
+browser_profile/
+data/
+tokens.json
+debug/
+ms-playwright/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
