@@ -1,4 +1,4 @@
-// Use after matching-cycle-browser-check.cjs, against its disposable API 8001,
+// Use after matching-cycle-browser-check.cjs, against its disposable API 8012,
 // Vite 5174 and isolated Chrome 9223. No production data or external QBO access.
 const assert=require('assert');
 (async()=>{
@@ -16,7 +16,7 @@ const assert=require('assert');
  const click=async text=>{assert(await ev(`(()=>{const root=[...document.querySelectorAll('dialog[open]')].at(-1)||document;const b=[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(text)});if(!b||b.disabled)return false;b.click();return true;})()`),'Button unavailable: '+text);await settled();};
  const role=process.argv[2]||'manager';assert(['manager','viewer','reviewer','developer'].includes(role));
  if(role!=='manager'){
-  await ev(`(async()=>{const api=async(path,body)=>{const r=await fetch('http://127.0.0.1:8001'+path,{credentials:'include',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('QA role sign-in failed');};await api('/api/auth/logout',{});await api('/api/auth/login',{username:'pages-'+${JSON.stringify(role)},password:'Disposable-pages-role-pass-123'});})()`);
+  await ev(`(async()=>{const api=async(path,body)=>{const r=await fetch('http://127.0.0.1:8012'+path,{credentials:'include',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('QA role sign-in failed');};await api('/api/auth/logout',{});await api('/api/auth/login',{username:'pages-'+${JSON.stringify(role)},password:'Disposable-pages-role-pass-123'});})()`);
   const origin=await ev('performance.timeOrigin');await send('Page.reload');for(let n=0;n<120;n++){if(await ev(`performance.timeOrigin!==${origin}&&!!document.querySelector('.sidebar')`))break;await tick(100);}await settled();
  }
  await send('Runtime.enable');await send('Network.enable');

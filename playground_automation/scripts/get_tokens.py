@@ -94,7 +94,7 @@ def _lock_for(realm_id: str) -> threading.Lock:
         return _locks[realm_id]
 
 
-def visible_within(locator, timeout: int = 8000) -> bool:
+def visible_within(locator, timeout: int = 8012) -> bool:
     """Waits up to `timeout` ms for the locator to become visible instead of
     checking instantly -- Intuit's pages are SPAs that render asynchronously.
     """
@@ -105,7 +105,7 @@ def visible_within(locator, timeout: int = 8000) -> bool:
         return False
 
 
-def enabled_within(locator, timeout: int = 8000) -> bool:
+def enabled_within(locator, timeout: int = 8012) -> bool:
     """Waits up to `timeout` ms for the locator to become visible AND enabled.
     Used for the scope checkboxes, which render disabled until the selected
     app's keys/scopes finish loading asynchronously.
@@ -414,11 +414,11 @@ def connect_company() -> None:
                 # CAPTCHA (if shown) and OTP must be solved by hand -- never
                 # automated or bypassed.
                 otp_option = page.get_by_test_id("challengePickerOption_SMS_OTP")
-                if visible_within(otp_option, timeout=8000):
+                if visible_within(otp_option, timeout=8012):
                     otp_option.click()
 
                 otp_input = page.get_by_test_id("VerifyOtpInput")
-                if visible_within(otp_input, timeout=8000):
+                if visible_within(otp_input, timeout=8012):
                     otp = input("Enter the verification code sent to your phone: ").strip()
                     otp_input.fill(otp)
                     otp_input.press("Enter")
@@ -430,7 +430,7 @@ def connect_company() -> None:
                     )
 
                 # Automatically resume once authentication completes.
-                page.wait_for_url(re.compile(r"developer\.intuit\.com"), timeout=180000)
+                page.wait_for_url(re.compile(r"developer\.intuit\.com"), timeout=180120)
 
             set_browser_session_status(STATUS_CONNECTED)
 
@@ -444,7 +444,7 @@ def connect_company() -> None:
             if visible_within(app_picker, timeout=10000):
                 app_picker.click()
                 app_option = page.get_by_role("option", name=os.environ["INTUIT_APP"])
-                if visible_within(app_option, timeout=8000):
+                if visible_within(app_option, timeout=8012):
                     app_option.click()
                 else:
                     # Fallback: some renders use plain text instead of role=option.

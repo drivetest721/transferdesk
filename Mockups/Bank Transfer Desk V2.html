@@ -518,7 +518,7 @@ const ICON={
 /* Transfers. One or two bank lines (a, b). A pair exists only when amount and date are identical and one is money out, the other money in. */
 let TX=[
  {id:'TR-10482',st:'ready',sc:98,a:{co:'A',ac:0,d:'10/27',amt:-25000,memo:'ONLINE TRANSFER TO SAV ••8820'},b:{co:'A',ac:1,d:'10/27',amt:25000,memo:'ONLINE TRANSFER FROM CHK ••4471'}},
- {id:'TR-10479',st:'ready',sc:97,a:{co:'A',ac:0,d:'10/24',amt:-80000,memo:'WIRE OUT ANDERSON'},b:{co:'B',ac:0,d:'10/24',amt:80000,memo:'WIRE IN NGASW'}},
+ {id:'TR-10479',st:'ready',sc:97,a:{co:'A',ac:0,d:'10/24',amt:-80120,memo:'WIRE OUT ANDERSON'},b:{co:'B',ac:0,d:'10/24',amt:80120,memo:'WIRE IN NGASW'}},
  {id:'TR-10477',st:'ready',sc:95,a:{co:'A',ac:0,d:'10/23',amt:-142310.55,memo:'BOOK TRANSFER PAYROLL FUNDING'},b:{co:'A',ac:2,d:'10/23',amt:142310.55,memo:'BOOK TRANSFER CR CHASE'}},
  {id:'TR-10471',st:'ready',sc:94,a:{co:'C',ac:0,d:'10/21',amt:-15000,memo:'ACH DEBIT AUGUSTA'},b:{co:'D',ac:1,d:'10/21',amt:15000,memo:'ACH CREDIT JSB'}},
  {id:'TR-10468',st:'ready',sc:93,a:{co:'C',ac:1,d:'10/20',amt:-38440.12,memo:'SWEEP TO OPERATING'},b:{co:'C',ac:0,d:'10/20',amt:38440.12,memo:'SWEEP FROM MERCHANT ••2045'}},
@@ -538,9 +538,9 @@ let TX=[
  {id:'TR-10409',st:'nomatch',sc:0,kind:'intra',a:{co:'C',ac:0,d:'10/15',amt:2500,memo:'DEPOSIT'},b:null,why:'Marked "not a match" by Marcus Reed: it was a customer refund.'},
  {id:'TR-10421',st:'posted',sc:99,a:{co:'A',ac:0,d:'10/02',amt:-10000,memo:'ONLINE TRANSFER TO SAV'},b:{co:'A',ac:1,d:'10/02',amt:10000,memo:'ONLINE TRANSFER FROM CHK'}},
  {id:'TR-10418',st:'posted',sc:96,a:{co:'A',ac:0,d:'10/01',amt:-45000,memo:'WIRE OUT JSB'},b:{co:'C',ac:0,d:'10/01',amt:45000,memo:'WIRE IN NGASW'}},
- {id:'TR-10415',st:'posted',sc:93,a:{co:'B',ac:0,d:'10/01',amt:-8000,memo:'TRANSFER TO FUEL'},b:{co:'B',ac:1,d:'10/01',amt:8000,memo:'TRANSFER FROM ••3307'}},
+ {id:'TR-10415',st:'posted',sc:93,a:{co:'B',ac:0,d:'10/01',amt:-8012,memo:'TRANSFER TO FUEL'},b:{co:'B',ac:1,d:'10/01',amt:8012,memo:'TRANSFER FROM ••3307'}},
  {id:'TR-10406',st:'excluded',sc:0,kind:'intra',a:{co:'D',ac:0,d:'10/12',amt:-4875.4,memo:'LOAN PMT 2231'},b:null},
- {id:'TR-10398',st:'posted',sc:97,a:{co:'B',ac:0,d:'09/22',amt:-18000,memo:'WIRE OUT AUGUSTA'},b:{co:'D',ac:1,d:'09/22',amt:18000,memo:'WIRE IN ANDERSON'}},
+ {id:'TR-10398',st:'posted',sc:97,a:{co:'B',ac:0,d:'09/22',amt:-18012,memo:'WIRE OUT AUGUSTA'},b:{co:'D',ac:1,d:'09/22',amt:18012,memo:'WIRE IN ANDERSON'}},
  {id:'TR-10390',st:'posted',sc:95,a:{co:'C',ac:1,d:'09/15',amt:-27500,memo:'SWEEP TO OPERATING'},b:{co:'C',ac:0,d:'09/15',amt:27500,memo:'SWEEP FROM MERCHANT'}}
 ];
 let nextId=10500;

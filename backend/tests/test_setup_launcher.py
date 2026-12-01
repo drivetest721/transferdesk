@@ -22,9 +22,9 @@ def test_setup_preserves_existing_env_and_keys(tmp_path,monkeypatch):
     env.write_text(content,encoding='utf-8')
     monkeypatch.setenv('MYSQL_USER','already-configured');monkeypatch.setenv('QBO_FRONTEND_ORIGINS','https://existing.example.test')
     monkeypatch.setattr(builtins,'input',lambda _:(_ for _ in ()).throw(AssertionError('Unexpected setup prompt')))
-    setup.configure_env(8002)
+    setup.configure_env(8012)
     result=env.read_text(encoding='utf-8');assert content in result
-    assert 'http://127.0.0.1:8002' in result and 'https://existing.example.test' in result
+    assert 'http://127.0.0.1:8012' in result and 'https://existing.example.test' in result
 
 
 def test_first_manager_setup_is_idempotent_and_never_seeds_transactions(tmp_path,monkeypatch):

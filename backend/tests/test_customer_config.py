@@ -99,11 +99,11 @@ def test_customer_without_intuit_block_uses_workspace_app(admin,monkeypatch,tmp_
 
 
 def test_lan_same_origin_requests_are_accepted_and_foreign_origins_refused(admin):
-    host='http://192.168.1.50:8000'
+    host='http://192.168.1.50:8012'
     admin.post('/api/auth/logout')
-    ok=admin.post('/api/auth/login',json={'username':'admin','password':PASSWORD},headers={'Origin':host,'Host':'192.168.1.50:8000'})
+    ok=admin.post('/api/auth/login',json={'username':'admin','password':PASSWORD},headers={'Origin':host,'Host':'192.168.1.50:8012'})
     assert ok.status_code!=403,ok.text
-    forged=admin.post('/api/auth/login',json={'username':'admin','password':PASSWORD},headers={'Origin':'http://192.168.1.99:8000','Host':'192.168.1.50:8000'})
+    forged=admin.post('/api/auth/login',json={'username':'admin','password':PASSWORD},headers={'Origin':'http://192.168.1.99:8012','Host':'192.168.1.50:8012'})
     assert forged.status_code==403
 
 

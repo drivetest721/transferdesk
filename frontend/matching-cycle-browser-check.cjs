@@ -1,4 +1,4 @@
-// End-to-end UI check against a fresh disposable API on 8001 and Vite on 5174.
+// End-to-end UI check against a fresh disposable API on 8012 and Vite on 5174.
 // Uses real upload scanning/worker processing. Never use the production database.
 const assert=require('assert'),fs=require('fs'),path=require('path');
 (async()=>{
@@ -16,7 +16,7 @@ const assert=require('assert'),fs=require('fs'),path=require('path');
  await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:output});
  await send('Page.navigate',{url:'http://127.0.0.1:5174/'});await wait("!!document.querySelector('.auth-card')");
  await evaluate(`(async()=>{
-  const api=async(route,body)=>{const response=await fetch('http://127.0.0.1:8001'+route,{credentials:'include',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});const data=await response.json();if(!response.ok)throw Error(route+' '+JSON.stringify(data));return data;};
+  const api=async(route,body)=>{const response=await fetch('http://127.0.0.1:8012'+route,{credentials:'include',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});const data=await response.json();if(!response.ok)throw Error(route+' '+JSON.stringify(data));return data;};
   if(!(await api('/api/auth/setup-status')).needs_setup)throw Error('This test requires a fresh disposable database');
   const password='QA-'+crypto.randomUUID();await api('/api/auth/bootstrap',{username:'cycle-admin',display_name:'Cycle QA',password});await api('/api/auth/login',{username:'cycle-admin',password});
   const companies={},banks={};
@@ -48,13 +48,13 @@ const assert=require('assert'),fs=require('fs'),path=require('path');
  assert(await evaluate("document.querySelector('.transfer-desk-page .panel').textContent.includes('5504')"));
  await select('Kind of transfer','Intercompany');await wait("document.querySelector('.transfer-desk-page .panel').textContent.includes('JSB')");
  assert(await evaluate("document.querySelector('.transfer-desk-page .panel').textContent.includes('Anderson')"));
- const groups=await evaluate("(async()=>{const runs=await(await fetch('http://127.0.0.1:8001/api/runs?company=NGASW',{credentials:'include'})).json();window.cycle.run=runs.items[0].id;return (await(await fetch('http://127.0.0.1:8001/api/runs/'+window.cycle.run+'/transactions?page_size=250',{credentials:'include'})).json()).items;})()");
+ const groups=await evaluate("(async()=>{const runs=await(await fetch('http://127.0.0.1:8012/api/runs?company=NGASW',{credentials:'include'})).json();window.cycle.run=runs.items[0].id;return (await(await fetch('http://127.0.0.1:8012/api/runs/'+window.cycle.run+'/transactions?page_size=250',{credentials:'include'})).json()).items;})()");
  const source=amount=>groups.find(group=>group.source.account==='5354'&&group.source.amount===amount);
  assert.equal(source(-200).source.matchStatus,'matched');assert.equal(source(-400).source.matchStatus,'matched');assert.equal(source(-400).source.otherAmount,400);assert.equal(source(-500).options.length,2);assert.equal(source(-700).source.otherAmount,null);
  await evaluate("[...document.querySelectorAll('.transfer-desk-page .panel tbody tr')].find(row=>row.textContent.includes('JSB')&&row.textContent.includes('200.00')).querySelector('button').click()");await wait("!!document.querySelector('.transfer-side-drawer[open]')");
  assert(await evaluate("document.querySelector('.transfer-side-drawer').textContent.toLowerCase().includes('money out')&&document.querySelector('.transfer-side-drawer').textContent.toLowerCase().includes('money in')"));
  await click('Approve only');await wait("!document.querySelector('.transfer-side-drawer[open]')");
- const reviewed=await evaluate("(async()=>Object.values((await(await fetch('http://127.0.0.1:8001/api/runs/'+window.cycle.run+'/reviews',{credentials:'include'})).json()).items).some(item=>item.decision==='Reviewed'))()");assert(reviewed);
+ const reviewed=await evaluate("(async()=>Object.values((await(await fetch('http://127.0.0.1:8012/api/runs/'+window.cycle.run+'/reviews',{credentials:'include'})).json()).items).some(item=>item.decision==='Reviewed'))()");assert(reviewed);
  const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(output,'transfers-completed.png'),Buffer.from(shot.data,'base64'));
  await click('Download Excel');for(let i=0;i<100&&!fs.existsSync(path.join(output,'Transfer_Review.xlsx'));i++)await new Promise(resolve=>setTimeout(resolve,100));assert(fs.existsSync(path.join(output,'Transfer_Review.xlsx')));
  const previousOrigin=await evaluate('performance.timeOrigin');await send('Page.reload');await wait(`performance.timeOrigin!==${previousOrigin}&&document.readyState==='complete'&&!!document.querySelector('.transfer-desk-page')&&!document.querySelector('.guide[role=status]')&&document.querySelectorAll('.transfer-desk-page .panel tbody tr').length>1`);await select('Kind of transfer','Intercompany');await wait("document.querySelector('.transfer-desk-page .panel').textContent.includes('Approved')");
@@ -73,7 +73,7 @@ const assert=require('assert'),fs=require('fs'),path=require('path');
  await select('Selected company',await evaluate('window.cycle.companies.NGASW.id'));const oldRun=await evaluate("localStorage.getItem('qbo-last-api-run')");await click('Find transfers');
  await wait(`location.hash==='#transfers'&&localStorage.getItem('qbo-last-api-run')!==${JSON.stringify(oldRun)}&&!document.querySelector('.guide[role=status]')&&!!document.querySelector('.transfer-desk-page')`);
  await select('Kind of transfer','Intercompany');await wait("document.querySelector('.transfer-desk-page .panel').textContent.includes('111.00')");
- assert.equal(await evaluate("(async()=>{const result=await(await fetch('http://127.0.0.1:8001/api/runs?company=NGASW',{credentials:'include'})).json();return result.items[0].file_count;})()"),6);
+ assert.equal(await evaluate("(async()=>{const result=await(await fetch('http://127.0.0.1:8012/api/runs?company=NGASW',{credentials:'include'})).json();return result.items[0].file_count;})()"),6);
  console.log('PASS two replacement bank files reuse four saved bank files; Transfers shows the new counterpart.');
  await evaluate("location.hash='import'");await wait("!!document.querySelector('.import-panel')");await select('Bank account for upload',await evaluate("window.cycle.banks['NGASW-5354'].id"));
  const wrong=['Date,Account,Description,Amount','2026-06-10,5504,Transfer,-900'].join(String.fromCharCode(10));

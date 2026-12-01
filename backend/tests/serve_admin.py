@@ -17,4 +17,4 @@ if __name__=='__main__':
         engine=create_engine(url);metadata.drop_all(engine)
         with engine.begin() as db:db.execute(text('DROP TABLE IF EXISTS alembic_version'))
         config=Config('backend/alembic.ini');config.attributes['database_url']=url;command.upgrade(config,'head')
-    uvicorn.run(create_app(Path('backend/data/admin-ui'),database_url=url),host='127.0.0.1',port=8001)
+    uvicorn.run(create_app(Path('backend/data/admin-ui'),database_url=url),host='127.0.0.1',port=8012)

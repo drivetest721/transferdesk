@@ -1,4 +1,4 @@
-// Requires a fresh disposable backend/static frontend on 8001 and isolated Chrome
+// Requires a fresh disposable backend/static frontend on 8012 and isolated Chrome
 // on 9223. Never use these synthetic credentials with a production database.
 const assert=require('assert');
 (async()=>{
@@ -14,7 +14,7 @@ const assert=require('assert');
  async function rowAction(action){await ev(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.textContent.includes('QA Member'));const b=[...row.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(action)});if(!b||b.disabled)throw Error('Missing row action');b.click();})()`);await wait("!!document.querySelector('dialog[open]')");}
  async function save(){await click('Save');await wait("!document.querySelector('dialog[open]')");}
  async function choose(label,value){await ev(`(()=>{const root=document.querySelector('dialog[open]')||document;const l=[...root.querySelectorAll('label')].find(e=>e.textContent.trim().startsWith(${JSON.stringify(label)}));l.querySelector('[role=combobox]').click();})()`);await wait("!!document.querySelector('[role=listbox]')");await ev(`[...document.querySelectorAll('[role=option]')].find(o=>o.dataset.value===${JSON.stringify(value)}).click()`);await tick(100);}
- await send('Runtime.enable');await send('Network.enable');await send('Page.navigate',{url:'http://127.0.0.1:8001'});
+ await send('Runtime.enable');await send('Network.enable');await send('Page.navigate',{url:'http://127.0.0.1:8012'});
  await wait("document.querySelector('h1')?.textContent==='Set up your administrator'");
  assert(await ev("(async()=>{const r=await fetch('/api/auth/setup-status');return (await r.json()).needs_setup;})()"),'Disposable fresh database required');
  const owner='QA-owner-private-password-123',initial='QA-member-temporary-password-123',reset='QA-member-reset-password-123',finalPassword='QA-member-own-password-123';
@@ -36,6 +36,6 @@ const assert=require('assert');
  const audit=await ev("(async()=>{const r=await fetch('/api/admin/audit');return (await r.json()).items;})()");for(const action of ['user.created','user.details_updated','user.role_changed','user.password_reset','user.archived','user.restored','auth.password_changed'])assert(audit.some(e=>e.action===action),'Missing audit '+action);
  assert(!JSON.stringify(audit).includes(reset)&&!JSON.stringify(audit).includes(finalPassword));
  console.log('PASS forced password change, re-authentication, Viewer access and secret-free user audit history.');
- await send('Network.setBlockedURLs',{urls:['http://127.0.0.1:8001/api/*']});await send('Page.reload');await wait("!!document.querySelector('.auth-connection-notice')");assert(await ev("document.querySelector('.auth-fields').disabled"));
+ await send('Network.setBlockedURLs',{urls:['http://127.0.0.1:8012/api/*']});await send('Page.reload');await wait("!!document.querySelector('.auth-connection-notice')");assert(await ev("document.querySelector('.auth-fields').disabled"));
  await send('Network.setBlockedURLs',{urls:[]});await click('Retry connection');await wait("!!document.querySelector('.sidebar')");assert.deepEqual(exceptions,[]);console.log('PASS unavailable connection notice, disabled sign-in, retry recovery and same-origin bundled frontend.');ws.close();
 })().catch(e=>{console.error(e);process.exit(1);});

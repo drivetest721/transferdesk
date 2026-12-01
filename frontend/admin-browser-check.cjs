@@ -1,4 +1,4 @@
-// Opt-in browser QA against the disposable MySQL test workspace on 8001/5174.
+// Opt-in browser QA against the disposable MySQL test workspace on 8012/5174.
 const fs=require('fs'),path=require('path'),assert=require('assert'),crypto=require('crypto');
 async function main(){
  const tabs=await(await fetch('http://127.0.0.1:9223/json')).json();

@@ -87,7 +87,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(notes_router)
     app.include_router(transaction_router)
     app.add_middleware(UploadBodyLimitMiddleware)
-    app.add_middleware(CORSMiddleware,allow_origins=os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),
+    app.add_middleware(CORSMiddleware,allow_origins=os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5185,http://localhost:5185').split(','),
                        allow_methods=['GET','POST'],allow_headers=['Content-Type'],allow_credentials=True,expose_headers=['Content-Disposition','X-Request-ID'])
     app.add_middleware(PendingBoundaryMiddleware)
     app.include_router(admin_router)
@@ -113,7 +113,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
             return JSONResponse({'detail':[{'loc':list(e['loc']),'msg':e['msg'],'type':e['type']} for e in exc.errors()]},422)
         return await request_validation_exception_handler(request,exc)
     storage.root.mkdir(parents=True,exist_ok=True)
-    install_http_logging(app,storage,auth_required,os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(','),configure_logging(storage.root))
+    install_http_logging(app,storage,auth_required,os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5185,http://localhost:5185').split(','),configure_logging(storage.root))
 
     def batch_or_404(identifier):
         batch=storage.get_import(identifier)
@@ -136,7 +136,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         origin=str(request.base_url).rstrip('/')
         return {'status':'ok','application':'transfer_desk','version':APP_VERSION,'features':['user_lifecycle_v1','bundled_frontend'],
                 # Same-origin UI requests are always accepted (see http_logging).
-                'frontend_origin_ready':origin in os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5173,http://localhost:5173').split(',') or (PROJECT_ROOT/'frontend/dist/index.html').is_file(),
+                'frontend_origin_ready':origin in os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5185,http://localhost:5185').split(',') or (PROJECT_ROOT/'frontend/dist/index.html').is_file(),
                 'qbo_connected':False,'database':'mysql' if storage.mysql else 'sqlite-test'}
 
     @app.post('/api/imports')
@@ -340,5 +340,5 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
 app=create_app()
 
 
-# backend app - uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
-# cd frontend app - npm run dev -- --port 5173 --strictPort
+# backend app - uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8012
+# cd frontend app - npm run dev -- --port 5185 --strictPort

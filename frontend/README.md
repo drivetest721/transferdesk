@@ -17,12 +17,12 @@ Use terminal 2:
 
 ```powershell
 cd C:\Customer\REAL\QBO\frontend
-npm run dev -- --port 5173 --strictPort
+npm run dev -- --port 5185 --strictPort
 ```
 
-Open **http://127.0.0.1:5173/**. Keep the terminal open. Press **Ctrl+C** to stop Vite. `--strictPort` reports a busy port instead of silently changing it.
+Open **http://127.0.0.1:5185/**. Keep the terminal open. Press **Ctrl+C** to stop Vite. `--strictPort` reports a busy port instead of silently changing it.
 
-The API defaults to `http://127.0.0.1:8000`. To change it, copy `.env.example` to `.env.local`, set `VITE_API_BASE_URL`, and restart Vite. If changing the frontend origin, update backend `QBO_FRONTEND_ORIGINS` too. Do not open `index.html` directly.
+The API defaults to `http://127.0.0.1:8012`. To change it, copy `.env.example` to `.env.local`, set `VITE_API_BASE_URL`, and restart Vite. If changing the frontend origin, update backend `QBO_FRONTEND_ORIGINS` too. Do not open `index.html` directly.
 
 ## Pages and one Settings area
 

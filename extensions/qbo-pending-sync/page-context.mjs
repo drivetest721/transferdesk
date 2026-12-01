@@ -3,7 +3,7 @@ export function isQboHost(url){return url.protocol==='https:'&&(url.hostname==='
 export function pageContext(raw){
  try{
   const url=new URL(raw);
-  if(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)&&url.port==='8000'&&url.pathname.startsWith('/__qbo_mock__/'))return {mode:'mock',banking:true};
+  if(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)&&url.port==='8012'&&url.pathname.startsWith('/__qbo_mock__/'))return {mode:'mock',banking:true};
   if(isQboHost(url)){
    return {mode:'live-disabled',banking:/^\/app\/(banking|banktransactions|bank-transactions)(?:\/|$)/i.test(url.pathname)};
   }

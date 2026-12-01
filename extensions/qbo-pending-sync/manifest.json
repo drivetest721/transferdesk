@@ -9,8 +9,8 @@
     "tabs"
   ],
   "host_permissions": [
-    "http://127.0.0.1:8000/*",
-    "http://localhost:8000/*"
+    "http://127.0.0.1:8012/*",
+    "http://localhost:8012/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -26,8 +26,8 @@
   "content_scripts": [
     {
       "matches": [
-        "http://localhost:8000/__qbo_mock__/*",
-        "http://127.0.0.1:8000/__qbo_mock__/*"
+        "http://localhost:8012/__qbo_mock__/*",
+        "http://127.0.0.1:8012/__qbo_mock__/*"
       ],
       "js": [
         "mock-content.js"

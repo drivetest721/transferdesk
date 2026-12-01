@@ -62,7 +62,7 @@ def configure_env(port):
         set_key(str(path),'MYSQL_PASSWORD',password,quote_mode='always');os.environ['MYSQL_PASSWORD']=password
     # Preserve other explicitly configured origins, keys, SMTP and QBO settings.
     values=set(filter(None,os.environ.get('QBO_FRONTEND_ORIGINS','').split(',')))
-    values.update([f'http://127.0.0.1:{port}',f'http://localhost:{port}','http://127.0.0.1:5173','http://localhost:5173'])
+    values.update([f'http://127.0.0.1:{port}',f'http://localhost:{port}','http://127.0.0.1:5185','http://localhost:5185'])
     value=','.join(sorted(values));set_key(str(path),'QBO_FRONTEND_ORIGINS',value);os.environ['QBO_FRONTEND_ORIGINS']=value
     return path
 
@@ -171,7 +171,7 @@ def start(port,no_browser,lan=False):
         if not no_browser:webbrowser.open(url)
         return
     with socket.socket() as probe:
-        if probe.connect_ex(('127.0.0.1',port))==0:raise RuntimeError(f'Port {port} is occupied by another/older service. Stop that service in its own terminal or use --port 8002.')
+        if probe.connect_ex(('127.0.0.1',port))==0:raise RuntimeError(f'Port {port} is occupied by another/older service. Stop that service in its own terminal or use --port 8012.')
     STATE.mkdir(parents=True,exist_ok=True)
     with (STATE/'backend.log').open('ab') as log:
         process=subprocess.Popen([str(ENV_PYTHON),'-m','uvicorn','backend.app.main:app','--host','0.0.0.0' if lan else '127.0.0.1','--port',str(port)],cwd=ROOT,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
@@ -203,7 +203,7 @@ def main():
     parser.add_argument('--start',action='store_true',help='Start a previously prepared app without reinstalling/building')
     parser.add_argument('--check',action='store_true',help='Check existing configuration without creating users or importing data')
     parser.add_argument('--reset-password',metavar='USERNAME',help='Local console recovery: securely replace one user password and revoke their sessions')
-    parser.add_argument('--port',type=int,default=8000)
+    parser.add_argument('--port',type=int,default=8012)
     parser.add_argument('--no-browser',action='store_true')
     parser.add_argument('--lan',action='store_true',help='Listen on all network interfaces so LAN machines can connect over plain HTTP (trusted networks only)')
     args=parser.parse_args()
