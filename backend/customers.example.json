@@ -1,0 +1,21 @@
+{
+  "customers": {
+    "YOUR_CUSTOMER_NAME_OR_ID": {
+      "pending_capture": true,
+      "intuit": {
+        "client_id": "YOUR_INTUIT_APP_CLIENT_ID",
+        "client_secret": "YOUR_INTUIT_APP_CLIENT_SECRET",
+        "environment": "sandbox"
+      },
+      "companies": {
+        "YOUR_COMPANY_CODE": {
+          "realm_id": "123456789",
+          "banks": [{"last_four": "1234", "qbo_account_id": "35"}],
+          "oauth": {
+            "token_file": "../playground_automation/data/companies.json"
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,3 +11,6 @@ __pycache__/
 /NGASW_Review.xlsx
 /backend/qbo_customers.json
 /backend/customers.json
+/playground_automation/auth/
+/playground_automation/data/
+/playground_automation/.env

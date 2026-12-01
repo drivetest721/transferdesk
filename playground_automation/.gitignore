@@ -2,6 +2,8 @@ node_modules/
 .venv/
 env/
 .env
+auth/
+data/
 
 browser_profile/
 

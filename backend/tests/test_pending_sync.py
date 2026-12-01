@@ -137,10 +137,53 @@ def test_auto_processing_setting_blocks_automatic_but_allows_manual_runs(admin):
     assert ingest(admin,payload(a)).status_code==200
     response=admin.post(PREFIX+'/processing-settings',json={'company_id':a['id'],'automatic':False,'expected_version':0})
     assert response.status_code==200,response.text
+    assert admin.get(PREFIX+'/processing-settings',params={'company_id':a['id']}).json()['value']=={'automatic':False}
     assert admin.post(PREFIX+'/processing-settings',json={'company_id':a['id'],'automatic':True,'expected_version':0}).status_code==409
     response=admin.post(PREFIX+'/match',json={'company_id':a['id'],'automatic':True})
     assert response.json()['skipped'] and response.json()['run_id'] is None
     assert admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()['run_id']
+
+
+def test_duplicate_capture_reports_no_new_and_preserves_processing_readiness(admin):
+    a,_,_,_=setup(admin)
+    body=payload(a)
+    assert ingest(admin,body).status_code==200
+    def state():return admin.get(PREFIX+'/status',params={'company_id':a['id']}).json()
+    assert state()['processing_states'][a['id']]['status']=='not_processed'
+    # A repeat capture is unchanged, but must remain processable until a run exists.
+    body.update(batch_id=uuid.uuid4().hex,captured_at=datetime.now(timezone.utc).isoformat())
+    assert ingest(admin,body).json()['unchanged']==1
+    assert state()['items'][0]['no_new_transactions']
+    assert state()['processing_states'][a['id']]['status']=='not_processed'
+    identifier=admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()['run_id']
+    assert state()['processing_states'][a['id']]=={'status':'queued','run_id':identifier}
+    from backend.app.services.jobs import claim
+    from backend.app.services.reconciliation import process_run
+    storage=admin.app.state.storage
+    process_run(storage,claim(storage))
+    with storage.connection() as db:db.sa.execute(runs.update().where(runs.c.id==identifier).values(status='completed'))
+    assert state()['processing_states'][a['id']]['status']=='completed'
+    # Timestamp/batch changes do not make identical rows new work.
+    body.update(batch_id=uuid.uuid4().hex,captured_at=datetime.now(timezone.utc).isoformat())
+    ingest(admin,body)
+    assert state()['processing_states'][a['id']]['status']=='completed'
+    # Changed rule evidence must re-enable processing even without new source IDs.
+    body['rows'][0]['rule_id']='new-rule'
+    body.update(batch_id=uuid.uuid4().hex,captured_at=datetime.now(timezone.utc).isoformat())
+    assert ingest(admin,body).json()['updated']==1
+    assert not state()['items'][0]['no_new_transactions']
+    assert state()['processing_states'][a['id']]['status']=='not_processed'
+
+
+def test_new_counterpart_bank_data_reenables_company_processing(admin):
+    a,b,_,_=setup(admin)
+    ingest(admin,payload(a))
+    identifier=admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()['run_id']
+    assert admin.get(PREFIX+'/status').json()['processing_states'][a['id']]['status']=='queued'
+    ingest(admin,payload(b,'realm-b',amount='15000.00',suffix='5354'))
+    result=admin.get(PREFIX+'/status').json()
+    assert result['processing_states'][a['id']]['status']=='not_processed'
+    assert result['processing_states'][b['id']]['status']=='not_processed'
 
 
 @pytest.mark.parametrize('row,expected',[

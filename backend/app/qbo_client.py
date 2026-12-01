@@ -66,7 +66,7 @@ def oauth_request(url,data,config=None):
 
 def expiry(tokens):return (datetime.now(timezone.utc)+timedelta(seconds=int(tokens['expires_in']))).isoformat()
 
-def access_token(storage,company_id,force=False,used_token=None):
+def access_token(storage,company_id,force=False,used_token=None,min_validity_seconds=60):
     with storage.connection(immediate=True) as db:
         record=db.sa.execute(select(qbo_connections).where(qbo_connections.c.company_id==company_id).with_for_update()).mappings().first()
         if not record or record['status']!='connected' or not record['tokens_encrypted']:raise HTTPException(409,'Connect and confirm this QBO company before fetching.')
@@ -76,10 +76,16 @@ def access_token(storage,company_id,force=False,used_token=None):
         tokens=decrypt_tokens(record['tokens_encrypted'])
         if tokens.get('_client_id',config['client_id'] if customer_credentials(customer_id) is None else '')!=config['client_id']:
             raise HTTPException(409,'The customer Intuit app changed. Disconnect and reconnect this QBO company.')
-        should_refresh=datetime.fromisoformat(record['expires_at'])<=datetime.now(timezone.utc)+timedelta(seconds=60)
+        should_refresh=datetime.fromisoformat(record['expires_at'])<=datetime.now(timezone.utc)+timedelta(seconds=min_validity_seconds)
         if should_refresh or (force and tokens['access_token']==used_token):
+            absolute_refresh_expiry=tokens.get('_refresh_expires_at')
+            if absolute_refresh_expiry and datetime.fromisoformat(absolute_refresh_expiry)<=datetime.now(timezone.utc):
+                raise HTTPException(409,'The QBO refresh authorization expired. Reauthorize this company.')
             tokens=oauth_request(TOKEN_URL,{'grant_type':'refresh_token','refresh_token':tokens['refresh_token']},config)
             tokens['_client_id']=config['client_id']
+            if tokens.get('x_refresh_token_expires_in') is not None:
+                tokens['_refresh_expires_at']=(datetime.now(timezone.utc)+timedelta(seconds=int(tokens['x_refresh_token_expires_in']))).isoformat()
+            else:tokens['_refresh_expires_at']=absolute_refresh_expiry
             db.sa.execute(qbo_connections.update().where(qbo_connections.c.company_id==company_id).values(tokens_encrypted=encrypt_tokens(tokens),expires_at=expiry(tokens),updated=now()))
         return tokens['access_token'],dict(record)
 

@@ -7,7 +7,7 @@ def permitted(role,method,path):
     if path.startswith('/api/transactions/') and path.endswith('/opened'):return role in {'viewer',*REVIEWERS}
     if path=='/api/auth/password':return role in {'viewer',*REVIEWERS}
     if path.startswith('/api/qbo/') and method=='POST':
-        if path.endswith(('/authorize','/confirm','/disconnect','/bank-mapping')):return role in MANAGERS
+        if path.endswith(('/authorize','/confirm','/disconnect','/bank-mapping','/import-tokens')):return role in MANAGERS
         return role in REVIEWERS
     if path.startswith('/api/admin/request-logs'):
         return role=='developer'

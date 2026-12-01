@@ -42,9 +42,11 @@ function renderBanks(){
 
 // ---- This QBO page -------------------------------------------------------------
 const onQbo=s=>s.mode==='passive'||s.mode==='live-disabled';
+const noNew=s=>s.complete&&s.inserted===0&&s.updated===0&&s.unchanged>0;
 function title(s){
  if(!onQbo(s))return 'Open QBO Bank transactions';
  if(s.status==='ERROR')return 'Capture needs attention';
+ if(noNew(s))return 'No new transactions';
  if(!s.passive_armed)return 'Ready to capture';
  if(s.observed==null)return 'Waiting for QBO';
  if(s.status==='SYNCING')return 'Saving to AccuVelocity…';
@@ -54,6 +56,7 @@ function nextStep(s){
  if(!token)return 'Pair the extension first (above).';
  if(!onQbo(s))return 'Open QBO → Transactions → Bank transactions → Pending.';
  if(s.status==='ERROR')return 'Fix the message above, then Start capture again.';
+ if(noNew(s))return 'No new transactions or changes found. These rows are already saved in AccuVelocity; no duplicates were added. You can check another bank or refresh QBO later for new activity.';
  if(!s.tab_realm)return 'Open the company through Switch company in QBO so it can be identified.';
  if(!s.passive_armed)return 'Tick the box below and select Start capture. Rows already on screen are saved.';
  if(s.observed==null)return s.status==='WAITING FOR QBO PAGE'?'Press F5 once on the QBO page (needed only after installing or reloading the extension).':'Open the For review list of a bank in QBO. Rows appear here as QBO loads them.';

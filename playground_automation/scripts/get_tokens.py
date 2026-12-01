@@ -20,6 +20,7 @@ INTUIT_APP, INTUIT_CLIENT_ID, INTUIT_CLIENT_SECRET.
 """
 
 import base64
+import argparse
 import json
 import os
 import re
@@ -247,6 +248,8 @@ def upsert_company(
     record = {
         "company_name": company_name,
         "realm_id": realm_id,
+        "client_id": os.environ.get("INTUIT_CLIENT_ID", ""),
+        "environment": os.environ.get("INTUIT_ENVIRONMENT", ""),
         "access_token": access_token,
         "refresh_token": refresh_token,
         "access_token_expires_at": (now + timedelta(seconds=expires_in)).isoformat(),
@@ -533,11 +536,35 @@ def connect_company() -> None:
 # Main loop: connect once if needed, then auto-refresh forever
 # ---------------------------------------------------------------------------
 def main() -> None:
-    if not load_companies():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--connect-only', action='store_true', help='Authorize/export once, then hand token refresh to the Transfer Desk backend.')
+    parser.add_argument('--connect', action='store_true', help='Open the browser to authorize an additional company or reauthorize an existing one.')
+    args = parser.parse_args()
+    if args.connect or not load_companies():
         print("No companies connected yet -- starting browser login...")
         connect_company()
 
+    if args.connect_only:
+        print('Token export ready. Import it into Transfer Desk; the backend will manage subsequent refreshes.')
+        return
+
     while True:
+        backend_config=ROOT_DIR.parent/'backend/customers.json'
+        if backend_config.is_file():
+            try:
+                configured=json.loads(backend_config.read_text(encoding='utf-8'))
+                for customer in configured.get('customers',{}).values():
+                    for company in customer.get('companies',{}).values():
+                        source=company.get('oauth',{}).get('token_file')
+                        if source:
+                            target=Path(source)
+                            if not target.is_absolute():target=backend_config.parent/target
+                            if target.resolve()==COMPANIES_PATH.resolve():
+                                print('Transfer Desk is configured to own these tokens. Stopping the standalone refresh loop; import/confirm the authorization in Settings.')
+                                return
+            except (ValueError,OSError):
+                print('Backend configuration could not be checked. Stopping to avoid competing token refreshes.')
+                return
         print_status()
         for realm_id, record in load_companies().items():
             status = get_status(record)

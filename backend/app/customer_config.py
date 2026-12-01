@@ -72,6 +72,8 @@ def normalize_customer(key,profile):
     if intuit is None and any(k in profile for k in ('client_id','client_secret')):
         intuit={k:profile.get(k,'') for k in ('client_id','client_secret','environment')}
     if intuit is not None:
+        if not isinstance(intuit,dict):raise ConfigError(f'Customer "{key}" intuit must be an object.')
+        intuit={name:_text(intuit.get(name),f'Customer "{key}" intuit.{name}') for name in ('client_id','client_secret','environment')}
         if intuit['environment'] and intuit['environment'] not in ('sandbox','production'):
             raise ConfigError(f'Customer "{key}" intuit.environment must be sandbox or production.')
     capture=profile.get('pending_capture',False)
@@ -98,7 +100,15 @@ def normalize_customer(key,profile):
             if last_four in seen_local or qbo_id in seen_qbo:raise ConfigError(f'Company "{code}" repeats bank {last_four} or QBO account {qbo_id}.')
             seen_local.add(last_four);seen_qbo.add(qbo_id)
             parsed.append({'last_four':last_four,'qbo_account_id':qbo_id})
-        result['companies'][code]={'realm_id':realm,'banks':parsed}
+        oauth=company.get('oauth')
+        if oauth is not None:
+            if not isinstance(oauth,dict):raise ConfigError(f'Company "{code}" oauth must be an object.')
+            allowed={'token_file','access_token','refresh_token','access_token_expires_at','refresh_token_expires_at','client_id','environment'}
+            if set(oauth)-allowed:raise ConfigError(f'Company "{code}" oauth contains unsupported fields.')
+            oauth={name:_text(value,f'Company "{code}" oauth.{name}') for name,value in oauth.items()}
+            if oauth.get('token_file') and any(oauth.get(k) for k in ('access_token','refresh_token')):
+                raise ConfigError(f'Company "{code}": choose token_file or inline tokens, not both.')
+        result['companies'][code]={'realm_id':realm,'banks':parsed,**({'oauth':oauth} if oauth is not None else {})}
     return result
 
 

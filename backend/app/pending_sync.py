@@ -37,6 +37,12 @@ class ProcessingSettings(BaseModel):
     expected_version:int=Field(ge=0)
 
 
+@router.get('/processing-settings')
+def get_processing(request:Request,company_id:str):
+    check_company(request.app.state.storage,request.state.user,company_id)
+    return processing_setting(request.app.state.storage,company_id)
+
+
 @router.post('/processing-settings')
 def set_processing(request:Request,body:ProcessingSettings):
     check_company(request.app.state.storage,request.state.user,body.company_id)
@@ -451,7 +457,44 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
                 day=days.setdefault(row['txn_date'],{'total':0,'rules_applied':0})
                 day['total']+=1;day['rules_applied']+=int(rule_applied(row))
             items[-1]['daily_counts']=days
-    return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'passive_capture':passive_policy(storage,user),'live_capture_enabled':passive_policy(storage,user)['ready'],'mock_browser_enabled':os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()=='true','qbo_write_back':False}
+            items[-1].update(inserted=latest['result'].get('inserted',0) if latest else 0,
+                updated=latest['result'].get('updated',0) if latest else 0,
+                unchanged=latest['result'].get('unchanged',0) if latest else 0,
+                no_new_transactions=bool(latest and latest['result']['complete'] and visible and
+                    not latest['result'].get('inserted') and not latest['result'].get('updated') and not latest['result'].get('rejected')))
+            items[-1]['_signature']=capture_signature(visible,latest.get('capture_method')) if latest else None
+            items[-1]['_versions']=(co['version'],bank['version'])
+        processing={}
+        recent_runs=list(db.sa.execute(select(runs.c.id,runs.c.status,runs.c.config).where(runs.c.status.in_(['queued','running','completed']),runs.c.source_system!='FILE_UPLOAD').order_by(runs.c.created.desc())).mappings())
+        for item in items:
+            if item['company_id'] in processing:continue
+            state={'status':'not_processed','run_id':None}
+            for run in recent_runs:
+                snapshot=json.loads(run['config']).get('_source_snapshot',{})
+                if snapshot.get('source_kind')!='pending_observations' or snapshot.get('focus_company')!=item['company']:continue
+                files=snapshot.get('files',[])
+                expected={i['bank_account_id']:i for i in items if i['customer_id']==item['customer_id'] and i['observed'] and not i['stale']}
+                if set(expected)!={f['bank_account_id'] for f in files}:continue
+                if all(expected[f['bank_account_id']]['_signature']==capture_signature(f['pending_rows'],f['pending_rows'][0].get('capture_method'))
+                       and expected[f['bank_account_id']]['_versions']==(f.get('company_version'),f.get('account_version')) for f in files):
+                    # Historical pre-bypass runs must not disable new processing.
+                    if run['status']=='completed':
+                        result_data=db.sa.execute(select(runs.c.result_data).where(runs.c.id==run['id'])).scalar_one()
+                        if 'rules_applied' not in json.loads(result_data or '{}').get('summary',{}):continue
+                    state={'status':run['status'],'run_id':run['id']};break
+            processing[item['company_id']]=state
+        for item in items:
+            item.pop('_signature');item.pop('_versions')
+    return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'processing_states':processing,'passive_capture':passive_policy(storage,user),'live_capture_enabled':passive_policy(storage,user)['ready'],'mock_browser_enabled':os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()=='true','qbo_write_back':False}
+
+
+def capture_signature(rows,method):
+    # Compare business content, never batch IDs or capture timestamps. Include
+    # changed rule/category evidence and distinct equal-amount source identities.
+    # Ingestion fills an omitted row-level bank ID from its verified envelope;
+    # bank ownership is already compared using the mapped bank key above.
+    normalized=[{k:r[k] for k in PendingRow.model_fields if k in r and k!='qbo_bank_account_id'} for r in rows]
+    return digest(encoded([method,sorted(normalized,key=lambda r:r['source_pending_id'])]))
 
 
 class MatchBody(Strict):

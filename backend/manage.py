@@ -13,7 +13,8 @@ from .app.storage import Storage
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=['migrate','create-admin','create-developer','import-legacy','schema','check-config','sync-config'])
+    parser.add_argument('action',choices=['migrate','create-admin','create-developer','import-legacy','schema','check-config','sync-config','sync-qbo-tokens'])
+    parser.add_argument('--company',help='Company code to import configured OAuth tokens for')
     args=parser.parse_args()
     url=database_url()
     if args.action=='schema':
@@ -38,6 +39,22 @@ def main():
         from .app.services.backfill_transactions import backfill
         print('Raw transaction register:',backfill(storage));storage.engine.dispose();return
     storage=Storage(ROOT/'backend/data/service',url);storage.initialize()
+    if args.action=='sync-qbo-tokens':
+        from .app import customer_config
+        from .app.database import companies
+        from .app.services.qbo_token_sync import import_tokens
+        from fastapi import HTTPException
+        from sqlalchemy import select
+        customer_config.STORAGE=storage
+        if not args.company:raise SystemExit('Specify --company COMPANY_CODE. Tokens are imported separately for each company.')
+        with storage.connection() as db:co=db.sa.execute(select(companies).where(companies.c.code==args.company)).mappings().first()
+        if not co:raise SystemExit('Company code was not found.')
+        try:
+            result=import_tokens(storage,co['id'])
+            print('Authorization:',result['connection']['status'],'/','imported' if result['imported'] else 'existing encrypted authorization retained')
+        except HTTPException as exc:raise SystemExit(exc.detail)
+        finally:storage.engine.dispose()
+        return
     if args.action in ('create-admin','create-developer'):
         from .app.auth import create_user
         username=input('Admin username: ').strip();display_name=input('Display name: ').strip()

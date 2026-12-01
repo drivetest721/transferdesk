@@ -49,7 +49,19 @@ def connection(storage,identifier):
 
 def public_connection(row):
     if not row:return None
-    return {key:row[key] for key in ('company_id','environment','realm_id','status','expires_at','created','updated')}|{'company_info':json.loads(row['company_info'])}
+    token_status='awaiting_confirmation' if row['status']!='connected' else 'valid'
+    if row['status']=='connected' and row['expires_at']:
+        deadline=datetime.fromisoformat(row['expires_at'])
+        if deadline<=datetime.now(timezone.utc):token_status='expired; backend refresh required'
+        elif deadline<=datetime.now(timezone.utc)+timedelta(minutes=5):token_status='refresh due'
+    return {key:row[key] for key in ('company_id','environment','realm_id','status','expires_at','created','updated')}|{'company_info':json.loads(row['company_info']),'token_status':token_status}
+
+
+@router.post('/companies/{company_id}/import-tokens')
+def import_configured_tokens(company_id:str,request:Request):
+    manager(request)
+    from .services.qbo_token_sync import import_tokens
+    return import_tokens(request.app.state.storage,company_id)
 
 def require_connection(storage,identifier):
     co=local_company(storage,identifier,active=True)

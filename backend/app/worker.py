@@ -19,6 +19,8 @@ def work(root,parent_pipe=False):
             os._exit(0)
         threading.Thread(target=parent_closed,daemon=True).start()
     storage=Storage(root,os.environ.get('QBO_WORKER_DATABASE_URL'));storage.initialize()
+    from . import customer_config
+    customer_config.STORAGE=storage
     from .logging_config import configure_logging
     logger=configure_logging(storage.root,'worker-events')
     lock=(storage.root/'worker.lock').open('a+b')
@@ -44,9 +46,16 @@ def work(root,parent_pipe=False):
         recover(storage)
         with storage.connection() as db:
             db.execute("UPDATE notification_outbox SET status='failed',next_attempt=? WHERE status='sending'",(now(),))
-        ticks=0
+        ticks=0;next_token_check=0
         while True:
             ticks+=1
+            if time.monotonic()>=next_token_check:
+                next_token_check=time.monotonic()+60
+                try:
+                    from .services.qbo_token_sync import refresh_due
+                    result=refresh_due(storage)
+                    if result['refreshed'] or result['failed']:logger.info('qbo.token_maintenance refreshed=%s failed=%s',result['refreshed'],result['failed'])
+                except Exception:logger.error('qbo.token_maintenance unavailable')
             if database_lock and ticks%40==0:database_lock.exec_driver_sql('SELECT 1')
             run=claim(storage)
             if not run:
