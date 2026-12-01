@@ -1,0 +1,339 @@
+{
+  "cookies": [
+    {
+      "name": "_GRECAPTCHA",
+      "value": "09AKhCRwgtXIS7Y7uBqt4hIW9T9PB0s_BTT6wJqhEeb-tO69TL_JlWC35FKwPpWD7fOIYYq8kashY5vHEEl2-1sps",
+      "domain": "www.google.com",
+      "path": "/recaptcha",
+      "expires": 1811660067.623975,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "hosted-shell",
+      "value": "%7B%22clientId%22%3A%224cb628b3-bd8a-4a50-8b65-341ff6135ea5%22%7D",
+      "domain": "accounts.intuit.com",
+      "path": "/",
+      "expires": 1830668060.592201,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ivid",
+      "value": "39ce5a6d-0fb9-471c-a3ee-44f71b9fcb80",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1830668063.81209,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "AKES_GEO",
+      "value": "IN~GJ",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "bm_sz",
+      "value": "B8EA18C3F3055DA085E1F82A0B8361B8~YAAQzDtAF0Ypo9ihAQAAWx1iMAJ2TINW+TLDPiuij7uoecZ0jaE4f0+Spr4Eyrbe+3TwCyzZXH+M95OyG8MLoxmuCEyUeIhD7Cey0fk3M1E/TFtMDrS/AjuUo03GauQxmBaN94QeT/2b6FKI5kXeCcofyTJxok5KazooqJrJ0EnDtcHoiFXl76kk46IpuAst9zmlS88/+cgwq3hONh6RIjRzv+htZIT70PPHJdeqJjyqhBP/vGoF0y/KKTtp7HgeTvN05XjPpWAcwj4tifEK0FCnxRoJgpnNJlM5tC3jqDneW9ksIuNJCRakrdZjGXkFAbYIWJzWFAFq6gMMm5se/5nodgQAV9mshc59uroVDRzjPg5Pe9gbfkqGMsGQQ0JT4ZOpAeKnBK7PQpYkPdH+~3158595~3748659",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1796122458.592368,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "qbn.loginWorkflowTraceId",
+      "value": "54ebb7c1-7749-471d-8d84-7f9aab8359b2",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ius_session",
+      "value": "f3f22c7c195c4da5b187e9b83cd77fe9",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "di_session",
+      "value": "ef4fbe02f9064fc16e35f70dee24bbc9",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "ak_bmsc",
+      "value": "8C7EA445F11696EF73B0DA69E64A526C~000000000000000000000000000000~YAAQzDtAF3Ypo9ihAQAAyCFiMAJmnSMQaeNNbTHq4tt9qVzVao1egg3o4ph70IdDr6zDM2CL3HZQCzwbW7lrfs6vmW6Ixr1k7FU1o4QNS2mImglhI55rBKXiLaDQ2ncVwxoMdPN73cdFw2SmRvINswbOyaduiMmqygy3T0LxsLLmut5duvibZlMJ+SgoLu5rp1PNOlSnVR1Luj85U0f2LqXq7o/hW475075p3i7bHEHXI3KZfer5OIIJFDEGpScrTgy5ApSSVFy5+zpgQdf7bOWODAA8HEQDFyQwBfLG84WbyEhpq8UBppcdYOkySpL/iTCd9UyhjXzrJ6Z5Rlg7YmQ+3pmll/C6h3og17t07dtLDFMPy4x5WeU105H5z9Zon5+jTJDnF2KWS2JSPHyq2se9m/bC2idMJZwESqqhI7x3o4zPB/V7rRxGEgoI+/tkLq0Cc78HTOuZLGHJ5gUpEJd2tX6chLNDi96Z+GDHlNOZMWffwbcDILDOCvVYr1WXrQ==",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1796115258.724578,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ajs_anonymous_id",
+      "value": "39ce5a6d-0fb9-471c-a3ee-44f71b9fcb80",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1827644063,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "analytics_session_id",
+      "value": "1796108062132",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1827644063,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "qbn.glogin_temp",
+      "value": "developerteam%40accountprism.com",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-kdid",
+      "value": "afd5137d-d554-430e-9623-33ead439c89d.3628800.1799736867",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1799736862.378526,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "ak_bmsc",
+      "value": "8C7EA445F11696EF73B0DA69E64A526C~000000000000000000000000000000~YAAQzfXSF54oXvOhAQAAWSRiMAJjC7AbFIDutF6VcwqW/igB3P+OnYzlkpUwQCpiuIiLvtm3MH/ITIk8ZEWmxIOo3cFgJzPuxiLzA+I8senm12+ULQjaOY5HSeNU3QKgxzXOczSXJgC+GLvtD2vFgLUMhiC0Ko4SyDNEMggQE2MahlYATpQ+t3Gd38IlUlTRI2Vue0umPDUGgO4Ti9ouiE7cmB8vy0M8e3bbEr9E+B7lLgRdF2tsWtbgvOI/NLzWVeJ5mvbu+NyY9CiMFiSH9zNVP0Dm8zIUbE8NxFW+gISyCAoXtWuUCbP8PvOwtRBb3Gm4GsLriJMID4s3phxjhdVsSnyQNho32+8OX108JYvENxvaC5izKxv42xwlP/CMQ+l02WA++bmd2fNg0JuYeTHo4W6H4GRli9UOb2qKuWuxs7sKk8MZJg2jmRcPuv1c322ClNVFa5svt4cEdY655cdpzHeiyimh7iRhuTj0PMEaNntVN6j46eTleFQNVWsjj35OLil/OzgwZHnSBQ==",
+      "domain": ".api.intuit.com",
+      "path": "/",
+      "expires": 1796115259.378579,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_abck",
+      "value": "52A60221C197596274E87A8E3E803822~-1~YAAQzDtAF5kpo9ihAQAAgyViMBG4FYbylUlLsss7nL9WjQdJsLpyAsYzhrLO+ZCxLMgk9I4pQ1v7ht4RTbnO0ttI9x5JLv3BJ9FisbCaD6ZYqQlLlVn9H2M6T1yRM/jdza606W6j+Sf47nOt8bcAyQu1pzUY4a4XEk6rkDSlPMRNBZztByw067q9N/njQe2QlN+LJNdiF7mSjWX8SXCt1GOxp5YwsHlQ1D6fiRoXaekrPVMF+LqdlctqvGcVIG4cI2kvHQ4ov5k/MU7qwVvmtZU6+WBiLPnJv5HdrD4ZNdrUjVT3jU1EhFYfG968fdk9sB4p7YE0CtX3D7JMNSrZYsNagWBG2QobY+tpkSP0OGDiyPLF4LHUMYaIs7qLWrIeZyXbn8efnpmqTd8pTYZJpCRLr2kjmMu88aQBAyGVH8mQPzh0taR1N7glaNQHwWrWXSL8zXilWAjITpwZu2xBB4dwaL8Zgg3EgexoISLotWjJiyH1LaWBj7zUT7ktDyrzBOKOqg4ABTfNpZm4q9HmGPbHjH00O5PQjDlCXC2RVeGr2Xyq+nNrbFk+KM4nnI0myZL8dw==~-1~-1~-1~AAQAAAAG%2f%2f%2f%2f%2f41oJuSf2N2jX2Dg17iauvbbqjPyvv1R9PZUSJSlbuCqUjRNdUNLtdzM%2f0ovCu4fbE4bi7aqsNGaYAy22Rh%2fzSh+3DbqQ6KwRqw%2f~-1",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1827644062.680012,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "thx_guid",
+      "value": "9965ea022bce68146c2826b2f0787c9c",
+      "domain": "qfp.intuit.com",
+      "path": "/",
+      "expires": 1830668062.902286,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "tmx_guid",
+      "value": "AAw8d_rW0LbbbTMsElDsvsSjNOPPdyuVS6kIJ7z_YoIEL1RwnT-jNB3RqqFxJEsB7fMTTrL6zRO1-KfRahop_J0VG2pozQ",
+      "domain": "qfp.intuit.com",
+      "path": "/",
+      "expires": 1830668062.902338,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "did",
+      "value": "SHOPPER2_909163e8178de0e3663e2f1ee533cec95a8eedf46d0c62744cbbfaf593e5df7ec58ca92548100e9565137a450ed2e2f4",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1830668063.812166,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "pageProperties",
+      "value": "$accounts.intuit.com/app/sign-in$recaptcha_challenge$accounts.intuit.com$iip|identity|identity|account_sign_in|recaptcha_challenge$",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "analytics_session_id.last_access",
+      "value": "1796108063855",
+      "domain": ".intuit.com",
+      "path": "/",
+      "expires": 1827644063,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "bm_sv",
+      "value": "C07B8E70DDE7EFD04D883C08DA3A01F6~YAAQzfXSF5k9XvOhAQAAN0tiMALocwDWdsvosyV7Gskn8C//JBZPVj/5+d7bKOz4Vssu4c4u69+oqzwZpM7/FPmGYTTl75RYvUW0MgHvkCEV9as4pnGKBxkCQTXHUNmnZnnj4yGBCTiHvsLRa8HQsQ8fQmCOxfIukv99FbdbjZFjl7tmNWBNRRL4KYhqQ8CCFFK5PBWGR3hmEgjv4xma/1nF0qzLYUU8gjnLU0tgqh6vlF5sgTzhuScyjUtfuQaOaB4J6jyOgGoNY5iJ~1",
+      "domain": ".api.intuit.com",
+      "path": "/",
+      "expires": 1796115272.328081,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "https://accounts.intuit.com",
+      "localStorage": [
+        {
+          "name": "DefaultOILRemoteProvider_prod_768945661Logging_1b8b11ff-a8d3-41bf-a107-c0cbfd59179b",
+          "value": "{\"item\":{\"level\":\"warn\",\"message\":\"callInitiateSessionAndSetKdId\",\"component\":\"IntuitLoggingSDK\",\"env\":\"prod\",\"eventType\":\"LOGGING\",\"oilProps\":{\"timestamp\":1796108062190,\"destination\":[\"Intuit.identity.authn.signin\"]},\"msgProps\":{\"apiLatency\":\"1001\",\"apiStatus\":\"Error\",\"env\":\"prod\",\"sessionId\":\"f3f22c7c195c4da5b187e9b83cd77fe9\",\"diSessionId\":\"ef4fbe02f9064fc16e35f70dee24bbc9\",\"intuit_tid\":\"836ba6b8ca6741c37fdcb5e38f49c0ec\",\"appGroup\":\"ExternalDeveloperPortal\",\"assetAlias\":\"Intuit.devx.devx\",\"hostname\":\"accounts.intuit.com\",\"diAssetAlias\":\"Intuit.fraudprevention.deviceintelligence\",\"layer\":\"lib\"},\"appProps\":null,\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\"},\"queued\":false,\"flushLogsImmediately\":false},\"timestamp\":1796108062191}"
+        },
+        {
+          "name": "DefaultOILRemoteProvider_prod_768945661Logging_13672c0b-5e45-4a53-880e-76f5c8bd81dc",
+          "value": "{\"item\":{\"level\":\"info\",\"message\":\"recaptcha-enterprise-v4-initiated\",\"component\":\"IntuitLoggingSDK\",\"env\":\"prod\",\"eventType\":\"LOGGING\",\"oilProps\":{\"timestamp\":1796108063851,\"destination\":[\"Intuit.identity.authn.signin\"]},\"msgProps\":{\"fileName\":\"enterprise-recaptcha-checkbox-v4\",\"offeringId\":\"Intuit.devx.devx\",\"usesTealium\":false,\"browser\":\"Chrome 159\",\"isADK\":false,\"urlParams\":{\"redirect_uri\":\"https://developer.intuit.com/app/developer/playground\",\"single_sign_on\":\"false\",\"app_group\":\"ExternalDeveloperPortal\",\"asset_alias\":\"Intuit.devx.devx\",\"appfabric\":\"true\",\"redirect_url\":\"https://developer.intuit.com/app/developer/playground\",\"response_type\":\"code\"},\"ivid\":\"39ce5a6d-0fb9-471c-a3ee-44f71b9fcb80\",\"userState\":{\"nextAction\":\"CHALLENGE\",\"challengesPassed\":[],\"policiesPassed\":[]},\"sessionId\":\"f3f22c7c195c4da5b187e9b83cd77fe9\",\"appGroup\":\"ExternalDeveloperPortal\",\"intuitBaggage\":{\"scope_area\":\"account_sign_in\"},\"tests\":\"286217:17:628271,345652:8:753901,411307:1:891680,236577:6:610472,373985:5:813372\",\"name\":\"recaptcha-enterprise-v4-initiated\",\"message\":\"parent=mfa- useInvisibleReCaptcha=false\"},\"appProps\":null,\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\"},\"queued\":false,\"flushLogsImmediately\":false},\"timestamp\":1796108063852}"
+        },
+        {
+          "name": "5718FABB002E",
+          "value": "AAyf_H_lltUJ-2v_8FU9iRd4nYOt--HMfHezisQpKNe5LN0ymdpQjCtRfluFSF_hjvBUMYx1vKaf_79iwUTIdJgcV3tOrQ"
+        },
+        {
+          "name": "DefaultOILRemoteProvider_prod_768945661Logging_28e77263-ec5c-4541-b9b3-baf4418f2893",
+          "value": "{\"item\":{\"level\":\"info\",\"message\":\"onProfileTimeout\",\"component\":\"IntuitLoggingSDK\",\"env\":\"prod\",\"eventType\":\"LOGGING\",\"oilProps\":{\"timestamp\":1796108063210,\"destination\":[\"Intuit.identity.authn.signin\"]},\"msgProps\":{\"vendor\":\"TMX\",\"profileTimeoutLatency\":\"1515\",\"env\":\"prod\",\"sessionId\":\"f3f22c7c195c4da5b187e9b83cd77fe9\",\"diSessionId\":\"ef4fbe02f9064fc16e35f70dee24bbc9\",\"intuit_tid\":\"836ba6b8ca6741c37fdcb5e38f49c0ec\",\"appGroup\":\"ExternalDeveloperPortal\",\"assetAlias\":\"Intuit.devx.devx\",\"hostname\":\"accounts.intuit.com\",\"diAssetAlias\":\"Intuit.fraudprevention.deviceintelligence\",\"layer\":\"lib\"},\"appProps\":null,\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\"},\"queued\":false,\"flushLogsImmediately\":false},\"timestamp\":1796108063211}"
+        },
+        {
+          "name": "RUM_default_02966b91-449a-4510-b336-09f163ea46b7",
+          "value": "{\"item\":{\"name\":\"webVital:LCP\",\"measures\":{\"tt\":0,\"st\":1796108062358,\"et\":1796108062358},\"appProps\":{},\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:138\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\",\"isFirstLoad\":true},\"metadata\":{\"widgetHierarchy\":{\"rootWidgetId\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetVersion\":\"1.0.0\"},\"widgetDependencies\":{}},\"experiments\":{},\"webVitals\":{\"lcp\":2928}},\"component\":\"IntuitPerformanceSDK\",\"env\":\"prod\",\"timestamp\":1796108062359,\"eventType\":\"PERFORMANCE\",\"oilProps\":{\"timestamp\":1796108062359,\"destination\":[\"Intuit.identity.authn.signin\"]}},\"timestamp\":1796108062359}"
+        },
+        {
+          "name": "ak_ax",
+          "value": "-1"
+        },
+        {
+          "name": "DefaultOILRemoteProvider_prod_768945661Logging_ecf0e220-4bac-40c1-92bb-568a8424ce82",
+          "value": "{\"item\":{\"level\":\"info\",\"message\":\"identity-v2-api-success\",\"component\":\"IntuitLoggingSDK\",\"env\":\"prod\",\"eventType\":\"LOGGING\",\"oilProps\":{\"timestamp\":1796108063814,\"destination\":[\"Intuit.identity.authn.signin\"]},\"msgProps\":{\"fileName\":\"signInWithPasswordApi.ts\",\"offeringId\":\"Intuit.devx.devx\",\"usesTealium\":false,\"browser\":\"Chrome 159\",\"isADK\":false,\"urlParams\":{\"redirect_uri\":\"https://developer.intuit.com/app/developer/playground\",\"single_sign_on\":\"false\",\"app_group\":\"ExternalDeveloperPortal\",\"asset_alias\":\"Intuit.devx.devx\",\"appfabric\":\"true\",\"redirect_url\":\"https://developer.intuit.com/app/developer/playground\",\"response_type\":\"code\"},\"ivid\":\"39ce5a6d-0fb9-471c-a3ee-44f71b9fcb80\",\"userState\":{\"nextAction\":\"INIT\",\"challengesPassed\":[],\"policiesPassed\":[]},\"sessionId\":\"f3f22c7c195c4da5b187e9b83cd77fe9\",\"appGroup\":\"ExternalDeveloperPortal\",\"intuitBaggage\":{\"scope_area\":\"account_sign_in\"},\"tests\":\"286217:17:628271,345652:8:753901,411307:1:891680,236577:6:610472,373985:5:813372\",\"name\":\"identity-v2-api-success\",\"api\":{\"apiName\":\"v2-sign-in-with-password\",\"akamai_grn\":\"0.cc3b4017.1796108068.b10f14ac\",\"intuit_tid\":\"1-6b0e6f24-579b228c680cc9f13b3cafc6\",\"intuit_remediations\":\"eyJyZW1lZGlhdGlvbnMiOlt7ImlkIjoiaXJuOjppbnR1aXQ6aWRlbnRpdHk6cmVtZWRpYXRpb24vcmVjYXB0Y2hhIn1dfQ==\",\"requestContext\":{\"inputSlotName\":\"none\",\"finalSlotNames\":{\"0\":\"qbn\",\"length\":1}}}},\"appProps\":null,\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\"},\"queued\":false,\"flushLogsImmediately\":false},\"timestamp\":1796108063817}"
+        },
+        {
+          "name": "ed73f20edbf2b73",
+          "value": "ad99c86fa5924ba7b3902a6b3dfe27ac_1951628068826"
+        },
+        {
+          "name": "_grecaptcha",
+          "value": "09AKhCRwjNT5FXJEYqwKmaF9DMAKcHFMRJGlxqjuax9tg_YE_wM-2evh5S7w_Mj-SJ_kBwPM4YXFFWvwGLzEup5ayF-xArPMoG_81WpN1vo7sFMwIQ26MKLnWhg1BraP0d"
+        },
+        {
+          "name": "DefaultOILRemoteProvider_prod_768945661Logging_d32d98d4-d522-46b2-a215-47d33123a19c",
+          "value": "{\"item\":{\"level\":\"info\",\"message\":\"callProcessSession\",\"component\":\"IntuitLoggingSDK\",\"env\":\"prod\",\"eventType\":\"LOGGING\",\"oilProps\":{\"timestamp\":1796108067321,\"destination\":[\"Intuit.identity.authn.signin\"]},\"msgProps\":{\"apiLatency\":\"573\",\"apiStatus\":200,\"env\":\"prod\",\"sessionId\":\"f3f22c7c195c4da5b187e9b83cd77fe9\",\"diSessionId\":\"ef4fbe02f9064fc16e35f70dee24bbc9\",\"intuit_tid\":\"836ba6b8ca6741c37fdcb5e38f49c0ec\",\"appGroup\":\"ExternalDeveloperPortal\",\"assetAlias\":\"Intuit.devx.devx\",\"hostname\":\"accounts.intuit.com\",\"diAssetAlias\":\"Intuit.fraudprevention.deviceintelligence\",\"layer\":\"lib\"},\"appProps\":null,\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\"},\"queued\":false,\"flushLogsImmediately\":false},\"timestamp\":1796108067321}"
+        },
+        {
+          "name": "DefaultOILRemoteProvider_prod_768945661Logging_5cedc6b2-de22-488e-86a0-0cb8835fcd4b",
+          "value": "{\"item\":{\"level\":\"info\",\"message\":\"profiling-complete-or-timeout\",\"component\":\"IntuitLoggingSDK\",\"env\":\"prod\",\"eventType\":\"LOGGING\",\"oilProps\":{\"timestamp\":1796108063212,\"destination\":[\"Intuit.identity.authn.signin\"]},\"msgProps\":{\"fileName\":\"useRiskProfiling.ts\",\"offeringId\":\"Intuit.devx.devx\",\"usesTealium\":false,\"browser\":\"Chrome 159\",\"isADK\":false,\"urlParams\":{\"redirect_uri\":\"https://developer.intuit.com/app/developer/playground\",\"single_sign_on\":\"false\",\"app_group\":\"ExternalDeveloperPortal\",\"asset_alias\":\"Intuit.devx.devx\",\"appfabric\":\"true\",\"redirect_url\":\"https://developer.intuit.com/app/developer/playground\",\"response_type\":\"code\"},\"ivid\":\"39ce5a6d-0fb9-471c-a3ee-44f71b9fcb80\",\"userState\":{\"nextAction\":\"INIT\",\"challengesPassed\":[],\"policiesPassed\":[]},\"sessionId\":\"f3f22c7c195c4da5b187e9b83cd77fe9\",\"appGroup\":\"ExternalDeveloperPortal\",\"intuitBaggage\":{\"scope_area\":\"account_sign_in\"},\"tests\":\"286217:17:628271,345652:8:753901,411307:1:891680,236577:6:610472,373985:5:813372\",\"name\":\"profiling-complete-or-timeout\",\"riskScreening\":{\"profileStartTime\":2233.2000000029802,\"onProfilingCompleteOrTimeoutTime\":4256.39999999851,\"onProfilingCompleteOrTimeoutTimeDuration\":2023.1999999955297,\"vendors\":{\"length\":1},\"isEarlyRiskProfiling\":false,\"status\":\"time_out\"}},\"appProps\":null,\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\"},\"queued\":false,\"flushLogsImmediately\":false},\"timestamp\":1796108063215}"
+        },
+        {
+          "name": "RUM_default_c8f2385e-2285-4b18-9809-e3f1cc5cc425",
+          "value": "{\"item\":{\"name\":\"webVital:FID\",\"measures\":{\"tt\":0,\"st\":1796108062414,\"et\":1796108062414},\"appProps\":{},\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:138\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\",\"isFirstLoad\":true},\"metadata\":{\"widgetHierarchy\":{\"rootWidgetId\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetVersion\":\"1.0.0\"},\"widgetDependencies\":{}},\"experiments\":{},\"webVitals\":{\"fid\":2}},\"component\":\"IntuitPerformanceSDK\",\"env\":\"prod\",\"timestamp\":1796108062414,\"eventType\":\"PERFORMANCE\",\"oilProps\":{\"timestamp\":1796108062414,\"destination\":[\"Intuit.identity.authn.signin\"]}},\"timestamp\":1796108062414}"
+        },
+        {
+          "name": "ividEchoed",
+          "value": "39ce5a6d-0fb9-471c-a3ee-44f71b9fcb80"
+        },
+        {
+          "name": "analytics_session_id.last_access",
+          "value": "1796108063855"
+        },
+        {
+          "name": "ak_a",
+          "value": "52A60221C197596274E87A8E3E803822"
+        },
+        {
+          "name": "intuit_dtc_last_accessed",
+          "value": "1796108063851"
+        },
+        {
+          "name": "DefaultOILRemoteProvider_prod_768945661Logging_b11e4956-2c49-4145-8916-e215d839a29f",
+          "value": "{\"item\":{\"level\":\"info\",\"message\":\"mfa-challenge-lookup-success\",\"component\":\"IntuitLoggingSDK\",\"env\":\"prod\",\"eventType\":\"LOGGING\",\"oilProps\":{\"timestamp\":1796108063823,\"destination\":[\"Intuit.identity.authn.signin\"]},\"msgProps\":{\"fileName\":\"v4-mfa\",\"offeringId\":\"Intuit.devx.devx\",\"usesTealium\":false,\"browser\":\"Chrome 159\",\"isADK\":false,\"urlParams\":{\"redirect_uri\":\"https://developer.intuit.com/app/developer/playground\",\"single_sign_on\":\"false\",\"app_group\":\"ExternalDeveloperPortal\",\"asset_alias\":\"Intuit.devx.devx\",\"appfabric\":\"true\",\"redirect_url\":\"https://developer.intuit.com/app/developer/playground\",\"response_type\":\"code\"},\"ivid\":\"39ce5a6d-0fb9-471c-a3ee-44f71b9fcb80\",\"userState\":{\"nextAction\":\"CHALLENGE\",\"challengesPassed\":[],\"policiesPassed\":[]},\"sessionId\":\"f3f22c7c195c4da5b187e9b83cd77fe9\",\"appGroup\":\"ExternalDeveloperPortal\",\"intuitBaggage\":{\"scope_area\":\"account_sign_in\"},\"tests\":\"286217:17:628271,345652:8:753901,411307:1:891680,236577:6:610472,373985:5:813372\",\"name\":\"mfa-challenge-lookup-success\",\"message\":\"challenges=CAPTCHA policies=\"},\"appProps\":null,\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\"},\"queued\":false,\"flushLogsImmediately\":false},\"timestamp\":1796108063827}"
+        },
+        {
+          "name": "DefaultOILRemoteProvider_prod_768945661Logging_19407552-058c-4097-8fe9-eaa06a2dd04d",
+          "value": "{\"item\":{\"level\":\"info\",\"message\":\"tmxOnProfileComplete\",\"component\":\"IntuitLoggingSDK\",\"env\":\"prod\",\"eventType\":\"LOGGING\",\"oilProps\":{\"timestamp\":1796108066747,\"destination\":[\"Intuit.identity.authn.signin\"]},\"msgProps\":{\"vendor\":\"TMX\",\"profileLatency\":\"5556\",\"env\":\"prod\",\"sessionId\":\"f3f22c7c195c4da5b187e9b83cd77fe9\",\"diSessionId\":\"ef4fbe02f9064fc16e35f70dee24bbc9\",\"intuit_tid\":\"836ba6b8ca6741c37fdcb5e38f49c0ec\",\"appGroup\":\"ExternalDeveloperPortal\",\"assetAlias\":\"Intuit.devx.devx\",\"hostname\":\"accounts.intuit.com\",\"diAssetAlias\":\"Intuit.fraudprevention.deviceintelligence\",\"layer\":\"lib\"},\"appProps\":null,\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\"},\"queued\":false,\"flushLogsImmediately\":false},\"timestamp\":1796108066748}"
+        },
+        {
+          "name": "ed73f20edbf2b74",
+          "value": "0:1:1796108061192:1796108061192:674477eef7542d99c0670056288248bc"
+        },
+        {
+          "name": "RUM_default_09ff3ff3-5761-4750-b016-cb4ac2665497",
+          "value": "{\"item\":{\"id\":\"f2675264-9d9c-44e5-badb-0e29e03a0a8c\",\"name\":\"sign_in_with_password\",\"totalTime\":1438,\"measures\":{\"success\":1438},\"details\":[],\"measureStartTimes\":{\"success\":\"2026-12-01T06:54:22.376Z\"},\"degraded\":false,\"outcome\":\"success\",\"appProps\":{},\"context\":{\"pluginId\":\"identity-authn-core-ui\",\"widgetId\":\"identity-authn-core-ui/sign-in-sign-up-hosted\",\"widgetInstanceId\":\"identity-authn-core-ui:identity-authn-core-ui/sign-in-sign-up-hosted@1.0.0:139\",\"consumingWidgetInstanceId\":\"\",\"sandboxType\":\"widget\",\"widgetVersion\":\"1.0.0\",\"consumingPluginId\":\"identity-authn-core-ui\",\"consumingWidgetId\":\"\",\"namespace\":\"\",\"appExpId\":\"sign-in-webapp\",\"route\":\"/app/sign-in\",\"url\":\"https://accounts.intuit.com/app/sign-in?redirect_uri=https%3A%2F%2Fdeveloper.intuit.com%2Fapp%2Fdeveloper%2Fplayground&single_sign_on=false&app_group=ExternalDeveloperPortal&asset_alias=Intuit.devx.devx&partner_uid_button=google&appfabric=true\",\"hasFocus\":true,\"visibilityState\":\"visible\",\"userAgent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\",\"upstreamTid\":\"1-6b0e6f21-77a957e876ac690e6fa69e3b\",\"o11yRumWebSessionId\":\"1f70020d-9506-434a-8e86-38ecfcd14871\",\"browserInfo\":{\"currentBrowser\":{\"name\":\"Chrome\",\"version\":159,\"device\":{\"type\":\"desktop\"}},\"isYellowBrowser\":false,\"isRedBrowser\":false,\"browserType\":\"green\",\"isScraperBot\":false},\"ecmaScript\":2022,\"shellVersion\":\"6.5.0\",\"deviceMemory\":32,\"cores\":24,\"clientMode\":\"WEB\",\"runtime\":\"CSR\",\"connectionType\":\"4g\",\"navigationType\":\"navigate\",\"rtt\":100,\"downlink\":1.55,\"isOffline\":false,\"assetId\":\"75452886709396085\",\"intuitRumEnabled\":\"true\",\"serverContext\":{\"sidecarEnabled\":false,\"experimentalTemplateName\":\"index-v4.html\",\"routeEnabledForPreload\":false},\"browserLocale\":\"en-US\",\"browserRegion\":\"US\",\"browserTimezone\":\"Asia/Calcutta\",\"experiments\":{\"externalPreloadingEnabled\":true,\"webWorkerPreloadingEnabled\":false},\"pluginVersion\":\"1.1502.4-apr.8931.b.2\",\"pluginLabel\":\"identity-authn-core-ui-hosted\",\"traceId\":\"f5b6758d68a17bcbf4ec9de520541d9b\",\"spanId\":\"f5e948e5a61e3daa\",\"isSampled\":false},\"metadata\":{\"intuitInteractionNoBackendCalls\":\"false\",\"offeringId\":\"Intuit.devx.devx\",\"api\":\"identityV2\",\"operation\":\"v2-sign-in-with-password\"},\"component\":\"IntuitPerformanceSDK\",\"env\":\"prod\",\"timestamp\":1796108063817,\"eventType\":\"PERFORMANCE\",\"oilProps\":{\"timestamp\":1796108063817,\"destination\":[\"Intuit.identity.authn.signin\"]}},\"timestamp\":1796108063817}"
+        },
+        {
+          "name": "analytics_session_id",
+          "value": "1796108062132"
+        },
+        {
+          "name": "ajs_anonymous_id",
+          "value": "\"39ce5a6d-0fb9-471c-a3ee-44f71b9fcb80\""
+        },
+        {
+          "name": "ajs_user_id",
+          "value": "null"
+        }
+      ]
+    },
+    {
+      "origin": "https://qfp.intuit.com",
+      "localStorage": [
+        {
+          "name": "ed73f20edbf2b73",
+          "value": "35852d17af14416fb7643197ca2c7c05_1951628069609"
+        },
+        {
+          "name": "5718FABB002E",
+          "value": "AAycN0QrQ7CIUDiPHEVRoXdSX0_u3FEpvXsITlabhGGPISm1x_zQ8TBkTpSjqpQFCwDTRFyxJw8J_0-YF4Svyujb49ufNw"
+        }
+      ]
+    },
+    {
+      "origin": "https://www.google.com",
+      "localStorage": [
+        {
+          "name": "rc::a",
+          "value": "MWNka3d6ODE5OG4zdGU="
+        },
+        {
+          "name": "rc::f",
+          "value": "0aAEONSEsv7r_3dqt79TI4sWFbnyw1WCY9ig5KUH2FbJTn_FISuXT1G4VcXVmGCZ6TZsywAc9fKlVou1TYv0jAN1o_eZqi"
+        }
+      ]
+    }
+  ]
+}
