@@ -60,7 +60,7 @@ export function columnHelp(table,column){
   if(descriptions[column])return descriptions[column];
  }
  if(column==='Status'){
-  if(table==='Transfers')return 'Ready for approval means a matching pair was found and still needs approval. Approved, not posted means the review is saved locally. Approved and Posted requires verified QuickBooks receipts. Already recorded in QuickBooks is an existing entry, not a new posting. Posting needs attention means an unfinished operation requires review.';
+  if(table==='Transfers')return 'Ready for approval means a matching pair was found and still needs approval. Approved; QBO match pending means the review is saved locally. Accounting entry recorded in QBO requires verified QuickBooks receipts. Already recorded in QuickBooks is an existing entry, not a new posting. Posting needs attention means an unfinished operation requires review.';
   if(table==='Team')return 'Active members can sign in; Paused members cannot sign in.';
   if(table==='Notifications')return 'Unread means you have not opened this alert. Opening it saves a read receipt for your account.';
   if(table==='Email deliveries')return 'Delivery state: waiting for configuration, pending, sending, sent or failed. This is separate from whether an in-app alert was read.';

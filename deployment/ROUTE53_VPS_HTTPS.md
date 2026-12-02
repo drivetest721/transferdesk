@@ -100,3 +100,22 @@ Without that data the new server is a separate empty Transfer Desk instance.
 After pairing, open the mapped QBO company and Pending / For review page,
 refresh the tab, capture one bank, and verify the received count in the VPS
 portal before processing transactions.
+
+## 7. Enable guarded QBO accounting entries when ready
+
+An approved transfer can be prepared as a QBO accounting entry from Transfers.
+The app checks all supported ledger entities for possible existing bank effects,
+uses stable pending-row IDs as bank references, and keeps one durable Intuit
+`requestid` for retries. If QBO already indicates a Match candidate, a new
+create is blocked. Existing entries should be linked after identity review;
+do not delete and recreate an entry merely to avoid a duplicate.
+
+First deploy and test the updated code with the write guards disabled. For an
+authorized production rollout, grant the executing Manager a posting allowance
+in Team access and explicitly set both `QBO_WRITE_ENABLED=true` and
+`QBO_PRODUCTION_WRITE_ENABLED=true` in the VPS backend environment, then restart
+the backend. Review one low-value approved same-company transfer: prepare the
+QBO check, verify its bank identities, date, amount, accounts and absence of an
+existing entry, then confirm the saved preview. A verified QBO receipt marks
+the accounting entry recorded. The downloaded bank-feed items still need
+matching in the QBO interface.

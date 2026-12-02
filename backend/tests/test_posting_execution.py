@@ -13,7 +13,7 @@ from backend.tests.test_api import run_sync
 from backend.tests.test_posting_plans import posting,prepare,transfer
 from backend.app import qbo_client as api
 from backend.app.database import (users,workspace_preferences,posting_operations,posting_receipts,posting_attempts,
-    posting_aliases,posting_identities,qbo_connections,qbo_bank_links,accounts,runs)
+    posting_aliases,posting_identities,qbo_connections,qbo_bank_links,accounts,runs,observations)
 from backend.app.storage import now
 
 
@@ -133,6 +133,22 @@ def test_existing_entry_links_without_a_qbo_write(execution):
     assert result['status']=='linked' and not writes
     groups=posting[0].get(f"/api/runs/{posting[1]['run_id']}/transactions").json()['items']
     assert all(not g['source']['postingApproved'] for g in groups)
+
+
+def test_qbo_pending_match_candidate_blocks_a_new_create(execution):
+    posting,_,_,writes,_=execution;client,body,*_=posting
+    with client.app.state.storage.connection() as db:
+        row=db.sa.execute(select(observations).where(observations.c.run_id==body['run_id'])).mappings().first()
+        value=json.loads(row['data'])
+        value['pending_observation']={'source_pending_id':'already-matched-row','accept_type':'MATCH'}
+        db.sa.execute(observations.update().where(observations.c.id==row['id']).values(data=json.dumps(value)))
+    plan=prepare(posting)
+    options={'expected_revision':plan['revision'],'operations':[{'company_id':o['company_id'],'mode':'create'} for o in plan['operations']],
+             'source_references':{s['source_id']:s.get('bank_reference') or 'BANK-'+s['account'] for s in plan['statement_dates']},
+             'reason':'Verified bank references and accounting treatment.','identities_confirmed':True,'absence_confirmed':True}
+    response=client.post('/api/qbo/posting-plans/'+plan['id']+'/configure',json=options)
+    assert response.status_code==409 and 'possible match' in response.text
+    assert not writes
 
 
 def test_transfer_correction_preserves_unrelated_fields(execution):

@@ -10,7 +10,7 @@ from backend.tests.test_admin import admin,company,account,PASSWORD
 from backend.tests.test_api import run_sync
 from backend.app import qbo_client as api
 from backend.app.database import (accounts,companies,customers,reviews,qbo_connections,qbo_bank_links,
-    posting_intents,posting_operations,posting_source_links,posting_attempts,workspace_preferences)
+    posting_intents,posting_operations,posting_source_links,posting_attempts,workspace_preferences,observations)
 from backend.app.storage import now
 
 
@@ -83,6 +83,19 @@ def test_missing_entry_preview_queries_all_entities_persists_and_never_posts(pos
     timeline=client.get(f"/api/activity/transactions/{body['run_id']}/{body['transaction_id']}").json()['items']
     assert any(item['action']=='QBO posting plan prepared' for item in timeline)
     assert all(not g['source']['postingApproved'] for g in client.get(f"/api/runs/{body['run_id']}/transactions").json()['items'])
+
+
+def test_captured_pending_ids_supply_stable_bank_references(posting):
+    client,body,*_=posting
+    with client.app.state.storage.connection() as db:
+        rows=list(db.sa.execute(select(observations).where(observations.c.run_id==body['run_id'])).mappings())
+        assert len(rows)==2
+        for index,row in enumerate(rows):
+            value=json.loads(row['data'])
+            value['pending_observation']={'source_pending_id':f'bank-row-{index}','accept_type':'ADD'}
+            db.sa.execute(observations.update().where(observations.c.id==row['id']).values(data=json.dumps(value)))
+    plan=prepare(posting)
+    assert {s['bank_reference'] for s in plan['statement_dates']}=={'pending:bank-row-0','pending:bank-row-1'}
 
 
 def test_existing_correct_transfer_is_candidate_not_a_new_create_or_posted_receipt(posting):

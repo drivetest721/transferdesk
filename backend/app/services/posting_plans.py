@@ -101,7 +101,10 @@ def approval_context(storage,body,user):
             raise HTTPException(409,'Posting requires an actual raw bank observation for every member. Categorized/book evidence alone cannot authorize a new accounting entry.')
         if (original.get('company'),str(original.get('account')),str(original.get('date'))[:10],original.get('cents'))!=(leg['company'],str(leg['account']),leg['date'],leg['cents']):
             raise HTTPException(409,'The approved bank values differ from the immutable source observations.')
+        pending=original.get('pending_observation') or {}
+        leg['pending_match_candidate']=bool(pending.get('accept_type')=='MATCH' or pending.get('linked_txns') or pending.get('match_transactions_map'))
         if original.get('bank_reference'):leg['bank_reference']=original['bank_reference']
+        elif pending.get('source_pending_id'):leg['bank_reference']='pending:'+str(pending['source_pending_id'])
     approval={'run_id':run['id'],'source_id':body.transaction_id,'candidate_id':body.candidate_id,'version':review['version'],
               'decision':review['decision'],'note':review['note'],'entry_descriptions':review.get('entry_descriptions',{}),
               'legs':legs,'bindings':bindings,'exceptions':row.get('exceptions',[]),'settings_versions':settings}

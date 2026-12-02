@@ -20,7 +20,7 @@ export const workflowGuide=[
   ['Needs review (75%?below 95%)','Stronger suggestions that still need review, including conflicts requiring attention.','The score is supporting evidence, not a probability or approval.'],
   ['Needs review (below 75%)','Limited evidence, unidentified transfers and entries without a matching bank entry.','A missing bank entry is not invented from a description.'],
   ['Held for review','Entries explicitly held for follow-up or manual review.','These entries have not necessarily been completed manually.'],
-  ['Approved and Posted','Accounting operations with saved, independently verified QuickBooks receipts.','This does not establish that downloaded bank-feed items were matched.'],
+  ['Accounting entry recorded in QBO','Accounting operations with saved, independently verified QuickBooks receipts.','This does not establish that downloaded bank-feed items were matched.'],
   ['Posting needs attention','An operation remains incomplete or its result needs verification.','Confirmed operations must not be posted again.'],
   ['Not a transfer','Entries explicitly excluded by an accountant.','These remain in the source total but are excluded from new matching work.'],
   ['Approval details unavailable','Shown only for reviewed entries whose saved candidate/counterpart provenance cannot establish unchanged versus changed.','The application does not guess which approval type occurred.']

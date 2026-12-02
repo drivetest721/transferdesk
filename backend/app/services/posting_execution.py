@@ -152,6 +152,7 @@ def desired_operation(storage,binding,legs,review,choice,options,is_group,intent
     baseline=None;changes={};action=choice.mode
     candidates=check['evidence']['candidates']
     if action=='create':
+        require(not any(t.get('pending_match_candidate') for t in own),'QuickBooks indicates a possible match for a pending bank item. Verify and link the existing QBO entry instead of creating another.')
         if candidates:
             with storage.connection() as db:
                 reserved={(r['entity_type'],r['qbo_id']):r['intent_id'] for r in db.sa.execute(select(posting_receipts).where(posting_receipts.c.environment==binding['environment'],posting_receipts.c.realm_id==binding['realm_id'])).mappings()}
