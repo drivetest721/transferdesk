@@ -414,6 +414,9 @@ def test_independent_manager_approval_and_posting_limit(execution):
     posting=execution[0];client=posting[0]
     with client.app.state.storage.connection() as db:db.sa.execute(workspace_preferences.update().where(workspace_preferences.c.key=='posting_policy').values(data=json.dumps({'second_approval':True}),version=2))
     plan,_=configure(execution)
+    saved=client.get('/api/qbo/posting-plans/'+plan['id']).json()
+    assert saved['status']=='ready' and not saved['execution_allowed']
+    assert 'different Manager' in saved['execution_blocker']
     response=execute(execution,plan)
     assert response.status_code==403 and 'different Manager' in response.text
     created=client.post('/api/admin/users',json={'username':'second-manager','display_name':'Second Manager','password':PASSWORD,'role':'manager'})
@@ -527,6 +530,19 @@ def test_plan_reports_effective_server_write_guards(execution,monkeypatch):
     monkeypatch.setenv('QBO_WRITE_ENABLED','true')
     status=client.get('/api/qbo/posting-plans/'+identifier).json()
     assert status['write_enabled'] is True and status['write_guard_problems']==[]
+
+
+def test_direct_post_resumes_saved_ready_operation(execution):
+    posting,_,_,writes,_=execution
+    client,body,*_=posting
+    plan,_=configure(execution)
+    assert plan['status']=='ready'
+    response=client.post('/api/qbo/posting-plans/auto',json=body)
+    assert response.status_code==200,response.text
+    assert response.json()['id']==plan['id']
+    assert response.json()['status']=='posted' and len(writes)==1
+    assert client.post('/api/qbo/posting-plans/auto',json=body).status_code==409
+    assert len(writes)==1
 
 
 def test_direct_approved_captured_transfer_posts_once(execution):

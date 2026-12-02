@@ -90,7 +90,7 @@ def execute_plan(identifier:str,body:ExecuteRequest,request:Request):
 def current_plan(request:Request,run_id:str,source_id:str):
     from .services.posting_execution import find_plan,refresh_status
     plan=find_plan(request.app.state.storage,run_id,source_id)
-    return {'plan':refresh_status(request.app.state.storage,plan['id']) if plan and plan.get('confirmation_hash') else plan}
+    return {'plan':get_plan(plan['id'],request) if plan and plan.get('confirmation_hash') else plan}
 
 @router.get('/accounts/{company_id}')
 def posting_accounts(company_id:str,request:Request):
@@ -131,6 +131,10 @@ def post_approved_transfer(body:PlanRequest,request:Request):
     if existing and existing['status'] in ('posted','linked'):
         raise HTTPException(409,'This transfer already has a verified QBO entry. No second posting is allowed.')
     if existing and existing.get('confirmation_hash'):
+        if existing['status']=='ready':
+            if existing.get('candidate_id')!=body.candidate_id:
+                raise HTTPException(409,'The saved QBO operation belongs to a different approved pair. Refresh its status.')
+            return execute(storage,existing['id'],ExecuteRequest(expected_revision=existing['revision'],confirmation_hash=existing['confirmation_hash']),actor)
         raise HTTPException(409,'A QBO operation is already prepared or started. Open its saved status; do not create another.')
     plan=read_plan(storage,build_plan(storage,body,actor)['id'])
     if not plan['write_enabled']:
@@ -152,5 +156,11 @@ def post_approved_transfer(body:PlanRequest,request:Request):
 
 @router.get('/{identifier}')
 def get_plan(identifier:str,request:Request):
-    from .services.posting_execution import refresh_status
-    return refresh_status(request.app.state.storage,identifier)
+    from .services.posting_execution import refresh_status,execution_policy
+    plan=refresh_status(request.app.state.storage,identifier)
+    if plan.get('confirmation_hash') and plan['status'] not in ('posted','linked'):
+        try:execution_policy(request.app.state.storage,plan,getattr(request.state,'user',None) or {})
+        except HTTPException as exc:
+            plan['execution_allowed']=False
+            plan['execution_blocker']=str(exc.detail)
+    return plan

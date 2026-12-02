@@ -26,3 +26,13 @@
 @media(max-width:800px){.company-accordion-card>summary{padding:16px;gap:10px;flex-wrap:wrap}.company-card-title h3{font-size:18px}.company-card-title{flex-basis:calc(100% - 82px)}.company-bank-count{margin-left:40px;margin-right:auto}.company-card-body{padding:18px}.company-card-body>.admin-section-head{align-items:flex-start;gap:14px;flex-wrap:wrap}}
 
 .transfer-qbo-status { display: block; margin-top: 0.35rem; color: #355269; }
+#qbo-posting-panel .accounting-entry-body { padding: 18px; overflow-wrap: anywhere; min-width: 0; }
+#qbo-posting-panel .admin-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; padding: 0; }
+#qbo-posting-panel section { margin: 22px 0; padding-bottom: 18px; border-bottom: 1px solid #dfe7eb; }
+#qbo-posting-panel p { line-height: 1.65; margin: 12px 0; }
+#qbo-posting-panel .accounting-static-table-scroll { margin: 18px 0; overflow-x: auto; }
+#qbo-posting-panel .metadata-grid { gap: 16px; }
+#qbo-posting-panel .metadata-grid > div { min-width: 0; }
+#qbo-posting-panel .metadata-grid dd { margin: 6px 0 0; overflow-wrap: anywhere; }
+#qbo-posting-panel label:has(textarea) { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
+#qbo-posting-panel textarea { width: 100%; min-height: 90px; box-sizing: border-box; }
