@@ -340,5 +340,5 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
 app=create_app()
 
 
-# backend app - uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8012
+# backend app - uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8012
 # cd frontend app - npm run dev -- --port 5185 --strictPort

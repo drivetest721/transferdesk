@@ -1,4 +1,4 @@
-"""Transfer Desk local setup/launcher. Run: py setup.py --help. No data seeding."""
+﻿"""Transfer Desk local setup/launcher. Run: py setup.py --help. No data seeding."""
 import argparse
 import getpass
 import hashlib
@@ -62,7 +62,7 @@ def configure_env(port):
         set_key(str(path),'MYSQL_PASSWORD',password,quote_mode='always');os.environ['MYSQL_PASSWORD']=password
     # Preserve other explicitly configured origins, keys, SMTP and QBO settings.
     values=set(filter(None,os.environ.get('QBO_FRONTEND_ORIGINS','').split(',')))
-    values.update([f'http://127.0.0.1:{port}',f'http://localhost:{port}','http://127.0.0.1:5185','http://localhost:5185'])
+    values.update(f'http://{host}:{web_port}' for host in ['127.0.0.1','localhost',*lan_addresses()] for web_port in [port,5185])
     value=','.join(sorted(values));set_key(str(path),'QBO_FRONTEND_ORIGINS',value);os.environ['QBO_FRONTEND_ORIGINS']=value
     return path
 
@@ -110,8 +110,8 @@ def first_user():
         username=input('Username (letters, numbers, . _ @ -): ').strip()
         name=input('Your display name: ').strip()
         if not re.fullmatch('[A-Za-z0-9_.@-]{3,80}',username) or not name:raise RuntimeError('Enter a valid username and a display name.')
-        password=getpass.getpass('Password (12–200 characters): ')
-        if not 12<=len(password)<=200 or password!=getpass.getpass('Confirm password: '):raise RuntimeError('Passwords must match and contain 12–200 characters. Run setup again to retry.')
+        password=getpass.getpass('Password (12â€“200 characters): ')
+        if not 12<=len(password)<=200 or password!=getpass.getpass('Confirm password: '):raise RuntimeError('Passwords must match and contain 12â€“200 characters. Run setup again to retry.')
         create_user(storage,username,name,password,role='manager');print('Manager account created.')
     finally:storage.engine.dispose()
 
@@ -161,39 +161,61 @@ def lan_addresses():
     return sorted(a for a in found if ipaddress.ip_address(a).is_private and not ipaddress.ip_address(a).is_loopback)
 
 
-def start(port,no_browser,lan=False):
-    url=f'http://127.0.0.1:{port}'
+def start(port,no_browser,lan=True):
+    npm=prerequisites()
+    host='0.0.0.0' if lan else '127.0.0.1'
+    addresses=lan_addresses() if lan else []
+    browser_host=addresses[0] if addresses else '127.0.0.1'
+    url=f'http://{browser_host}:5185'
     state=health(port)
-    if state and state.get('application')=='transfer_desk':
-        if 'user_lifecycle_v1' not in state.get('features',[]) or not state.get('frontend_origin_ready'):
-            raise RuntimeError('An existing backend needs restarting to load the setup/configuration changes. Stop it in its own terminal, then run py setup.py --start.')
-        print('Application already running:',url)
-        if not no_browser:webbrowser.open(url)
-        return
-    with socket.socket() as probe:
-        if probe.connect_ex(('127.0.0.1',port))==0:raise RuntimeError(f'Port {port} is occupied by another/older service. Stop that service in its own terminal or use --port 8012.')
+    backend_running=bool(state and state.get('application')=='transfer_desk')
+    if backend_running and ('user_lifecycle_v1' not in state.get('features',[]) or not state.get('frontend_origin_ready')):
+        raise RuntimeError('An existing backend needs restarting to load configuration changes. Stop it in its own terminal, then run py setup.py --start.')
+    ports=[5185] if backend_running else [port,5185]
+    for service_port in ports:
+        with socket.socket() as probe:
+            if probe.connect_ex(('127.0.0.1',service_port))==0:
+                raise RuntimeError(f'Port {service_port} is occupied. Stop that service in its own terminal, then retry.')
     STATE.mkdir(parents=True,exist_ok=True)
-    with (STATE/'backend.log').open('ab') as log:
-        process=subprocess.Popen([str(ENV_PYTHON),'-m','uvicorn','backend.app.main:app','--host','0.0.0.0' if lan else '127.0.0.1','--port',str(port)],cwd=ROOT,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    processes=[]
+    flags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
+    with (STATE/'backend.log').open('ab') as backend_log,(STATE/'frontend.log').open('ab') as frontend_log:
         try:
+            if not backend_running:
+                processes.append(subprocess.Popen([str(ENV_PYTHON),'-m','uvicorn','backend.app.main:app','--host',host,'--port',str(port)],cwd=ROOT,stdout=backend_log,stderr=backend_log,creationflags=flags))
+            else:
+                print('Using the existing backend. For LAN access it must listen on 0.0.0.0.')
+            # Same-origin API proxy keeps LAN browsers independent of localhost URLs.
+            env={**os.environ,'VITE_API_BASE_URL':'/','QBO_DEV_API_TARGET':f'http://127.0.0.1:{port}'}
+            processes.append(subprocess.Popen([npm,'run','dev','--','--host',host,'--port','5185','--strictPort'],cwd=ROOT/'frontend',env=env,stdout=frontend_log,stderr=frontend_log,creationflags=flags))
             for _ in range(120):
-                if process.poll() is not None:raise RuntimeError('Backend could not start. Check backend/data/setup/backend.log.')
-                if health(port):break
+                if any(process.poll() is not None for process in processes):
+                    raise RuntimeError('A service could not start. Check backend/data/setup/backend.log and frontend.log.')
+                frontend_ready=False
+                try:
+                    with urllib.request.urlopen('http://127.0.0.1:5185',timeout=1) as response:frontend_ready=response.status==200
+                except Exception:pass
+                if health(port) and frontend_ready:break
                 time.sleep(.5)
-            else:raise RuntimeError('Backend did not become ready within 60 seconds. Check the setup log.')
+            else:raise RuntimeError('Services did not become ready. Check backend/data/setup logs.')
+            print('Frontend:',url)
+            print(f'Backend: http://{browser_host}:{port}')
             if lan:
-                print('LAN mode: plain HTTP. Use only on a trusted private network; passwords and sessions are not encrypted in transit.')
-                for address in lan_addresses():print(f'  Other machines on this network can open: http://{address}:{port}')
-                print(f'  If they cannot connect, allow inbound TCP port {port} in Windows Defender Firewall for Private networks.')
-            print('Transfer Desk is ready:',url,'\nKeep this terminal open. Press Ctrl+C here to stop this launcher’s backend and worker.')
+                for address in addresses:print(f'LAN frontend: http://{address}:5185 (backend: http://{address}:{port})')
+                print(f'Allow inbound TCP ports 5185 and {port} in Windows Firewall on your Private network if needed.')
+            print('Keep this terminal open. Press Ctrl+C to stop services started by this launcher.')
             if not no_browser:webbrowser.open(url)
-            process.wait()
-        except KeyboardInterrupt:print('\nStopping this launcher’s service...')
+            while all(process.poll() is None for process in processes):time.sleep(.5)
+            raise RuntimeError('A service stopped. Check backend/data/setup logs.')
+        except KeyboardInterrupt:print('\nStopping services...')
         finally:
-            if process.poll() is None:
-                process.terminate()
-                try:process.wait(timeout=15)
-                except subprocess.TimeoutExpired:process.kill();process.wait()
+            for process in reversed(processes):
+                if process.poll() is None:
+                    if os.name=='nt':
+                        subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False,creationflags=flags)
+                    else:process.terminate()
+                    try:process.wait(timeout=15)
+                    except subprocess.TimeoutExpired:process.kill();process.wait()
 
 
 def main():
@@ -205,11 +227,12 @@ def main():
     parser.add_argument('--reset-password',metavar='USERNAME',help='Local console recovery: securely replace one user password and revoke their sessions')
     parser.add_argument('--port',type=int,default=8012)
     parser.add_argument('--no-browser',action='store_true')
-    parser.add_argument('--lan',action='store_true',help='Listen on all network interfaces so LAN machines can connect over plain HTTP (trusted networks only)')
+    parser.add_argument('--lan',action='store_true',default=True,help='Listen on all network interfaces so LAN machines can connect over plain HTTP (trusted networks only)')
+    parser.add_argument('--local',dest='lan',action='store_false',help='Accept connections only from this computer')
     args=parser.parse_args()
     if not 1024<=args.port<=65535:raise RuntimeError('Use a port between 1024 and 65535.')
     if args.check and not ENV_PYTHON.exists():raise RuntimeError('Virtual environment missing. Run py setup.py first.')
-    if args.start and (not (ROOT/'backend/.env').exists() or not (ROOT/'frontend/dist/index.html').exists()):raise RuntimeError('Setup is incomplete. Run py setup.py first.')
+    if args.start and (not (ROOT/'backend/.env').exists() or not (ROOT/'frontend/node_modules').is_dir()):raise RuntimeError('Setup is incomplete. Run py setup.py first.')
     environment()
     if args.check:check(args.port);return
     if args.reset_password:recover_password(args.reset_password);return
@@ -231,8 +254,8 @@ def recover_password(username):
     if not database_url():raise RuntimeError('Configure the application database before recovering a password.')
     storage=Storage(ROOT/'backend/data/service',database_url());storage.initialize()
     try:
-        password=getpass.getpass('New password (12–200 characters): ')
-        if not 12<=len(password)<=200 or password!=getpass.getpass('Confirm new password: '):raise RuntimeError('Passwords must match and contain 12–200 characters.')
+        password=getpass.getpass('New password (12â€“200 characters): ')
+        if not 12<=len(password)<=200 or password!=getpass.getpass('Confirm new password: '):raise RuntimeError('Passwords must match and contain 12â€“200 characters.')
         with storage.connection(immediate=True) as db:
             storage.lock_admin(db)
             row=db.sa.execute(select(users).where(users.c.username==username.strip().casefold()).with_for_update()).mappings().first()
@@ -252,3 +275,6 @@ if __name__=='__main__':
         # Database exceptions can contain connection details; do not echo them.
         message=str(error) if type(error) in (RuntimeError,ValueError) else f'{type(error).__name__}: setup could not finish. Check MySQL availability, credentials and schema permissions.'
         print(message,file=sys.stderr);sys.exit(1)
+
+
+

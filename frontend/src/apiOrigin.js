@@ -1,3 +1,4 @@
 export function resolveApiBase(configured,development,location){
- return (configured||(development?`${location.protocol}//${location.hostname.includes(':')?'['+location.hostname.replace(/^\[|\]$/g,'')+']':location.hostname}:8012`:location.origin)).replace(/\/$/,'');
+ // Vite proxies /api to the backend; production serves it on the same origin.
+ return (configured||location.origin).replace(/\/$/,'');
 }

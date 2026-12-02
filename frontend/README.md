@@ -22,7 +22,7 @@ npm run dev -- --port 5185 --strictPort
 
 Open **http://127.0.0.1:5185/**. Keep the terminal open. Press **Ctrl+C** to stop Vite. `--strictPort` reports a busy port instead of silently changing it.
 
-The API defaults to `http://127.0.0.1:8012`. To change it, copy `.env.example` to `.env.local`, set `VITE_API_BASE_URL`, and restart Vite. If changing the frontend origin, update backend `QBO_FRONTEND_ORIGINS` too. Do not open `index.html` directly.
+The frontend sends API requests to its own origin; Vite proxies `/api` to `http://127.0.0.1:8012` on the server. To change it, copy `.env.example` to `.env.local`, set `VITE_API_BASE_URL`, and restart Vite. If changing the frontend origin, update backend `QBO_FRONTEND_ORIGINS` too. Do not open `index.html` directly.
 
 ## Pages and one Settings area
 
@@ -132,3 +132,9 @@ All application SmartTable views now show Sr no. Numbers follow the current filt
 ## Fetch from QBO
 
 The `#qbo` page uses live backend connection status. There is no demo authorization or fictional transaction generator. Follow [QBO_LIVE_CONNECTION_GUIDE.md](../QBO_LIVE_CONNECTION_GUIDE.md) to configure the Intuit app first. Keep frontend API and callback hostnames consistent, and sign in again after the OAuth session-cookie update.
+
+### LAN launcher
+
+From the repository root, run `py setup.py` for first-time preparation, or `py setup.py --start` after setup. The launcher starts the backend on port **8012** and Vite on port **5185**, listening on all interfaces by default. It prints the detected LAN frontend URLs. Open `http://<server-LAN-IP>:5185` from another computer on the same network. Allow inbound TCP ports 5185 and 8012 on the server?s Private firewall profile if needed. Use `--local` to restrict both services to this computer. Ctrl+C stops the services started by the launcher.
+
+For separate terminals, run `uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8012` from the root, and `npm run dev -- --port 5185 --strictPort` from `frontend`. Leave `VITE_API_BASE_URL` unset to use the frontend?s API proxy; a localhost override will not work for remote browsers. Run setup again when the server LAN address changes to refresh allowed frontend origins.
