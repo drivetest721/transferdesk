@@ -129,7 +129,7 @@ def post_approved_transfer(body:PlanRequest,request:Request):
     from .services.posting_execution import find_plan
     existing=find_plan(storage,body.run_id,body.transaction_id)
     if existing and existing['status'] in ('posted','linked'):
-        return existing
+        raise HTTPException(409,'This transfer already has a verified QBO entry. No second posting is allowed.')
     if existing and existing.get('confirmation_hash'):
         raise HTTPException(409,'A QBO operation is already prepared or started. Open its saved status; do not create another.')
     plan=read_plan(storage,build_plan(storage,body,actor)['id'])

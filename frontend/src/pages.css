@@ -24,3 +24,5 @@
 .company-bank-count{font-size:14px;color:#627782;white-space:nowrap}.company-chevron{flex-shrink:0;color:#667b6d;transition:transform .15s}.company-accordion-card[open]>summary .company-chevron{transform:rotate(180deg)}
 .company-card-body{padding:24px}.company-card-body>.collapsible-panel{margin-top:24px}.company-accordion-card>summary:focus-visible{outline-offset:-4px}
 @media(max-width:800px){.company-accordion-card>summary{padding:16px;gap:10px;flex-wrap:wrap}.company-card-title h3{font-size:18px}.company-card-title{flex-basis:calc(100% - 82px)}.company-bank-count{margin-left:40px;margin-right:auto}.company-card-body{padding:18px}.company-card-body>.admin-section-head{align-items:flex-start;gap:14px;flex-wrap:wrap}}
+
+.transfer-qbo-status { display: block; margin-top: 0.35rem; color: #355269; }

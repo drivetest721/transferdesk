@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {transferLegs,transferState,decisionFor,inTransferView,uniqueTransferGroups,TRANSFER_TILE_ORDER} from './transferPresentation.js';
+import {transferLegs,transferState,qboPostingLabel,decisionFor,inTransferView,uniqueTransferGroups,TRANSFER_TILE_ORDER} from './transferPresentation.js';
+
+test('QBO status separates approval, verified posting and unresolved writes',()=>{
+ const group={id:'a',source:{sourceId:'a',matchStatus:'matched',score:.95}};
+ const approval={a:{decision:'Reviewed'}};
+ assert.equal(transferState(group,approval),'approved');
+ assert.equal(qboPostingLabel(group.source.qboPosting),'Not posted to QBO');
+ for(const status of ['ready','executing','uncertain','failed']){
+  const pending={...group,source:{...group.source,qboPosting:{status}}};
+  assert.equal(transferState(pending,approval),'partial');
+  assert.equal(inTransferView(pending,approval,'posted'),false);
+ }
+ const posted={...group,source:{...group.source,qboPosting:{status:'posted',receipts:[{qbo_id:'100'}]}}};
+ assert.equal(transferState(posted,approval),'posted');
+ assert.equal(qboPostingLabel(posted.source.qboPosting),'Posted to QBO');
+});
 
 test('rule-applied source entries bypass the transfer review queues',()=>{
  const row={id:'rule',source:{rulesApplied:true,matchStatus:'unresolved',score:0}};

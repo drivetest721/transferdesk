@@ -542,7 +542,7 @@ def test_direct_approved_captured_transfer_posts_once(execution):
     assert first.status_code==200,first.text
     assert first.json()['status']=='posted' and len(writes)==1
     second=client.post('/api/qbo/posting-plans/auto',json=body)
-    assert second.status_code==200 and second.json()['status']=='posted' and len(writes)==1
+    assert second.status_code==409 and 'already has a verified QBO entry' in second.text and len(writes)==1
 
 
 def test_direct_post_blocks_existing_qbo_entry(execution):

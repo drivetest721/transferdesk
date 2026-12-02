@@ -17,7 +17,7 @@ export function transferState(group,decisions){
  const posting=group.source.qboPosting;
  if(posting?.status==='posted'&&posting.receipts?.length)return 'posted';
  if(posting?.status==='linked'&&posting.receipts?.length)return 'existing';
- if(['partial','uncertain','executing'].includes(posting?.status))return 'partial';
+ if(['ready','partial','uncertain','executing','failed','stale'].includes(posting?.status))return 'partial';
  const decision=decisionFor(group,decisions)?.decision;
  if(decision==='Not a transfer')return 'excluded';
  if(decision==='Candidate rejected')return 'missing';
@@ -27,7 +27,11 @@ export function transferState(group,decisions){
  return category(group.source);
 }
 export const TRANSFER_TILE_ORDER=['suggested','low_review','held','ready','approved','posted'];
-export const transferLabels={partial:'Posting needs attention',ready:'Ready for approval',matched:'Ready for approval',suggested:'Needs review (75%–below 95%)',low_review:'Needs review (below 75%)',held:'Held for review',manual:'Held for review',missing:'No matching bank entry',approved:'Approved; QBO match pending',posted:'Accounting entry recorded in QBO',existing:'Already recorded in QuickBooks',excluded:'Not a transfer'};
+export const transferLabels={partial:'QBO posting needs attention',ready:'Ready for approval',matched:'Ready for approval',suggested:'Needs review (75%–below 95%)',low_review:'Needs review (below 75%)',held:'Held for review',manual:'Held for review',missing:'No matching bank entry',approved:'Approved, not posted to QBO',posted:'Posted to QBO',existing:'Existing QBO entry verified',excluded:'Not a transfer'};
+export function qboPostingLabel(posting){
+ if(!posting)return 'Not posted to QBO';
+ return {posted:'Posted to QBO',linked:'Existing QBO entry verified',executing:'Posting to QBO…',uncertain:'QBO result needs verification',partial:'QBO posting needs attention',failed:'QBO posting failed',ready:'QBO post prepared',stale:'QBO post needs a fresh check',preview:'QBO post preview'}[posting.status]||'Not posted to QBO';
+}
 export function inTransferView(group,decisions,view){if(group.source.rulesApplied)return false;const state=transferState(group,decisions);return view==='all'?state!=='excluded':view==='approved'?state==='approved':view==='ready'?state==='matched':view==='low_review'?['low_review','missing'].includes(state):view==='manual'?state==='held':state===view;}
 export function uniqueTransferGroups(groups){
  const seen=new Set();return groups.filter(group=>{const row=group.source;const key=row.matchStatus==='matched'&&row.counterpartId?JSON.stringify([row.sourceId,row.counterpartId].sort()):JSON.stringify([row.sourceId||group.id]);if(seen.has(key))return false;seen.add(key);return true;});
