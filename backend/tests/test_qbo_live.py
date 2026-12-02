@@ -14,7 +14,7 @@ from backend.app.qbo_normalize import bank_legs
 
 @pytest.fixture
 def live(admin,monkeypatch):
-    for key,value in {'QBO_API_ENVIRONMENT':'production','QBO_CLIENT_ID':'test-id','QBO_CLIENT_SECRET':'test-secret-do-not-log','QBO_REDIRECT_URI':'http://testserver/api/qbo/callback','QBO_FRONTEND_URL':'http://localhost:5185','QBO_OAUTH_DATA_KEY':Fernet.generate_key().decode()}.items():monkeypatch.setenv(key,value)
+    for key,value in {'QBO_API_ENVIRONMENT':'production','QBO_CLIENT_ID':'test-id','QBO_CLIENT_SECRET':'test-secret-do-not-log','QBO_REDIRECT_URI':'http://testserver/api/qbo/callback','QBO_FRONTEND_URL':'https://localhost:5185','QBO_OAUTH_DATA_KEY':Fernet.generate_key().decode()}.items():monkeypatch.setenv(key,value)
     # HTTPS is required for non-localhost configuration, including a test host.
     monkeypatch.setenv('QBO_REDIRECT_URI','https://testserver/api/qbo/callback')
     co=company(admin);bank=account(admin,co)
@@ -42,10 +42,23 @@ def begin(live,realm='123456789'):
 
 def test_authorize_rejects_callback_host_mismatch_before_creating_state(live,monkeypatch):
     client,co,*_=live
-    monkeypatch.setenv('QBO_REDIRECT_URI','http://localhost:8012/api/qbo/callback')
+    monkeypatch.setenv('QBO_REDIRECT_URI','https://localhost:8012/api/qbo/callback')
     response=client.post('/api/qbo/companies/'+co['id']+'/authorize',json={})
     assert response.status_code==409
     assert 'same hostname' in response.json()['detail']
+    with client.app.state.storage.connection() as db:
+        assert db.sa.execute(select(func.count()).select_from(qbo_oauth_states)).scalar_one()==0
+
+
+def test_production_callback_requires_https_before_authorization(live,monkeypatch):
+    client,co,*_=live
+    monkeypatch.setenv('QBO_REDIRECT_URI','http://localhost:8012/api/qbo/callback')
+    response=client.get('/api/qbo/companies/'+co['id'])
+    assert response.status_code==200
+    assert response.json()['setup']['ready'] is False
+    assert any('HTTPS' in problem for problem in response.json()['setup']['problems'])
+    response=client.post('/api/qbo/companies/'+co['id']+'/authorize',json={})
+    assert response.status_code==503
     with client.app.state.storage.connection() as db:
         assert db.sa.execute(select(func.count()).select_from(qbo_oauth_states)).scalar_one()==0
 

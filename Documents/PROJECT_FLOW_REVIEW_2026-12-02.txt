@@ -1,0 +1,209 @@
+PROJECT FLOW REVIEW — 2 December 2026
+
+Scope and limits
+Reviewed the active React frontend, Manifest V3 browser extension, FastAPI API,
+matching worker, storage, authorization, import, review and posting services,
+tests, launcher, migrations and supporting project structure. This is a code
+and local verification review, not certification of every screen or live QBO
+response. No application source was changed and no accounting writes were made.
+Historical notebooks, spreadsheet pilots and automation tools were inventoried;
+they were not executed against customer files, credentials or QuickBooks.
+
+MAIN FINDINGS, IN PRIORITY ORDER
+
+1. Medium: Stop capture does not disable the page observer.
+   Location: extensions/qbo-pending-sync/background.mjs:97 and
+   extensions/qbo-pending-sync/page-observer.mjs:26.
+   stopPassive removes armed/session state and updates the badge, but never sends
+   CONFIG enabled:false to the connected page. The page collector therefore
+   remains enabled. Subsequent CAPTURE messages reach syncPassive, fail its armed
+   check, and can change the UI from stopped to ERROR. The backend upload path
+   rejects the unarmed capture; this finding does not establish successful
+   post-stop uploads. Already-running requests also have no cancellation fence.
+   Verified with the real background module and a stub Chrome runtime: PASSIVE_STOP
+   returned success, armed became false, and the connected page received zero
+   messages. Fix: disable the observer on stop and fence queued/in-flight work.
+
+2. Medium: An old review response can repopulate a cleared workspace.
+   Location: frontend/src/useReconciliation.js:22.
+   Loading and polling use generation guards, but review() does not. Start a
+   review save, reset/switch the workspace before its response, and that response
+   still calls setDecisions. Its error path can also reload the old run's reviews.
+   Verified by executing the actual hook body with a controlled deferred request:
+   after clear(), run stayed null but company-A-row reappeared in decisions.
+   This establishes stale client state, not a wrong-company database write.
+   Fix: capture the workspace generation before saving and check it before all
+   subsequent state changes and recovery loads; retain the server save result.
+
+3. Medium: Worker failure is invisible to application health.
+   Locations: backend/app/main.py:67,134 and backend/app/worker.py:60.
+   Lifespan starts a worker subprocess, but does not supervise or restart it.
+   Health checks SELECT 1 only. An uncaught queue/notification/database error
+   outside the per-run handler can terminate the worker while API health remains
+   OK and new work remains queued. The frontend follow loop has no timeout or
+   stalled-worker explanation. This is a source-confirmed failure path; no live
+   worker was killed during this review.
+   Fix: expose a worker heartbeat and queue age, report degraded readiness, and
+   supervise/restart the process while preserving the existing recovery locks.
+
+4. Medium: Queued work does not recheck a downgraded user's execution role.
+   Location: backend/app/services/reconciliation.py:17.
+   Before executing a queued run the worker rechecks active status, customer
+   access and selected pending-company assignments, but not reviewer capability.
+   A reviewer changed to viewer while retaining customer access can still have
+   already-queued matching work execute. New API submissions are correctly
+   blocked by permissions.py. This is a code-path finding; whether queued work
+   should be canceled on role downgrade needs an explicit product policy.
+   Fix if revocation should be immediate: require an execution-capable current
+   role before processing, with a useful persisted failure reason.
+
+5. Medium: The automatic-processing setting has no effect on active capture.
+   Locations: frontend/src/ProcessingSettings.jsx:21,
+   extensions/qbo-pending-sync/background.mjs:30,104 and sync-controller.mjs.
+   Settings offers "Automatically process complete captures" and promises matching
+   after a complete capture. Both active background entry points pass
+   autoMatch:false. SyncController therefore skips its /match submission regardless
+   of the saved setting. The backend import does not enqueue matching itself.
+   A user can enable this setting and wait indefinitely for processing that never
+   starts. Manual Process transactions remains available. Fix: either wire the
+   saved setting into the supported capture lifecycle or disable the toggle and
+   explicitly describe manual-only processing.
+
+6. Low: Documentation describes older behavior alongside current behavior.
+   frontend/src/QboFetchPage.jsx:20 hard-disables recorded-entry fetching in that
+   page. The active page renders PendingSyncPanel; OAuth authorization is exposed
+   separately through QboTokenConnection in Settings / Matching preferences.
+   README instructions
+   still describe the older QBO page. Backend README also says no ledger writes
+   exist, whereas posting_routes and posting_execution implement guarded writes.
+   Extension README explicitly says actual sandbox compatibility is unverified.
+   Fix: document the active routes, authorization location, disabled recorded-read
+   UI, write flags, manual processing and separate bank-feed matching step.
+
+HOW THE ACTIVE SYSTEM FITS TOGETHER
+
+Frontend
+- React 19 and Vite; main.jsx wires AuthGate, header workspace selection, hash
+  navigation, imports, transfers, dashboard, activity, settings and notifications.
+- api.js sends cookies with same-origin API calls. Vite proxies /api to 8012;
+  QBO_DEV_API_TARGET can change that target. A built frontend can also be served
+  directly by FastAPI. The launcher starts Vite at 5185 and the API at 8012.
+- useWorkspace persists customer/company selection. useRegistry loads records
+  allowed to the current user. UI roles hide/disable actions, and the backend
+  independently authorizes them.
+- useReconciliation starts runs, polls queued/running state, loads paginated
+  results, applies saved decisions and loads consolidated customer/company views.
+- Transfers expose proposed counterparts, checks, explanations, review decisions,
+  notes and accounting plans. A human approval is distinct from a verified post.
+- Dashboard metrics are derived views. Demo figures and estimated time savings
+  must be distinguished from live results and measured processing time.
+
+File-import flow
+1. Register customer, company and verified bank ownership; assign user access.
+2. Choose company and source bank, queue one raw file per bank, then upload/check.
+3. POST /api/imports checks metadata, file count/size/type, workbook expansion,
+   source ownership and antivirus before parsing/persistence. Scanner failure
+   blocks import; automated tests substitute a scanner double.
+4. Validated batches can start POST /api/runs. enqueue freezes reproducible
+   sources, checks registry activity and posting-period access, and stores a job.
+5. For file imports, freeze_sources can reuse earlier validated clean statement
+   coverage for active banks in that customer. Newer coverage excludes overlapping
+   dates. Thus a run may use more than the files just uploaded; its saved source
+   inventory is important when explaining a result.
+6. The worker claims the job, restores persisted files, verifies hashes, rechecks
+   requester access and dates, normalizes rows, matches and persists results.
+7. Frontend polls the run and then loads result pages, unresolved rows and reviews.
+
+Extension capture flow
+1. Map exact local company + QBO realm + QBO bank identity. Pair using a short-lived
+   one-time code. The extension exchanges it for scoped bearer access.
+2. qbo-hook.js copies supported responses from requests the QBO page itself makes.
+   It does not perform accounting actions or replay QBO requests.
+3. qbo-capture.js passes responses to page-observer. The observer uses configured
+   scopes, realm context and PassivePages to normalize and accumulate coverage.
+   A bounded list of already-loaded responses supports starting after page load.
+4. background.mjs verifies the sending page and mapping, serializes work through
+   SyncController, fingerprints observations and preserves retry batch identity.
+5. The pending API enforces extension origin, bearer scope, company/bank ownership,
+   row contracts and capture identity; imports are retained with coverage metadata.
+6. The current background worker explicitly uses autoMatch:false for both mock
+   and passive paths. Capturing does not automatically start matching. The app's
+   Process transactions action submits the saved pending capture for processing.
+7. Pending snapshots are deliberately kept separate from uploaded statement reuse.
+   Rule-applied rows remain in received totals but bypass transfer matching.
+
+Matching and review
+- Engine code lives under backend/app/engine; API worker orchestration is under
+  backend/app/services. These are the runtime implementation, not qbo_sprint1.
+- Pair generation uses opposing signed amounts, an inclusive +/-2-day window,
+  bank/company phase rules, account references, currency checks and evidence.
+- Interbank is evaluated before intercompany; ambiguous suggestions and balanced
+  groups have distinct handling. Rule-applied and posting-reserved entries are
+  excluded from new pairing candidates.
+- Results retain provenance and unclassified rows. Existing-QBO evidence is not
+  equivalent to a new posting receipt.
+- Review saves validate candidate membership, dates, exceptions and reservations,
+  and use expected versions plus transactional locks to reject conflicting saves.
+- Audit, review history and notes are persisted independently of display state.
+
+Accounting/posting flow
+1. Establish and confirm an encrypted QBO authorization under Settings / Matching
+   preferences for the selected company.
+2. Save a human approval of the actual pair/group and descriptions.
+3. Prepare a posting plan; check current ledger evidence, mapping, home currency,
+   closing dates and existing-entry candidates.
+4. A Manager/Developer confirms stable bank references and exact treatment:
+   create missing, link existing, or supported correction. Cross-company treatment
+   requires explicit due-account identities and separate company operations.
+5. Prepare the final accounting preview; execution rechecks revision/hash and
+   authorization. Server configuration gates writes, including production writes.
+6. Persist attempts/identities and verify returned QBO entities into receipts.
+   Partial/uncertain operations use recovery; confirmed operations are skipped.
+7. Matching downloaded bank-feed items inside QuickBooks remains a separate step.
+   A saved review, generated workbook or prepared plan does not complete it.
+
+Backend and operational services
+- FastAPI composes domain routers. Request middleware authenticates sessions or
+  the extension bridge, checks roles/origins, builds customer scope, and records
+  request references/audits. Storage also applies scope to imports and runs.
+- SQLAlchemy persists registry, files/observations, queue/results, reviews, users,
+  notifications, OAuth state and posting records. Production uses MySQL and
+  explicit Alembic migrations; ordinary API tests use disposable SQLite storage.
+- Migrations run through 0016_source_system. Startup only checking that an Alembic
+  table exists does not by itself prove migration head is applied.
+- The single worker handles matching, token maintenance and notification delivery.
+  Long matching jobs can delay email and token maintenance; capacity/load behavior
+  was not benchmarked here. Health currently does not describe that backlog.
+- Inbox state is per user. Notifications and SMTP delivery are separate; an inbox
+  entry is not evidence that an email was delivered.
+
+Other project directories
+- qbo_sprint1: earlier standalone prototype.
+- notebooks: matching exploration, notebook generation and validation helpers.
+- excel_pilot: spreadsheet review/mapping deliverables and validation scripts.
+- playground_automation: separate Playwright/token helper tooling; its npm test
+  script is a placeholder, not coverage of the production application.
+- Documents, Mockups, Rules, Accu_VBO: documentation, design/reference material,
+  spreadsheets and reference video. These are not application request handlers.
+
+VERIFICATION
+- Frontend/extension unit tests: 113 passed, zero failed.
+- Production frontend build: passed; main JS bundle is 565.30 kB before gzip,
+  triggering Vite's >500 kB chunk warning. Code splitting is a performance follow-up.
+- Existing local API and frontend proxy: GET /api/health returned HTTP 200 on
+  both 127.0.0.1:8012 and 127.0.0.1:5185. This confirms reachability, not worker
+  liveness, current deployed source, QBO authorization or successful posting.
+- Backend suite: 299 passed, 1 skipped, in 242.32 seconds. The skipped test is the
+  opt-in integration against a dedicated MySQL test database. Ordinary backend
+  tests use isolated SQLite, so passing them does not establish MySQL locking or
+  migration behavior. One Starlette/httpx deprecation warning was reported.
+- Extension stop and stale-review-state findings reproduced with controlled
+  harnesses executing the actual source modules, without customer writes.
+- Not performed: live Chrome/QBO capture, real Intuit sandbox write/recovery,
+  SMTP delivery, real antivirus upload, all-screen interactive browser QA,
+  load testing or deployment of any fixes.
+
+Recommended order: repair stop capture and stale review state; add worker
+readiness/supervision; settle queued-work revocation policy; align documentation;
+then run authorized sandbox capture -> matching -> review -> posting -> receipt
+verification and interrupted-operation recovery using disposable transactions.

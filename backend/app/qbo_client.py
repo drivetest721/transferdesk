@@ -36,6 +36,7 @@ def setup_status(customer_id=None):
     for name in ('redirect_uri','frontend_url'):
         url=urlparse(c[name])
         if c[name] and (url.scheme not in ('http','https') or not url.hostname or url.username or url.password or url.query or url.fragment or (url.scheme=='http' and url.hostname not in ('localhost','127.0.0.1'))):problems.append(name+' must be an HTTPS URL (HTTP allowed only for localhost development).')
+        if c[name] and c['environment']=='production' and url.scheme!='https':problems.append(name+' must use HTTPS for a Production Intuit connection. Register the exact HTTPS callback in the Intuit Production Redirect URIs.')
     if c['key']:
         try:Fernet(c['key'].encode())
         except (ValueError,TypeError):problems.append('QBO_OAUTH_DATA_KEY must be a Fernet encryption key.')

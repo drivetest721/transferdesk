@@ -197,3 +197,33 @@ npm --prefix frontend run build
 The build reads `VERSION` for the UI and automatically updates frontend package/lock metadata and the Chrome extension manifest. Restart the backend so its health response and API documentation read the new version, then refresh the browser. For development, restart `npm run dev` after changing `VERSION`. Reload the unpacked Chrome extension if you use it.
 
 `py setup.py` also builds the frontend as part of normal setup. `py setup.py --start` starts an existing build; it does not rebuild version changes. Add user-facing release notes in `CHANGELOG.md` separately; changing the version number does not invent release notes.
+# LAN access and QuickBooks authorization
+
+For the Hostinger VPS at `31.97.236.30` and the public
+`transferdesk.accuvelocity.in` hostname, follow
+[the VPS deployment guide](../deployment/ROUTE53_VPS_HTTPS.md) instead of the
+local LAN instructions below.
+
+Run the application on the host computer with `py setup.py --start`. The launcher
+binds both services to the LAN by default, opens `http://localhost:5185` on the
+host, and prints `http://<host-private-IP>:5185` for other computers on the same
+network. Each browser sends `/api` to its own frontend origin; Vite forwards those
+requests to the backend on port 8012. The launcher also adds the detected private
+IP origins to `QBO_FRONTEND_ORIGINS`. Allow inbound port 5185 on the host's private
+network. Port 8012 is needed only for direct API access and the extension bridge.
+
+For the local Intuit OAuth registration, use
+`QBO_REDIRECT_URI=http://localhost:8012/api/qbo/callback` and
+`QBO_FRONTEND_URL=http://localhost:5185`, and register that exact redirect URI in
+the Intuit app. A Manager must perform Connect QuickBooks from a browser on the
+host computer at `http://localhost:5185`. A LAN user's `localhost` refers to that
+user's own computer, so the local callback cannot complete from a remote browser.
+Once the company connection is confirmed, LAN users continue using the printed
+private-IP frontend link with their own sign-ins. Restart the backend after any
+OAuth or origin changes. A browser must sign in again when switching between
+`localhost` and a private-IP address because cookies are host scoped.
+
+For remote OAuth authorization, deploy an HTTPS hostname reachable from all
+clients, register its exact callback in Intuit, and use that hostname for both
+frontend and API. A private-IP HTTP callback is outside the current OAuth URL
+validation and should not be substituted for the localhost registration.

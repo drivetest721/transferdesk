@@ -165,7 +165,9 @@ def start(port,no_browser,lan=True):
     npm=prerequisites()
     host='0.0.0.0' if lan else '127.0.0.1'
     addresses=lan_addresses() if lan else []
-    browser_host=addresses[0] if addresses else '127.0.0.1'
+    # OAuth's localhost callback must return to the same browser session.
+    # Other LAN users can still open the printed private-IP frontend URL.
+    browser_host='localhost'
     url=f'http://{browser_host}:5185'
     state=health(port)
     backend_running=bool(state and state.get('application')=='transfer_desk')
@@ -182,7 +184,8 @@ def start(port,no_browser,lan=True):
     with (STATE/'backend.log').open('ab') as backend_log,(STATE/'frontend.log').open('ab') as frontend_log:
         try:
             if not backend_running:
-                processes.append(subprocess.Popen([str(ENV_PYTHON),'-m','uvicorn','backend.app.main:app','--host',host,'--port',str(port)],cwd=ROOT,stdout=backend_log,stderr=backend_log,creationflags=flags))
+                processes.append(subprocess.Popen([str(ENV_PYTHON),'-m','uvicorn','backend.app.main:app','--host',host,'--port',str(port),
+                    '--proxy-headers','--forwarded-allow-ips','127.0.0.1'],cwd=ROOT,stdout=backend_log,stderr=backend_log,creationflags=flags))
             else:
                 print('Using the existing backend. For LAN access it must listen on 0.0.0.0.')
             # Same-origin API proxy keeps LAN browsers independent of localhost URLs.

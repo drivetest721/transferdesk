@@ -279,6 +279,23 @@ def test_pair_scope_one_time_expiry_and_revocation(admin):
     assert admin.get('/api/registry',headers=headers).status_code==401
     assert ingest(admin,payload(a)).status_code==401
 
+def test_access_token_is_bound_to_the_extension_that_exchanged_it(admin,monkeypatch):
+    a,_,_,_=setup(admin)
+    other='chrome-extension://'+'b'*32
+    monkeypatch.setenv('QBO_PENDING_EXTENSION_ORIGINS',ORIGIN+','+other)
+    code=admin.post(PREFIX+'/pair',json={'company_ids':[a['id']]}).json()['pairing_code']
+    response=admin.post(PREFIX+'/exchange',json={'code':code},headers={'Origin':ORIGIN})
+    assert response.status_code==200
+    authorization='Bearer '+response.json()['access_token']
+    assert admin.get(PREFIX+'/status',headers={'Origin':ORIGIN,'Authorization':authorization}).status_code==200
+    assert admin.get(PREFIX+'/status',headers={'Origin':other,'Authorization':authorization}).status_code==401
+
+def test_extension_bridge_requires_https_when_enabled(admin,monkeypatch):
+    monkeypatch.setenv('QBO_PENDING_REQUIRE_HTTPS','true')
+    response=admin.post(PREFIX+'/exchange',json={'code':'x'*32},headers={'Origin':ORIGIN})
+    assert response.status_code==403
+    assert response.json()['detail']=='Pending synchronization requires HTTPS'
+
 def test_concurrent_same_batch_inserts_once(admin):
     a,_,_,_=setup(admin);body=payload(a)
     with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(lambda _:ingest(admin,body),range(2)))

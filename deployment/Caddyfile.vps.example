@@ -1,0 +1,8 @@
+# Hostinger VPS deployment after transferdesk.accuvelocity.in resolves to
+# 31.97.236.30. Caddy obtains and renews HTTPS certificates automatically when
+# public TCP ports 80 and 443 reach this VPS. The app listens on loopback only.
+
+transferdesk.accuvelocity.in {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8012
+}

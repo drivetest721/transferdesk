@@ -85,7 +85,7 @@ def authorize(company_id:str,request:Request):
     manager(request);storage=request.app.state.storage;co=local_company(storage,company_id,True);config=api.ready(co['customer_id'])
     preserve_posting_binding(storage,company_id,config['environment'])
     if request.url.hostname!=urlparse(config['redirect_uri']).hostname:
-        raise HTTPException(409,'The QBO callback hostname differs from the API hostname used for this sign-in. Open the app using '+config['frontend_url']+' and sign in again. Use the same hostname (localhost or 127.0.0.1) for the frontend, API and registered QBO callback; then restart the connection.')
+        raise HTTPException(409,'The QBO callback hostname differs from the API hostname used for this sign-in. Open the app using '+config['frontend_url']+' and sign in again. Use the same hostname for the frontend, API and registered QBO callback; then restart the connection.')
     token=secrets.token_urlsafe(32)
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)

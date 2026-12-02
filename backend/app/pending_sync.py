@@ -69,6 +69,8 @@ class PendingBoundaryMiddleware:
         if scope['type']!='http' or not scope['path'].startswith(PREFIX):return await self.app(scope,receive,send)
         from starlette.responses import JSONResponse,Response
         headers=dict(scope['headers']);origin=headers.get(b'origin',b'').decode()
+        if os.environ.get('QBO_PENDING_REQUIRE_HTTPS','').lower()=='true' and scope.get('scheme')!='https':
+            return await JSONResponse({'detail':'Pending synchronization requires HTTPS'},403)(scope,receive,send)
         extension=origin.startswith('chrome-extension://')
         if extension and origin not in origins():return await JSONResponse({'detail':'Extension origin is not registered'},403)(scope,receive,send)
         cors={'Access-Control-Allow-Origin':origin,'Vary':'Origin'} if extension else {}
@@ -139,7 +141,9 @@ def bridge_user(storage,request):
         session=db.sa.execute(select(sessions).where(sessions.c.token_hash==row['session_hash'],sessions.c.revoked==False,sessions.c.expires>now())).mappings().first()
         user=db.sa.execute(select(users).where(users.c.id==row['user_id'],users.c.status=='active')).mappings().first()
         if not session or not user or user['role']=='viewer':return None
-        return {**dict(user),'_pending_scope':json.loads(row['scope'])}
+        scope=json.loads(row['scope'])
+        if not isinstance(scope,dict) or scope.get('origin')!=extension_origin(request) or not isinstance(scope.get('company_ids'),list):return None
+        return {**dict(user),'_pending_scope':scope['company_ids']}
 
 
 class Strict(BaseModel):
@@ -332,7 +336,7 @@ def exchange(request:Request,body:Exchange):
         token=secrets.token_urlsafe(40)
         db.sa.execute(tokens.update().where(tokens.c.hash==row['hash']).values(consumed=True))
         expiry=min(datetime.fromisoformat(session['expires']),utc()+timedelta(minutes=30)).isoformat()
-        db.sa.execute(tokens.insert().values(hash=digest(token),kind='access',user_id=user['id'],session_hash=row['session_hash'],scope=row['scope'],consumed=False,created=now(),expires=expiry))
+        db.sa.execute(tokens.insert().values(hash=digest(token),kind='access',user_id=user['id'],session_hash=row['session_hash'],scope=encoded({'company_ids':json.loads(row['scope']),'origin':extension_origin(request)}),consumed=False,created=now(),expires=expiry))
         event(db,'pending_bridge.paired','user',user['id'])
     return {'access_token':token,'expires_at':expiry,'user':{k:user[k] for k in ('display_name','role')}}
 

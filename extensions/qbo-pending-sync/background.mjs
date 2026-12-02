@@ -11,7 +11,7 @@ const passivePorts=new Map();
 async function api(path,body){
  const config=await chrome.storage.session.get(['pendingToken','pendingBackend']);
  if(!config.pendingToken)throw Error('Pair the extension with the application first.');
- const base=backendUrl(config.pendingBackend||'http://localhost:8012');
+ const base=backendUrl(config.pendingBackend||'https://transferdesk.accuvelocity.in');
  const response=await fetch(base+PREFIX+path,{method:body?'POST':'GET',credentials:'omit',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json','X-Transfer-Desk-Extension':chrome.runtime.getURL('').replace(/\/$/,''),Authorization:'Bearer '+config.pendingToken},...(body?{body:JSON.stringify(body)}:{})});
  const result=await response.json();if(!response.ok){if(response.status===401&&(await read('pendingToken'))===config.pendingToken)await chrome.storage.session.remove('pendingToken');throw Error(typeof result.detail==='string'?result.detail:'The local application rejected the observation. Check fields and permissions.');}return result;
 }

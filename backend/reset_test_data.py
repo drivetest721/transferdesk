@@ -17,19 +17,22 @@ from .app.settings import ROOT, database_url
 from .app.storage import Storage
 from .app.database import metadata, runs, posting_intents
 
-TABLES = {
-    'imports', 'uploaded_files', 'runs', 'transaction_observations',
-    'match_candidates', 'reviews', 'review_history', 'audit_events',
-    'request_logs', 'notification_reads', 'notification_outbox',
-    'pending_observation_batches', 'pending_observations', 'qbo_fetches',
-    'collaboration_notes', 'mention_notifications', 'statement_transactions',
-    # Bank capture mappings created from customers.json (the rows listed under
-    # "Pending transactions captured by the AV extension"). They are recreated by
-    # `python -m backend.manage sync-config` or a backend restart.
-    'pending_bank_mappings',
+# Only transfers (and the data they are built from) and logs are cleared.
+# Settings are never touched: customers, companies, banks, users, preferences,
+# QBO connections, bank capture mappings (realm / QBO bank IDs), QBO bank links,
+# notification rules, extension pairing and posting history.
+TRANSFER_TABLES = {
+    'imports', 'uploaded_files', 'statement_transactions',          # uploaded bank files
+    'pending_observation_batches', 'pending_observations',          # rows captured by the AV extension
+    'qbo_fetches',                                                  # old QBO API fetches
+    'runs', 'transaction_observations', 'match_candidates',         # matching runs and transfers
+    'reviews', 'review_history', 'collaboration_notes',             # transfer approvals and notes
 }
-RESTORE_HINT = ('Bank capture mappings were cleared. Before capturing again run '
-                '`python -m backend.manage sync-config` (or restart the backend) to recreate them from customers.json.')
+LOG_TABLES = {
+    'audit_events', 'request_logs',
+    'notification_reads', 'notification_outbox', 'mention_notifications',
+}
+TABLES = TRANSFER_TABLES | LOG_TABLES
 
 
 def reset(storage, apply=False):
@@ -56,7 +59,7 @@ def reset(storage, apply=False):
         remaining={t.name:db.execute(select(func.count()).select_from(t)).scalar_one() for t in tables}
         if any(remaining.values()):
             raise RuntimeError('Reset verification failed. Changes have been rolled back; the backup is retained.')
-    return {'cleared': counts, 'verified_empty':remaining,'backup': str(backup),'next_step':RESTORE_HINT}
+    return {'cleared': counts, 'verified_empty':remaining,'backup': str(backup)}
 
 
 def main():
