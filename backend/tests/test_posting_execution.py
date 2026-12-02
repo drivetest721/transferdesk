@@ -247,6 +247,28 @@ def intercompany(execution):
     return choices,other
 
 
+def test_direct_intercompany_posts_two_journals_from_saved_mappings(execution):
+    posting,_,_,writes,_=execution
+    choices,other=intercompany(execution)
+    client,body=posting[:2]
+    for account in posting[2]['Account']:
+        if account['Id'] in ('40','41'):account['Name']='Intercompany '+account['Id']
+    pair={'company_a':choices[0]['company_id'],'company_b':choices[1]['company_id'],
+          'account_a':'Intercompany 40','account_b':'Intercompany 41'}
+    with client.app.state.storage.connection() as db:
+        db.sa.execute(workspace_preferences.insert().values(key='intercompany_accounts',data=json.dumps([pair]),version=1,updated=now()))
+        rows=list(db.sa.execute(select(observations).where(observations.c.run_id==body['run_id'])).mappings())
+        for i,row in enumerate(rows):
+            value=json.loads(row['data']);value['pending_observation']={'source_pending_id':f'interco-{i}','accept_type':'ADD'}
+            db.sa.execute(observations.update().where(observations.c.id==row['id']).values(data=json.dumps(value)))
+    response=client.post('/api/qbo/posting-plans/auto',json=body)
+    assert response.status_code==200,response.text
+    assert response.json()['status']=='posted' and len(writes)==2
+    assert all(o['entity_type']=='JournalEntry' and o['receipt'] for o in response.json()['operations'])
+    assert client.post('/api/qbo/posting-plans/auto',json=body).status_code==409
+    assert len(writes)==2
+
+
 def test_intercompany_partial_failure_retries_only_unconfirmed_realm(execution):
     posting,state,_,writes,_=execution;choices,other=intercompany(execution)
     plan,_=configure(execution,operations=choices)

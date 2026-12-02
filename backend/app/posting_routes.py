@@ -140,6 +140,32 @@ def post_approved_transfer(body:PlanRequest,request:Request):
     if not plan['write_enabled']:
         raise HTTPException(403,'QBO accounting writes are disabled in the running backend. Check both production write switches.')
     operations=plan['operations'];statements=plan['statement_dates']
+    if len(operations)==2:
+        from .preferences import workspace
+        from . import qbo_client as api
+        company_ids={o['company_id'] for o in operations}
+        pairs=workspace(storage,'intercompany_accounts',[])['value']
+        pair=next((p for p in pairs if {p['company_a'],p['company_b']}==company_ids),None)
+        if not pair:
+            raise HTTPException(409,'Save the Due from / Due to account mappings for this company pair in Settings first.')
+        if (len(statements)!=2 or len({s['date'] for s in statements})!=1
+            or not all(str(s.get('bank_reference') or '').startswith('pending:') for s in statements)
+            or any(not o['evidence']['complete'] or o['evidence']['candidates'] for o in operations)):
+            raise HTTPException(409,'Direct intercompany posting requires two captured rows with the same date and complete ledger checks without possible existing entries in both companies.')
+        choices=[]
+        for operation in operations:
+            label=pair['account_a'] if pair['company_a']==operation['company_id'] else pair['account_b']
+            live=api.query_all(storage,operation['company_id'],'Account','Active = true')
+            matches=[a for a in live if label and label in (a.get('FullyQualifiedName'),a.get('Name')) and a.get('Active') is True
+                     and a.get('AccountType') in ('Other Current Asset','Other Current Liability','OtherCurrentAsset','OtherCurrentLiability')]
+            if len(matches)!=1:
+                raise HTTPException(409,f"{operation['company']}: the saved Due from / Due to label must match exactly one active QBO asset or liability account. Check Settings → Intercompany accounts.")
+            choices.append(OperationChoice(company_id=operation['company_id'],mode='create',due_account_id=str(matches[0]['Id'])))
+        configured=configure(storage,plan['id'],ConfigureRequest(expected_revision=plan['revision'],operations=choices,
+            effective_dates={o['company_id']:statements[0]['date'] for o in operations},
+            reason='Manager approved intercompany settlement using the saved Due from / Due to account mappings and complete ledger checks.',
+            identities_confirmed=True,absence_confirmed=True),actor)
+        return execute(storage,configured['id'],ExecuteRequest(expected_revision=configured['revision'],confirmation_hash=configured['confirmation_hash']),actor)
     if (len(operations)!=1 or operations[0]['action']!='create-missing' or operations[0]['entity_type']!='Transfer'
         or not operations[0]['evidence']['complete'] or operations[0]['evidence']['candidates']
         or len(statements)!=2 or len({s['date'] for s in statements})!=1
