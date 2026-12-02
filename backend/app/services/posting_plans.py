@@ -9,6 +9,7 @@ from datetime import date,timedelta
 from decimal import Decimal,InvalidOperation
 import hashlib
 import json
+import os
 import uuid
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -296,5 +297,6 @@ def read_plan(storage,identifier):
         elif states&{'uncertain','executing'}:plan['status']='uncertain'
         elif 'failed' in states:plan['status']='failed'
     plan['write_enabled']=all(api.write_enabled(o['environment']) for o in plan.get('operations',[]))
+    plan['write_guard_problems']=(["QBO_WRITE_ENABLED is not true in the running backend"] if os.environ.get('QBO_WRITE_ENABLED','').strip().lower()!='true' else [])+(["QBO_PRODUCTION_WRITE_ENABLED is not true in the running backend"] if any(o['environment']=='production' for o in plan.get('operations',[])) and os.environ.get('QBO_PRODUCTION_WRITE_ENABLED','').strip().lower()!='true' else [])
     plan['execution_allowed']=all(o.get('status')=='confirmed' or o.get('action')=='link' or o.get('verification_only') or api.write_enabled(o['environment']) for o in plan.get('operations',[]))
     return plan

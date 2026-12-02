@@ -118,7 +118,37 @@ def create_plan(body:PlanRequest,request:Request):
     user=getattr(request.state,'user',None)
     if not user or user['role'] not in ('reviewer','manager','developer'):
         raise HTTPException(403,'A Reviewer, Manager or Developer must prepare a posting plan.')
-    return build_plan(request.app.state.storage,body,user)
+    plan=build_plan(request.app.state.storage,body,user)
+    return read_plan(request.app.state.storage,plan['id'])
+
+@router.post('/auto')
+def post_approved_transfer(body:PlanRequest,request:Request):
+    """Direct create for an unambiguous captured same-company transfer only."""
+    actor=manager(request)
+    storage=request.app.state.storage
+    from .services.posting_execution import find_plan
+    existing=find_plan(storage,body.run_id,body.transaction_id)
+    if existing and existing['status'] in ('posted','linked'):
+        return existing
+    if existing and existing.get('confirmation_hash'):
+        raise HTTPException(409,'A QBO operation is already prepared or started. Open its saved status; do not create another.')
+    plan=read_plan(storage,build_plan(storage,body,actor)['id'])
+    if not plan['write_enabled']:
+        raise HTTPException(403,'QBO accounting writes are disabled in the running backend. Check both production write switches.')
+    operations=plan['operations'];statements=plan['statement_dates']
+    if (len(operations)!=1 or operations[0]['action']!='create-missing' or operations[0]['entity_type']!='Transfer'
+        or not operations[0]['evidence']['complete'] or operations[0]['evidence']['candidates']
+        or len(statements)!=2 or len({s['date'] for s in statements})!=1
+        or not all(str(s.get('bank_reference') or '').startswith('pending:') for s in statements)):
+        raise HTTPException(409,'Direct QBO posting requires two captured bank rows in one company, a single date, and a complete ledger check with no possible existing entry. Review this transfer separately.')
+    operation=operations[0]
+    configured=configure(storage,plan['id'],ConfigureRequest(expected_revision=plan['revision'],
+        operations=[OperationChoice(company_id=operation['company_id'],mode='create')],
+        effective_dates={operation['company_id']:statements[0]['date']},
+        memo=(operation.get('payload') or {}).get('PrivateNote'),
+        reason='Manager approved direct QBO Transfer after the complete ledger duplicate check.',
+        identities_confirmed=True,absence_confirmed=True),actor)
+    return execute(storage,configured['id'],ExecuteRequest(expected_revision=configured['revision'],confirmation_hash=configured['confirmation_hash']),actor)
 
 @router.get('/{identifier}')
 def get_plan(identifier:str,request:Request):

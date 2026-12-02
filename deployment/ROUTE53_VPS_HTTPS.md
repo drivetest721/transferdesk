@@ -114,8 +114,12 @@ First deploy and test the updated code with the write guards disabled. For an
 authorized production rollout, grant the executing Manager a posting allowance
 in Team access and explicitly set both `QBO_WRITE_ENABLED=true` and
 `QBO_PRODUCTION_WRITE_ENABLED=true` in the VPS backend environment, then restart
-the backend. Review one low-value approved same-company transfer: prepare the
-QBO check, verify its bank identities, date, amount, accounts and absence of an
-existing entry, then confirm the saved preview. A verified QBO receipt marks
-the accounting entry recorded. The downloaded bank-feed items still need
-matching in the QBO interface.
+the backend. Start with one low-value same-company transfer captured by the
+extension. **Approve & post to QBO** creates a QBO Transfer only when both bank
+rows have stable pending IDs, their dates match, the completed ledger search
+finds no possible existing entry, and the running server permits production
+writes. A verified receipt marks the accounting entry recorded. Ambiguous,
+existing, intercompany and grouped transfers are blocked from this direct path
+and need separate accounting review. An uncertain write retains its original
+operation and request identity for recovery; never delete and recreate it to
+retry. Downloaded bank-feed items still need matching in the QBO interface.

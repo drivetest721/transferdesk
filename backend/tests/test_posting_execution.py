@@ -514,3 +514,45 @@ def test_unknown_readback_resolution_rejects_changed_amounts(execution):
     response=posting[0].post('/api/qbo/posting-plans/'+plan['id']+'/resolve-existing',json={'expected_revision':plan['revision'],'confirmation_hash':plan['confirmation_hash'],'operation_id':plan['operations'][0]['id'],'qbo_id':'100','identity_confirmed':True,'reason':'This changed amount must not verify the operation.'})
     assert response.status_code==409
     with posting[0].app.state.storage.connection() as db:assert db.sa.execute(select(func.count()).select_from(posting_receipts)).scalar_one()==0
+
+
+def test_plan_reports_effective_server_write_guards(execution,monkeypatch):
+    plan=prepare(execution[0])
+    assert plan['write_enabled'] is True and plan['write_guard_problems']==[]
+    identifier=plan['id'];client=execution[0][0]
+    monkeypatch.setenv('QBO_WRITE_ENABLED','false')
+    status=client.get('/api/qbo/posting-plans/'+identifier).json()
+    assert status['write_enabled'] is False
+    assert any('QBO_WRITE_ENABLED' in problem for problem in status['write_guard_problems'])
+    monkeypatch.setenv('QBO_WRITE_ENABLED','true')
+    status=client.get('/api/qbo/posting-plans/'+identifier).json()
+    assert status['write_enabled'] is True and status['write_guard_problems']==[]
+
+
+def test_direct_approved_captured_transfer_posts_once(execution):
+    posting,_,_,writes,_=execution;client,body,*_=posting
+    with client.app.state.storage.connection() as db:
+        rows=list(db.sa.execute(select(observations).where(observations.c.run_id==body['run_id'])).mappings())
+        assert len(rows)==2
+        for index,row in enumerate(rows):
+            value=json.loads(row['data'])
+            value['pending_observation']={'source_pending_id':f'captured-{index}','accept_type':'ADD'}
+            db.sa.execute(observations.update().where(observations.c.id==row['id']).values(data=json.dumps(value)))
+    first=client.post('/api/qbo/posting-plans/auto',json=body)
+    assert first.status_code==200,first.text
+    assert first.json()['status']=='posted' and len(writes)==1
+    second=client.post('/api/qbo/posting-plans/auto',json=body)
+    assert second.status_code==200 and second.json()['status']=='posted' and len(writes)==1
+
+
+def test_direct_post_blocks_existing_qbo_entry(execution):
+    posting,_,_,writes,_=execution;client,body,records,*_=posting
+    with client.app.state.storage.connection() as db:
+        rows=list(db.sa.execute(select(observations).where(observations.c.run_id==body['run_id'])).mappings())
+        for index,row in enumerate(rows):
+            value=json.loads(row['data'])
+            value['pending_observation']={'source_pending_id':f'captured-{index}','accept_type':'ADD'}
+            db.sa.execute(observations.update().where(observations.c.id==row['id']).values(data=json.dumps(value)))
+    records['Transfer']=[transfer()]
+    response=client.post('/api/qbo/posting-plans/auto',json=body)
+    assert response.status_code==409 and not writes
