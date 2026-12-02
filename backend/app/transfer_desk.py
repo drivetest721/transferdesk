@@ -14,6 +14,19 @@ from fastapi.responses import Response
 router=APIRouter(prefix='/api/transfers')
 
 
+def current_captures(request,customer_id,company=''):
+    if not getattr(request.state,'user',None):return {}
+    from .pending_sync import status
+    capture=status(request)
+    current={}
+    for item in capture['items']:
+        if item['customer_id']!=customer_id or company and item['company']!=company or item['observed'] is None:continue
+        state=capture['processing_states'].get(item['company_id'],{})
+        target=current.setdefault(item['company'],{**state,'without_rules':0})
+        target['without_rules']+=item['without_rules']
+    return current
+
+
 def review_for_group(group,reviews):
     row=group['source'];decision=reviews.get(group['id']) or {}
     if not decision:
@@ -35,7 +48,7 @@ def view_state(group,reviews):
     return status_category(row)
 
 
-def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pairs'):
+def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pairs',include_rules=False,capture_state=None):
     from .access import customer,company as require_company
     customer(customer_id)
     if company:require_company(company)
@@ -50,6 +63,9 @@ def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pair
     for record in records:
         batch=json.loads(record['batch_data']);code=batch['focus_company']
         if code not in allowed or company and code!=company or code in latest:continue
+        if capture_state and code in capture_state:
+            active=capture_state[code]
+            if active.get('status')!='completed' or active.get('run_id')!=record['id']:continue
         if before:
             created=datetime.fromisoformat(record['created'].replace('Z','+00:00'))
             if created.tzinfo is None:created=created.replace(tzinfo=timezone.utc)
@@ -63,7 +79,7 @@ def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pair
     for code,record in latest.items():
         result=flagged_result(storage,storage.result(record));saved=storage.reviews(record['id']);summaries.append(result.get('summary'));counts.append(count_breakdown(result))
         reviews.update({f"{record['id']}:{source}":value for source,value in saved.items()})
-        for group in transaction_groups(result):
+        for group in transaction_groups(result,include_rules=include_rules):
             source=group['source'];decision=saved.get(group['id'])
             selected=next((r for r in group['options'] if r['id']==(decision or {}).get('candidate_id')),source)
             # Exact reciprocal pairs are one transfer, not two table rows. Ambiguous entries stay separate.
@@ -90,17 +106,19 @@ def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pair
 
 
 @router.get('')
-def transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500),before:datetime|None=None,entry_basis:Literal['pairs','sources']='pairs'):
+def transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500),before:datetime|None=None,entry_basis:Literal['pairs','sources']='pairs',include_rules:bool=False):
     if before and before.tzinfo is None:before=before.replace(tzinfo=timezone.utc)
     before=before or datetime.now(timezone.utc)
-    data=saved_transfers(request.app.state.storage,customer_id,company,before,entry_basis)
+    captures=current_captures(request,customer_id,company)
+    data=saved_transfers(request.app.state.storage,customer_id,company,before,entry_basis,include_rules,captures)
+    if captures:data['count_breakdown']['awaiting_processing']=sum(c.get('without_rules',0) for c in captures.values() if c.get('status')!='completed')
     return {'snapshot_before':before.isoformat(),**data,'items':data['items'][(page-1)*page_size:page*page_size],'page':page}
 
 
 @router.get('/export.xlsx')
 def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany','Unclassified']|None=None,review_status:Literal['all','ready','matched','approved','posted','existing','partial','suggested','low_review','held','missing','manual','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
     if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
-    data=saved_transfers(request.app.state.storage,customer_id,company)
+    data=saved_transfers(request.app.state.storage,customer_id,company,capture_state=current_captures(request,customer_id,company))
     rows=[];reviews={}
     for group in data['items']:
         source=group['source'];state=view_state(group,data['reviews'])

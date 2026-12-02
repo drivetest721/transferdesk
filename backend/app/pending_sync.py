@@ -413,16 +413,26 @@ def import_pending(request:Request,body:ImportBody):
             value=row.model_dump(mode='json');identity=digest(encoded([body.realm_id,body.qbo_bank_account_id,row.source_pending_id]));row_hash=digest(encoded(value))
             previous=db.sa.execute(select(observations).where(observations.c.id==identity)).mappings().first()
             stored={**value,'realm_id':body.realm_id,'qbo_bank_account_id':body.qbo_bank_account_id,'capture_method':body.capture_method,'captured_at':body.captured_at.isoformat(),'batch_id':body.batch_id,'source_file_digest':body.source_file_digest,'source_kind':'pending_bank_feed_observation','book_status':'unknown','posting_instruction':False}
-            if previous and datetime.fromisoformat(json.loads(previous['data'])['captured_at'])>body.captured_at:
+            if previous and max(datetime.fromisoformat(json.loads(previous['data'])['captured_at']),datetime.fromisoformat(previous['last_seen_at']))>body.captured_at:
                 counts['rejected']+=1;continue
             if previous:
                 changed=previous['observation_hash']!=row_hash;counts['updated' if changed else 'unchanged']+=1
-                db.sa.execute(observations.update().where(observations.c.id==identity).values(observation_hash=row_hash,data=encoded(stored),last_seen_at=now()))
+                updates={'last_seen_at':body.captured_at.isoformat()}
+                if changed:updates.update(observation_hash=row_hash,data=encoded(stored))
+                db.sa.execute(observations.update().where(observations.c.id==identity).values(**updates))
                 if changed:event(db,'pending_observation.changed','pending_observation',identity,before=json.loads(previous['data']),after=stored)
             else:
                 counts['inserted']+=1
-                db.sa.execute(observations.insert().values(id=identity,mapping_id=m['id'],source_pending_id=row.source_pending_id,observation_hash=row_hash,data=encoded(stored),first_seen_at=now(),last_seen_at=now()))
-        result={**counts,'batch_id':body.batch_id,'complete':complete and not counts['rejected'],'reason':reason if not counts['rejected'] else 'Older observations were rejected; this batch is not complete.','observed':len(body.rows),'declared':body.declared_total,'match_run_id':None}
+                db.sa.execute(observations.insert().values(id=identity,mapping_id=m['id'],source_pending_id=row.source_pending_id,observation_hash=row_hash,data=encoded(stored),first_seen_at=now(),last_seen_at=body.captured_at.isoformat()))
+        previous_run=None
+        if not counts['inserted'] and not counts['updated'] and not counts['rejected']:
+            for saved in db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==m['id']).order_by(batches.c.created.desc())).scalars():
+                saved=json.loads(saved)
+                if saved['result'].get('match_run_id') and capture_signature(saved['rows'],saved['capture_method'])==capture_signature(data['rows'],body.capture_method):
+                    previous_run=saved['result']['match_run_id'];break
+        result={**counts,'batch_id':body.batch_id,'complete':complete and not counts['rejected'],'reason':reason if not counts['rejected'] else 'Older observations were rejected; this batch is not complete.','observed':len(body.rows),'declared':body.declared_total,'match_run_id':previous_run,
+                'no_new_transactions':not counts['inserted'] and not counts['updated'] and not counts['rejected'],
+                'message':'No new transactions or changes. Existing transactions and reviews were retained.' if not counts['inserted'] and not counts['updated'] and not counts['rejected'] else 'New or changed observations saved; existing completed runs and reviews are retained.'}
         db.sa.execute(batches.insert().values(id=body.batch_id,mapping_id=m['id'],payload_hash=payload_hash,data=encoded({**data,'result':result}),created=now()))
         event(db,'pending_observations.imported','pending_batch',body.batch_id,details={**result,'company_id':body.company_id,'capture_method':body.capture_method})
     return result
@@ -462,7 +472,9 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
                 unchanged=latest['result'].get('unchanged',0) if latest else 0,
                 no_new_transactions=bool(latest and latest['result']['complete'] and visible and
                     not latest['result'].get('inserted') and not latest['result'].get('updated') and not latest['result'].get('rejected')))
+            items[-1]['unchanged_only']=bool(latest and visible and not latest['result'].get('inserted') and not latest['result'].get('updated') and not latest['result'].get('rejected'))
             items[-1]['_signature']=capture_signature(visible,latest.get('capture_method')) if latest else None
+            items[-1]['_capture_rows']=visible
             items[-1]['_versions']=(co['version'],bank['version'])
         processing={}
         recent_runs=list(db.sa.execute(select(runs.c.id,runs.c.status,runs.c.config).where(runs.c.status.in_(['queued','running','completed']),runs.c.source_system!='FILE_UPLOAD').order_by(runs.c.created.desc())).mappings())
@@ -475,7 +487,7 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
                 files=snapshot.get('files',[])
                 expected={i['bank_account_id']:i for i in items if i['customer_id']==item['customer_id'] and i['observed'] and not i['stale']}
                 if set(expected)!={f['bank_account_id'] for f in files}:continue
-                if all(expected[f['bank_account_id']]['_signature']==capture_signature(f['pending_rows'],f['pending_rows'][0].get('capture_method'))
+                if all(same_capture(expected[f['bank_account_id']],f)
                        and expected[f['bank_account_id']]['_versions']==(f.get('company_version'),f.get('account_version')) for f in files):
                     # Historical pre-bypass runs must not disable new processing.
                     if run['status']=='completed':
@@ -484,7 +496,7 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
                     state={'status':run['status'],'run_id':run['id']};break
             processing[item['company_id']]=state
         for item in items:
-            item.pop('_signature');item.pop('_versions')
+            item.pop('_signature');item.pop('_versions');item.pop('_capture_rows')
     return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'processing_states':processing,'passive_capture':passive_policy(storage,user),'live_capture_enabled':passive_policy(storage,user)['ready'],'mock_browser_enabled':os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()=='true','qbo_write_back':False}
 
 
@@ -495,6 +507,16 @@ def capture_signature(rows,method):
     # bank ownership is already compared using the mapped bank key above.
     normalized=[{k:r[k] for k in PendingRow.model_fields if k in r and k!='qbo_bank_account_id'} for r in rows]
     return digest(encoded([method,sorted(normalized,key=lambda r:r['source_pending_id'])]))
+
+
+def same_capture(item,file):
+    method=file['pending_rows'][0].get('capture_method')
+    if item['_signature']==capture_signature(file['pending_rows'],method):return True
+    if item['complete'] or item['inserted'] or item['updated'] or item['error_count'] or item['capture_method']!=method:return False
+    # An unchanged first page must not replace an existing complete result.
+    previous={r['source_pending_id']:r for r in file['pending_rows']}
+    return bool(item['_capture_rows']) and all(r['source_pending_id'] in previous and
+        capture_signature([r],method)==capture_signature([previous[r['source_pending_id']]],method) for r in item['_capture_rows'])
 
 
 class MatchBody(Strict):
@@ -520,6 +542,13 @@ def match_pending(request:Request,body:MatchBody):
     focus=check_company(storage,user,body.company_id)
     if body.automatic and not processing_setting(storage,body.company_id)['value']['automatic']:
         return {'run_id':None,'skipped':True,'reason':'Automatic processing is disabled for this company.'}
+    existing=status(request)['processing_states'].get(body.company_id,{})
+    if existing.get('run_id'):
+        with storage.connection() as db:
+            saved=db.sa.execute(select(runs.c.config).where(runs.c.id==existing['run_id'])).scalar_one()
+            snapshot=json.loads(saved).get('_source_snapshot',{})
+        if not body.capture_method or all(r.get('capture_method')==body.capture_method for f in snapshot.get('files',[]) for r in f.get('pending_rows',[])):
+            return {'run_id':existing['run_id'],'reused':True}
     from .registry import list_registry
     from .company_periods import ensure_period_access
     registry=list_registry(storage)
@@ -546,7 +575,10 @@ def match_pending(request:Request,body:MatchBody):
             for record in db.sa.execute(select(observations).where(observations.c.mapping_id==m['id']).order_by(observations.c.source_pending_id)).mappings():
                 row=json.loads(record['data'])
                 if row['source_pending_id'] not in latest_ids:continue
-                if datetime.fromisoformat(row['captured_at'])<utc()-timedelta(hours=24):continue
+                if datetime.fromisoformat(record['last_seen_at'])<utc()-timedelta(hours=24):continue
+                # Current capture provenance can change without replacing the
+                # retained business observation or its immutable prior snapshots.
+                row={**row,'capture_method':latest['capture_method'],'captured_at':latest['captured_at'],'batch_id':latest['batch_id'],'source_file_digest':latest['source_file_digest']}
                 rows.append(row)
             if not rows:continue
             co=eligible[m['company_id']]

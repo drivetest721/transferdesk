@@ -4,6 +4,12 @@ import {parseRoute,routeHash} from './navigation.js';
 import {canManage,canReview,roleOptions} from './roles.js';
 import {settingsSections} from './settingsNavigation.js';
 
+test('Setup guide has its own route while legacy setup links remain valid',()=>{
+ assert.equal(parseRoute('#setup-guide').view,'setupGuide');
+ assert.equal(routeHash('setupGuide'),'#setup-guide');
+ assert.equal(parseRoute('#setup/team').section,'team');
+});
+
 test('QBO fetching has a dedicated page route',()=>{
  assert.equal(parseRoute('#qbo').view,'qbo');
  assert.equal(routeHash('qbo'),'#qbo');

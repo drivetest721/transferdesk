@@ -157,6 +157,10 @@ class Storage:
 
     def save_result(self,identifier,payload,transactions):
         from .audit import event
+        review_payload=payload
+        if any(t.get('pending_observation') for t in transactions):
+            from .bank_exceptions import flagged_result
+            review_payload=flagged_result(self,payload)
         with self.connection(immediate=True) as db:
             self.lock_run(db,identifier)
             db.sa.execute(delete(observations).where(observations.c.run_id==identifier))
@@ -171,6 +175,9 @@ class Storage:
                      'source_system':r.get('sourceSystem') or 'FILE_UPLOAD',
                      'data':json.dumps(r)} for r in payload['rows']]
             for offset in range(0,len(values),300):db.sa.execute(candidates.insert(),values[offset:offset+300])
+            if any(t.get('pending_observation') for t in transactions):
+                from .services.pending_identity import carry_reviews
+                carry_reviews(db,identifier,review_payload,transactions)
             db.sa.execute(runs.update().where(runs.c.id==identifier).values(result_data=json.dumps(payload),status='completed',updated=now(),error=None,source_system=payload.get('source_system') or 'FILE_UPLOAD'))
             event(db,'run.completed','run',identifier,details=payload['summary'])
 

@@ -1,8 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {processingMetrics,timeEstimate,isAlreadyMapped,captureMetrics} from './processingMetrics.js';
+import {processingMetrics,timeEstimate,isAlreadyMapped,captureMetrics,captureActivity} from './processingMetrics.js';
 import {demoDashboard} from '../test-fixtures/dashboardDemo.js';
 const group=(id,state='matched',extra={})=>{const source={id:id+'-candidate',sourceId:id,counterpartId:id+'-other',kind:'Interbank',date:'2026-06-10',account:'5354',matchStatus:state,score:state==='matched'?.95:state==='suggested'?.65:0,...extra};return {id,source,options:[source]};};
+
+test('captured bank activity stays visible before matching and uses all rows',()=>{
+ const chart=captureActivity([{company:'A',account:'1234',daily_counts:{'2026-06-10':{total:300,rules_applied:200},'2026-07-10':{total:234,rules_applied:150}}}],{},true);
+ assert.equal(chart.entries.reduce((n,e)=>n+e.weight,0),534);
+ assert.equal(chart.entries.filter(e=>e.bucket==='rulesApplied').reduce((n,e)=>n+e.weight,0),350);
+ assert.equal(chart.entries.filter(e=>e.bucket==='awaitingProcessing').reduce((n,e)=>n+e.weight,0),184);
+ assert.equal(chart.banks[0].account,'A / 1234');
+ assert.deepEqual(chart.months.map(m=>m.total),[300,234]);
+ assert.equal(captureActivity([{account:'1234',daily_counts:{'2026-07-10':{total:234,rules_applied:150}}}],{to:'2026-06-30'}).entries.length,0);
+});
 
 test('received capture counts cover full banks and selected dates before processing',()=>{
  const items=[{daily_counts:{'2026-06-10':{total:464,rules_applied:300},'2026-07-01':{total:20,rules_applied:5}}},{daily_counts:{'2026-06-10':{total:10,rules_applied:2}}}];

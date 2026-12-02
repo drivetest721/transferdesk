@@ -33,7 +33,7 @@ async function detect(tabId,url,loading=false){
  const context=pageContext(url);
  if(context.mode==='mock'&&loading){revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('snapshot:'+tabId);return setState(tabId,{mode:'mock',status:'WAITING FOR DATA'});}
  if(context.mode==='live-disabled'&&context.banking&&(await read('passive:'+tabId))){if(loading){await setState(tabId,{mode:'passive',status:'WAITING FOR DATA',error:'Refresh observed. Waiting for verified pending response pages.'});}return;}
- if(context.mode==='live-disabled'&&context.banking){await setState(tabId,{mode:'passive',status:'CONNECTED',error:'Capture is stopped. Select Start capture.'});return;}
+ if(context.mode==='live-disabled'&&context.banking){const previous=await read('tab:'+tabId)||{},realm=await read('realm:'+tabId);const retained=previous.realm_id===realm?previous:{};await setState(tabId,{...retained,mode:'passive',status:retained.complete?'SYNCED':'CONNECTED',error:'Capture is stopped. Select Start capture.'});return;}
  if(context.mode!=='mock'){if(await read('passive:'+tabId))await stopPassive(tabId);revisions.set(tabId,(revisions.get(tabId)||0)+1);await chrome.storage.session.remove('snapshot:'+tabId);return setState(tabId,{mode:context.mode,status:context.mode==='live-disabled'&&context.banking?'LIVE COLLECTION NOT AUTHORIZED':'WAITING FOR BANKING PAGE',error:context.mode==='live-disabled'?'Real QBO collection is disabled. No page data or credentials are accessed.':''});}
 }
 async function trackRealm(tabId,url){
@@ -94,7 +94,7 @@ async function configurePassive(tabId){
  const where=!realm?'Company not identified yet: open it through Switch company (URL shows companyId=...), then go to Banking.':!company?`Company ${realm} is not configured for capture.`:`Company ${company.company} (${realm}).`;
  await setState(tabId,{status:port?'WAITING FOR DATA':'WAITING FOR QBO PAGE',mode:'passive',company:company?.company,realm_id:realm||'',error:(port?'On For review, clear filters; rows already shown are saved, then page through with ›. ':'Refresh the QBO page once (F5) so the extension can read it. ')+where});
 }
-async function stopPassive(tabId){await chrome.storage.session.remove(['passive:'+tabId,'passive-snapshot:'+tabId]);await setState(tabId,{status:'CONNECTED',mode:'passive',error:'Passive response capture stopped.'});}
+async function stopPassive(tabId){const previous=await read('tab:'+tabId)||{};await chrome.storage.session.remove(['passive:'+tabId,'passive-snapshot:'+tabId]);await setState(tabId,{...previous,status:previous.complete?'SYNCED':'CONNECTED',mode:'passive',error:'Passive response capture stopped.'});}
 async function syncPassive(tabId,event,manual=false){
  const armed=await read('passive:'+tabId);if(!armed||!scopeAllows(armed.scopes,event.realm_id,event.qbo_bank_account_id))throw Error('Observed response does not belong to a configured company and bank.');
  const tab=await chrome.tabs.get(tabId),revision=(revisions.get(tabId)||0)+1;revisions.set(tabId,revision);

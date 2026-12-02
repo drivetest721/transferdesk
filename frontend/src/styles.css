@@ -66,7 +66,7 @@ small { font-size: 14px; }
 .release-flag.older { color: #58636c; background: #eef0f2; }
 .release-notes .release-date { color: #606b75; padding: 12px 0 18px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
 .main-column { min-width: 0; }
-header { height: 76px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
+.context-header { height: 76px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
 header b { font-size: 20px; }
 header > div > span:not(.avatar) { margin-left: 20px; color: var(--muted); font-size: 15px; }
 .header-right { display: flex; gap: 20px; align-items: center; }
@@ -230,7 +230,7 @@ dialog::backdrop { background: #1c29344d; }
   .sidebar nav { display: flex; }
   .sidebar nav button { justify-content: center; flex: 1; width: auto; padding: 12px 9px; border-left: 0; border-bottom: 3px solid transparent; font-size: 14px; gap: 7px; }
   .sidebar nav button.active { border-bottom-color: #49bd35; }
-  header { height: 64px; padding: 0 20px; }
+  .context-header { height: 64px; padding: 0 20px; }
   header > div > span:not(.avatar) { margin-left: 10px; font-size: 14px; }
   .header-right .local { display: none; }
   .header-right { gap: 0; }

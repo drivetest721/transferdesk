@@ -48,9 +48,10 @@ def status_category(row):
     return 'suggested' if score>=75 else 'low_review'
 
 
-def transaction_groups(result,kind=None,status=None,query='',account=None,month=None):
+def transaction_groups(result,kind=None,status=None,query='',account=None,month=None,include_rules=False):
     grouped={}
     for row in result['rows']:
+        if row.get('rulesApplied') and not include_rules:continue
         key=(row['kind'],row['sourceId'])
         if key not in grouped:grouped[key]={'id':row['sourceId'],'source':row,'options':[]}
         grouped[key]['options'].append(row)
@@ -69,9 +70,10 @@ def transaction_groups(result,kind=None,status=None,query='',account=None,month=
     return items
 def count_breakdown(result):
     """Disjoint focus-company bank-entry counts, before reciprocal pair grouping."""
-    checked=(result.get('summary') or {}).get('focus_rows',0)
-    unknown={r['id'] for r in result.get('unclassified',[])}
-    transfers=len({r['sourceId'] for r in result['rows'] if not r.get('visibilityOnly') and r['sourceId'] not in unknown})
-    unclassified=len({r['id'] for r in result.get('unclassified',[])})
+    ruled={r['sourceId'] for r in result['rows'] if r.get('rulesApplied')}
+    checked=max(0,(result.get('summary') or {}).get('focus_rows',0)-len(ruled))
+    unknown={r['id'] for r in result.get('unclassified',[]) if r['id'] not in ruled}
+    transfers=len({r['sourceId'] for r in result['rows'] if not r.get('rulesApplied') and not r.get('visibilityOnly') and r['sourceId'] not in unknown})
+    unclassified=len(unknown)
     return {'checked':checked,'transfer_entries':transfers,'classification_needed':unclassified,
             'not_selected':max(0,checked-transfers-unclassified)}

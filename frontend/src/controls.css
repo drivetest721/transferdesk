@@ -33,3 +33,9 @@ input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}input[type=number]{a
 .app-toggle-thumb{display:block;width:22px;height:22px;border-radius:50%;background:white;box-shadow:0 1px 3px #17331e26;transform:translateX(0);transition:transform .15s;pointer-events:none}
 .app-toggle[aria-checked=true]{background:#27851d}.app-toggle[aria-checked=true] .app-toggle-thumb{transform:translateX(20px)}
 .app-toggle:disabled{opacity:.5;cursor:not-allowed}.app-toggle:focus-visible{outline:3px solid #0077c5;outline-offset:3px}
+
+/* Keep action groups separated horizontally and when they wrap or stack. */
+.admin-actions{column-gap:12px;row-gap:12px}
+.admin-actions+.admin-actions{margin-top:16px}
+.admin-actions+p,p+.admin-actions{margin-top:16px}
+.admin-actions>.button{max-width:100%;white-space:normal}

@@ -10,6 +10,7 @@ import hashlib
 def reconcile_groups(engine, rows):
     reserved = {r[k] for r in rows if r['matchStatus'] == 'matched' for k in ('sourceId', 'counterpartId')}
     reserved.update(t['id'] for t in engine.transactions if t.get('posting_reserved'))
+    reserved.update(t['id'] for t in engine.transactions if t.get('review_reserved_partner'))
     edges = defaultdict(dict)
     for pair in engine.all_pairs:
         a, b = engine.by_id[pair['a']], engine.by_id[pair['b']]

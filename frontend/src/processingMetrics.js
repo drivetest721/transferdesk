@@ -27,6 +27,21 @@ export function captureMetrics(items,range={}){
  return {total,rulesApplied,withoutRules:total-rulesApplied};
 }
 
+export const CAPTURE_SERIES=[['rulesApplied','Rules applied','#6975a9'],['awaitingProcessing','Without rules','#347fb1']];
+export function captureActivity(items,range={},allCompanies=false){
+ const entries=[];
+ for(const item of items)for(const [day,counts] of Object.entries(item.daily_counts||{})){
+  if(range.from&&day<range.from||range.to&&day>range.to)continue;
+  const account=allCompanies?item.company+' / '+item.account:item.account;
+  for(const [bucket,weight] of [['rulesApplied',counts.rules_applied],['awaitingProcessing',counts.total-counts.rules_applied]]){
+   if(weight)entries.push({source:{account,company:item.company,date:day},bucket,weight});
+  }
+ }
+ const banks=[...new Set(entries.map(e=>e.source.account))].sort().map(account=>({account,total:entries.filter(e=>e.source.account===account).reduce((n,e)=>n+e.weight,0)}));
+ const months=[...new Set(entries.map(e=>e.source.date.slice(0,7)))].sort().map(month=>({month,total:entries.filter(e=>e.source.date.startsWith(month)).reduce((n,e)=>n+e.weight,0)}));
+ return {entries,banks,months};
+}
+
 export const isAlreadyMapped=row=>(row.qboPosting?.source_status||row.qboPosting?.status)==='linked'&&row.qboPosting.receipts?.length>0||row.existingMapped===true||/^Existing QBO match corroborated/i.test(row.originalStatus||row.status||'');
 
 export function processingMetrics(groups,reviews={},unclassified=[],month='',history=[]){

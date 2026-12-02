@@ -1,0 +1,27 @@
+.processing-settings-stack{display:grid;gap:20px;min-width:0}
+.settings-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+.settings-card-heading>div{flex:1 1 280px;min-width:0}
+.settings-card-heading h2{margin:0 0 8px;font-size:20px;line-height:1.4}
+.settings-card-heading p{margin:0;color:#607582;line-height:1.65;max-width:760px}
+.settings-card-heading>.badge{margin-top:4px;flex-shrink:0}
+.processing-company-field{display:grid;gap:8px;width:min(100%,460px);margin-bottom:20px}
+.processing-company-field>label{font-weight:600}
+.processing-company-field>.custom-select{width:100%}
+.processing-preferences .setting-toggle{gap:24px;align-items:center}
+.processing-preferences .setting-toggle>div{min-width:0;max-width:760px}
+.processing-preferences .setting-toggle small{line-height:1.65}
+.authorization-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px;padding:20px;background:#f7f9fa;border:1px solid #e0e7ec;border-radius:6px;margin:0 0 24px}
+.authorization-facts>div{min-width:0}
+.authorization-facts dt{font-size:13px;color:#607582;margin-bottom:6px}
+.authorization-facts dd{margin:0;line-height:1.6;overflow-wrap:anywhere}
+.settings-workspace .qbo-authorization .authorization-actions{gap:12px;align-items:stretch;flex-wrap:wrap;margin:24px 0 0;padding-top:20px;border-top:1px solid #e0e7ec}
+.authorization-actions>.button{min-height:44px;max-width:100%;white-space:normal;line-height:1.45;text-align:center}
+.authorization-confirmation{padding:16px;border:1px solid #d3e2ec;border-radius:6px;background:#f4f9fc;margin-top:20px}
+.settings-check-row{display:flex;align-items:flex-start;gap:12px;line-height:1.65}
+.settings-check-row>input{margin:3px 0 0;flex:0 0 19px}
+.settings-check-row>span{min-width:0;overflow-wrap:anywhere}
+.authorization-management{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-top:24px;padding-top:20px;border-top:1px solid #e0e7ec}
+.authorization-management>p{flex:1 1 260px;margin:0;color:#607582;line-height:1.65}
+.authorization-management>.button{max-width:100%;white-space:normal}
+.processing-settings-stack .settings-card-footnote{margin:20px 0 0;color:#607582;font-size:14px;line-height:1.65;max-width:840px}
+@media(max-width:650px){.processing-settings-stack{gap:16px}.settings-card-heading{gap:12px;margin-bottom:20px}.authorization-facts{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}.settings-workspace .qbo-authorization .authorization-actions{flex-direction:column;align-items:stretch}.authorization-actions>.button,.authorization-management>.button{width:100%}.authorization-management{align-items:stretch}.processing-preferences .setting-toggle{align-items:flex-start;gap:16px}.processing-preferences .app-toggle{margin-top:2px}}

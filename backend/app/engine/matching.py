@@ -156,6 +156,15 @@ class MatchingMixin:
             return [x for x in options if rank(x)==highest]
         resolved = {}
         reserved = {}
+        # Saved accountant selections reserve only the exact still-eligible pair.
+        # New equal-amount rows cannot absorb those bank legs into another pair.
+        for left,right in getattr(self,'pending_approved_pairs',[]):
+            pair=next((p for p in self.all_pairs if {p['a'],p['b']}=={left,right}),None)
+            if not pair or any(t in reserved and reserved[t]!=other for t,other in ((left,right),(right,left))):continue
+            for tid,other in ((left,right),(right,left)):
+                reserved[tid]=other
+                self.by_id[tid]['review_reserved_partner']=other
+                if self.by_id[tid]['company']==self.FOCUS_COMPANY:resolved[tid]=(self.by_id[other],pair)
         changed = True
         while changed:
             changed = False

@@ -1,0 +1,26 @@
+/* Shared content structure: headings, actions, summaries and filters stay in
+   their own layout rows rather than relying on inline text flow. */
+.main-column>main>.page-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:20px;margin-bottom:24px}
+.main-column>main>.page-head>div:first-child{min-width:0}
+.main-column>main>.page-head p{max-width:90ch;line-height:1.65;margin-bottom:0}
+.page-head>.page-head-actions:not([hidden]){display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;max-width:100%}
+.panel>.admin-actions{margin-block:16px;gap:12px}
+.panel>p:not(.page-note):not(.error-message){line-height:1.7}
+.smart-table>.table-controls,.smart-table>.table-filter-details>.table-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:center;gap:12px;padding-block:16px;margin:0}
+.table-controls>input,.table-controls>.custom-select{min-width:0;width:100%}
+.table-controls>.link{justify-self:end;max-width:100%}
+.pagination>div{gap:12px;flex-wrap:wrap}
+.pending-sync-section{display:grid;gap:20px;min-width:0}
+.pending-sync-section.panel{padding:24px}
+.button[href]{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+.button.primary[href]{color:#fff}
+.pending-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.pending-section-heading>div{flex:1 1 300px;min-width:0}.pending-section-heading h2{margin:0 0 8px}.pending-section-heading p{margin:0;color:#607582;line-height:1.65}
+.pending-sync-section>.pending-capture-actions{margin:0;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pending-received-summary{display:grid;gap:10px;padding:18px 20px;border:1px solid #d7e3eb;border-radius:6px;background:#f5f9fc}
+.pending-received-summary p,.pending-received-summary small{margin:0;line-height:1.65}.pending-received-summary>b{line-height:1.65}
+.pending-sync-section>.page-note{margin:0;padding:16px 20px;line-height:1.7}
+.pending-sync-section>.admin-actions{margin:0}
+@media(max-width:1100px){.main-column>main>.page-head{grid-template-columns:minmax(0,1fr)}.page-head>.page-head-actions:not([hidden]){justify-content:flex-start}}
+@media(max-width:600px){.pending-section-heading{gap:14px}.pending-received-summary{padding:16px}.pending-sync-section .pending-capture-actions{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch}.pending-capture-actions>.button{width:100%;justify-content:center}.pending-section-heading>.button{width:100%;text-align:center}}
+@media(max-width:600px){.pending-sync-section.panel{padding:16px}}

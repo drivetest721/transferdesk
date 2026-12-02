@@ -118,8 +118,10 @@ def test_rule_rows_bypass_both_matching_sides_and_remain_counted(admin):
         identifier=response.json()['run_id']
         summary=admin.get('/api/runs/'+identifier).json()['summary']
         assert (summary['rules_applied'],summary['without_rules'])==expected
-        groups=admin.get('/api/runs/'+identifier+'/transactions').json()['items']
+        groups=admin.get('/api/runs/'+identifier+'/transactions?include_rules=true').json()['items']
         assert len(groups)==sum(expected)
+        visible=admin.get('/api/runs/'+identifier+'/transactions').json()['items']
+        assert len(visible)==expected[1] and not any(g['source'].get('rulesApplied') for g in visible)
         assert all(g['source']['counterpartId'] is None for g in groups)
         assert sum(g['source'].get('rulesApplied',False) for g in groups)==expected[0]
     # Removing rule evidence makes the unchanged transfer eligible on a fresh run.

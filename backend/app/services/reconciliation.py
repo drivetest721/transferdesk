@@ -44,18 +44,11 @@ def process_run(storage,run):
     processing_started=perf_counter()
     engine=ReconciliationEngine(EngineConfig(batch['focus_company'],folder,**config,registered_accounts=registered,**({'aliases':aliases} if aliases else {})),engine_inputs(batch)).load()
     validate_loaded_accounts(storage,batch,engine)
+    if batch.get('source_kind')=='pending_observations':
+        from .pending_identity import bind
+        bind(storage,engine,batch)
     from .posting_execution import reserve_known_observations
     reserve_known_observations(storage,engine.transactions,run['id'])
-    if batch.get('source_kind')=='pending_observations':
-        from ..pending_rules import rule_applied
-        pending_files={str(Path(f['path'])):f for f in batch['files']}
-        for transaction in engine.transactions:
-            source=pending_files.get(transaction['file'])
-            index=transaction['source_row']-2
-            if source and 0<=index<len(source.get('pending_rows',[])):
-                observation=source['pending_rows'][index]
-                transaction['pending_observation']=observation
-                transaction['rules_applied']=rule_applied(observation)
     ensure_period_access(storage,[t['company'] for t in engine.transactions],[(t['company'],t['date']) for t in engine.transactions])
     result=engine.match().result()
     if batch.get('source_kind')=='pending_observations':
