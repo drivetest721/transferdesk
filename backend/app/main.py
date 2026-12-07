@@ -217,6 +217,11 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     @app.get('/api/runs/{identifier}')
     def get_run(identifier:str):return public_run(storage,run_or_404(identifier))
 
+    @app.get('/api/data-state')
+    def data_state():
+        from .current_data import reset_cutoff
+        return {'reset_at':reset_cutoff(storage)}
+
     @app.get('/api/runs')
     def list_runs(company:str='',customer_id:str='',status:Literal['queued','running','completed','failed']|None=None):
         from sqlalchemy import select

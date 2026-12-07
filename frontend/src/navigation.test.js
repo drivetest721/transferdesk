@@ -50,3 +50,14 @@ test('role controls distinguish viewers, reviewers, managers and developers',()=
 test('notification bell destination has its own page route',()=>{assert.equal(routeHash('notifications'),'#notifications');assert.equal(parseRoute('#notifications').view,'notifications');});
 
 test('dashboard is the default home and retains its own route',()=>{assert.equal(parseRoute('').view,'dashboard');assert.equal(routeHash('dashboard'),'#dashboard');assert.equal(parseRoute('#dashboard').view,'dashboard');});
+
+test('all public page routes round-trip and invalid links return to the dashboard',()=>{
+ for(const view of ['dashboard','review','transactions','activity','import','qbo','setupGuide','workflow','changelog','notifications']){
+  assert.equal(parseRoute(routeHash(view)).view,view);
+ }
+ for(const section of settingsSections('developer').map(item=>item.id)){
+  assert.deepEqual(parseRoute(routeHash('settings',section)),{view:'settings',section});
+ }
+ assert.equal(parseRoute('#does-not-exist').view,'dashboard');
+ assert.equal(routeHash('does-not-exist'),'#dashboard');
+});

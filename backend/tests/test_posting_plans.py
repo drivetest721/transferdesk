@@ -241,8 +241,13 @@ def test_reset_preserves_posting_duplicate_prevention_history(posting):
     client=posting[0]
     plan=prepare(posting)
     before=client.get('/api/qbo/posting-plans/'+plan['id']).json()
+    assert client.get('/api/data-state').json()=={'reset_at':''}
     result=reset(client.app.state.storage,apply=True)
     assert plan['run_id'] in result['preserved_posting_runs']
+    assert result['cleared']['runs']==0
+    assert result['remaining_total']['runs']==result['preserved_counts']['runs']==1
+    assert result['remaining_total']['transaction_observations']>0
+    assert client.get('/api/data-state').json()=={'reset_at':result['current_data_reset_at']}
     saved=client.get('/api/qbo/posting-plans/'+plan['id'])
     assert saved.status_code==200
     assert saved.json()==before
@@ -254,6 +259,10 @@ def test_reset_preserves_posting_duplicate_prevention_history(posting):
     assert all(value is None for value in client.get('/api/registry/bank-activity').json()['items'].values())
     assert client.get('/api/registry/statements',params={'company':company['code']}).json()['items']==[]
     assert client.get('/api/runs/'+plan['run_id']).status_code==200
+    repeated=reset(client.app.state.storage,apply=True)
+    assert repeated['cleared']['runs']==0 and repeated['remaining_total']['runs']==1
+    assert repeated['current_data_reset_at']>result['current_data_reset_at']
+    assert client.get('/api/runs',params=params).json()['items']==[]
 
 
 def test_plan_read_checks_customer_access(posting):

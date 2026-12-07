@@ -1,3 +1,5 @@
+from datetime import datetime
+from .pagination import snapshot_before
 from fastapi import APIRouter,Request,HTTPException
 from pydantic import BaseModel,ConfigDict,Field,model_validator
 from typing import Literal,Annotated
@@ -197,30 +199,32 @@ def account_status(identifier:str,request:Request,body:StatusChange):return regi
 
 
 @router.get('/admin/audit')
-def audit(request:Request,page:int=1,action:str='',entity_id:str='',outcome:str=''):
+def audit(request:Request,page:int=1,action:str='',entity_id:str='',outcome:str='',before:datetime|None=None):
     storage=read_admin(request);page=max(1,page)
-    conditions=[]
+    before=snapshot_before(before)
+    conditions=[audit_events.c.time<=before.isoformat()]
     if action:conditions.append(audit_events.c.action==action)
     if entity_id:conditions.append(audit_events.c.entity_id==entity_id)
     if outcome:conditions.append(audit_events.c.outcome==outcome)
     with storage.connection() as db:
-        all_items=[dict(r) for r in db.sa.execute(select(audit_events).where(*conditions).order_by(audit_events.c.time.desc())).mappings()]
+        all_items=[dict(r) for r in db.sa.execute(select(audit_events).where(*conditions).order_by(audit_events.c.time.desc(),audit_events.c.id.desc())).mappings()]
     from .access import visible
     allowed=[r for r in all_items if visible(storage,r)]
     total=len(allowed);items=allowed[(page-1)*50:page*50]
     for item in items:
         for k in ('before_data','after_data','details'):item[k]=json.loads(item[k]) if item[k] else None
-    return {'items':items,'total':total,'page':page}
+    return {'items':items,'total':total,'page':page,'snapshot_before':before.isoformat()}
 
 
 @router.get('/admin/request-logs')
-def logs(request:Request,page:int=1,before:str=''):
+def logs(request:Request,page:int=1,before:datetime|None=None):
     storage=admin(request)
-    conditions=[request_logs.c.time<=before] if before else []
+    before=snapshot_before(before)
+    conditions=[request_logs.c.time<=before.isoformat()]
     with storage.connection() as db:
         total=db.sa.execute(select(func.count()).select_from(request_logs).where(*conditions)).scalar_one()
         items=[dict(r) for r in db.sa.execute(select(request_logs).where(*conditions).order_by(request_logs.c.time.desc(),request_logs.c.id.desc()).offset((max(1,page)-1)*50).limit(50)).mappings()]
-    return {'items':items,'total':total}
+    return {'items':items,'total':total,'snapshot_before':before.isoformat()}
 
 
 @router.get('/admin/users')

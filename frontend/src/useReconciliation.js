@@ -24,9 +24,9 @@ export function useReconciliation(){
  }
 
  async function review(group,candidate,decision,note,entryDescriptions){
-  const runId=group.run_id||run.id,sourceId=group.transaction_id||group.id;
-  try{const record=await post(`/api/runs/${runId}/reviews`,{transaction_id:sourceId,candidate_id:candidate.id,decision,note,entry_descriptions:entryDescriptions,expected_version:decisions[group.id]?.version||0});setDecisions(current=>{const next={...current,[group.id]:{...record,candidateId:record.candidate_id}};for(const related of record.group_records||[]){const target=groups.find(g=>(g.run_id||run.id)===runId&&g.source.sourceId===related.source_id);if(target)next[target.id]={...related,candidateId:related.candidate_id};}return next;});return record;}
-  catch(e){if(e.status===404){clear();throw e;}if(run?.is_scope)await selectCompany(run.scope.company,run.scope.customer_id);else await loadReviews(runId);throw e;}
+  const ticket=generation.current,runId=group.run_id||run.id,sourceId=group.transaction_id||group.id;
+  try{const record=await post(`/api/runs/${runId}/reviews`,{transaction_id:sourceId,candidate_id:candidate.id,decision,note,entry_descriptions:entryDescriptions,expected_version:decisions[group.id]?.version||0});if(!mounted.current||ticket!==generation.current)return record;setDecisions(current=>{const next={...current,[group.id]:{...record,candidateId:record.candidate_id}};for(const related of record.group_records||[]){const target=groups.find(g=>(g.run_id||run.id)===runId&&g.source.sourceId===related.source_id);if(target)next[target.id]={...related,candidateId:related.candidate_id};}return next;});return record;}
+  catch(e){if(!mounted.current||ticket!==generation.current)throw e;if(e.status===404){clear();throw e;}if(run?.is_scope)await selectCompany(run.scope.company,run.scope.customer_id);else await loadReviews(runId);throw e;}
  }
 
  function clear(){scopeSelection.current=null;lastBatch.current=null;generation.current++;setRun(null);setGroups([]);setDecisions({});setUnclassified([]);setBusy(false);setError('');setData({focus_company:'',companies:[],source:'No files imported'});}
@@ -46,6 +46,6 @@ export function useReconciliation(){
  }
 
  async function retry(){if(run?.status==='failed'){try{await start(await request('/api/imports/'+run.import_id));}catch(e){setError(e.message);}}else if(run?.is_scope)await selectCompany(run.scope.company,run.scope.customer_id);else if(run)await follow(run.id);else if(scopeSelection.current){const selected=JSON.parse(scopeSelection.current);await selectCompany(selected.company,selected.customer_id);}else if(lastBatch.current)await start(lastBatch.current);}
- async function markOpened(group,candidate=group.source){const result=await post('/api/transactions/opened',{run_id:group.run_id||run.id,candidate_id:candidate.id});setGroups(current=>current.map(g=>({...g,source:{...g.source,isNew:result.opened_ids.includes(g.source.sourceId)?false:g.source.isNew},options:g.options.map(r=>({...r,isNew:result.opened_ids.includes(r.sourceId)?false:r.isNew}))})));return result;}
+ async function markOpened(group,candidate=group.source){const ticket=generation.current;const result=await post('/api/transactions/opened',{run_id:group.run_id||run.id,candidate_id:candidate.id});if(!mounted.current||ticket!==generation.current)return result;setGroups(current=>current.map(g=>({...g,source:{...g.source,isNew:result.opened_ids.includes(g.source.sourceId)?false:g.source.isNew},options:g.options.map(r=>({...r,isNew:result.opened_ids.includes(r.sourceId)?false:r.isNew}))})));return result;}
  return {markOpened,run,groups,data,decisions,error,busy,unclassified,start,review,openRun:follow,clear,selectCompany,retry};
 }

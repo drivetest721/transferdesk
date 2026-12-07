@@ -1,3 +1,4 @@
+from .pagination import snapshot_before
 """Workspace transfer history, including migrated review records; accountant-facing Excel."""
 from datetime import datetime,timedelta,timezone
 import json
@@ -112,7 +113,7 @@ def entries(storage,user=None):
             'entity_type':item['entity_type'],'entity_id':item['entity_id'],'before':json.loads(item['before_data']) if item['before_data'] else None,
             'after':json.loads(item['after_data']) if item['after_data'] else None,'details':details})
     from .access import visible
-    return sorted([r for r in result if visible(storage,r)],key=lambda e:e['time'],reverse=True)
+    return sorted([r for r in result if visible(storage,r)],key=lambda e:(e['time'],str(e['id'])),reverse=True)
 
 
 def company_context(storage):
@@ -171,9 +172,9 @@ def filtered(storage,query='',person='',action='',company='',days=0,user=None,be
 
 @router.get('/activity')
 def activity(request:Request,query:str='',person:str='',action:str='',company:str='',days:int=Query(0,ge=0,le=3660),page:int=Query(1,ge=1),before:datetime|None=None,customer_id:str=''):
-    if before and before.tzinfo is None:before=before.replace(tzinfo=timezone.utc)
+    before=snapshot_before(before)
     items,options=filtered(request.app.state.storage,query,person,action,company,days,request.state.user,before,customer_id)
-    return {'items':items[(page-1)*50:page*50],'total':len(items),'options':options,'page':page}
+    return {'items':items[(page-1)*50:page*50],'total':len(items),'options':options,'page':page,'snapshot_before':before.isoformat()}
 
 
 @router.get('/activity/transactions/{run_id}/{source_id}')

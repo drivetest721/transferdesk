@@ -123,3 +123,13 @@ current dashboard, transfer, transaction, run-list, bank-activity or saved-state
 views. A reset performed before this update has no cutoff marker; deploying this
 update alone does not retroactively reset production data. Review the existing
 counts before taking any further reset action.
+
+
+Reset reports distinguish `cleared`, `preserved_counts`, and `remaining_total`.
+The legacy `verified_empty` field checks only removable records; its scope is
+explicitly reported, and `verified_removable_empty` is the clearer equivalent.
+A run listed in `preserved_posting_runs` and its supporting records can therefore
+remain nonzero in `remaining_total`. The `current_data_reset_at` marker hides
+those records from current lists while retaining posting recovery. Open browser
+pages check the lightweight `/api/data-state` marker and clear stale results when
+it changes; a browser refresh is needed when upgrading an already-open old page.

@@ -1,3 +1,5 @@
+from datetime import datetime
+from .pagination import snapshot_before
 import json
 import re
 import uuid
@@ -96,15 +98,15 @@ def update(identifier:str,request:Request,body:RuleBody):return save_rule(admin(
 
 
 @router.get('/deliveries')
-def deliveries(request:Request,page:int=Query(1,ge=1)):
-    storage=read_admin(request)
+def deliveries(request:Request,page:int=Query(1,ge=1),before:datetime|None=None):
+    storage=read_admin(request);before=snapshot_before(before)
     with storage.connection() as db:
-        records=[dict(r) for r in db.sa.execute(select(notification_outbox).order_by(notification_outbox.c.created.desc())).mappings()]
+        records=[dict(r) for r in db.sa.execute(select(notification_outbox).where(notification_outbox.c.created<=before.isoformat()).order_by(notification_outbox.c.created.desc(),notification_outbox.c.id.desc())).mappings()]
     from .access import notification_allowed
     visible=[r for r in records if notification_allowed(storage,r['id'])]
     total=len(visible);items=visible[(page-1)*50:page*50]
     for item in items:item.pop('html_body');item.pop('text_body');item['recipients']=json.loads(item['recipients'])
-    return {'items':items,'total':total,'delivery':smtp_status()}
+    return {'items':items,'total':total,'delivery':smtp_status(),'snapshot_before':before.isoformat()}
 
 
 @router.get('/deliveries/{identifier}/preview')

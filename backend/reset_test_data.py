@@ -53,9 +53,15 @@ def reset(storage, apply=False):
             return True
         if db.execute(select(func.count()).select_from(runs).where(runs.c.status.in_(['queued','running']))).scalar_one():
             raise RuntimeError('Matching is queued or running. Finish those runs before resetting.')
+        totals={t.name:db.execute(select(func.count()).select_from(t)).scalar_one() for t in tables}
         counts = {t.name: db.execute(select(func.count()).select_from(t).where(removable(t))).scalar_one() for t in tables}
+        preserved={name:totals[name]-counts[name] for name in totals}
+        from .app.current_data import RESET_KEY
+        marker=db.execute(select(workspace_preferences.c.data).where(workspace_preferences.c.key==RESET_KEY)).scalar_one_or_none()
         if not apply:
-            return {'preview': counts,'preserved_posting_runs':sorted(protected_runs)}
+            return {'preview':counts,'remaining_total':totals,'preserved_counts':preserved,
+                    'current_data_reset_at':json.loads(marker)['reset_at'] if marker else None,
+                    'preserved_posting_runs':sorted(protected_runs)}
         backup = storage.root / 'reset-backups' / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
         backup.mkdir(parents=True, exist_ok=False)
         # Include original uploaded bytes as well as results and history.
@@ -70,16 +76,19 @@ def reset(storage, apply=False):
         remaining={t.name:db.execute(select(func.count()).select_from(t).where(removable(t))).scalar_one() for t in tables}
         if any(remaining.values()):
             raise RuntimeError('Reset verification failed. Changes have been rolled back; the backup is retained.')
+        remaining_total={t.name:db.execute(select(func.count()).select_from(t)).scalar_one() for t in tables}
         # A retained recovery run must not become the "latest" visible data after
         # captures are cleared. Advance current-data visibility atomically.
-        from .app.current_data import RESET_KEY
         from .app.storage import now
         stamp=now()
         previous=db.execute(select(workspace_preferences.c.version).where(workspace_preferences.c.key==RESET_KEY)).scalar_one_or_none()
         value={'data':json.dumps({'reset_at':stamp}),'version':(previous or 0)+1,'updated':stamp}
         if previous is None:db.execute(workspace_preferences.insert().values(key=RESET_KEY,**value))
         else:db.execute(workspace_preferences.update().where(workspace_preferences.c.key==RESET_KEY).values(**value))
-    return {'cleared': counts, 'verified_empty':remaining,'preserved_posting_runs':sorted(protected_runs),'backup': str(backup)}
+    return {'cleared':counts,'verified_empty':remaining,'verified_removable_empty':remaining,
+            'verification_scope':'Only removable records are verified empty; posting recovery history is retained.',
+            'remaining_total':remaining_total,'preserved_counts':preserved,'current_data_reset_at':stamp,
+            'preserved_posting_runs':sorted(protected_runs),'backup':str(backup)}
 
 
 def main():
