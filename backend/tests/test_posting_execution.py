@@ -554,6 +554,19 @@ def test_plan_reports_effective_server_write_guards(execution,monkeypatch):
     assert status['write_enabled'] is True and status['write_guard_problems']==[]
 
 
+def test_operational_reset_preserves_posting_recovery(execution):
+    from backend.reset_test_data import reset
+    posting=execution[0];client=posting[0]
+    plan,_=configure(execution)
+    result=reset(client.app.state.storage,apply=True)
+    assert plan['run_id'] in result['preserved_posting_runs']
+    saved=client.get('/api/qbo/posting-plans/'+plan['id'])
+    assert saved.status_code==200 and saved.json()['execution_allowed']
+    response=execute(execution,plan)
+    assert response.status_code==200,response.text
+    assert response.json()['status']=='posted'
+
+
 def test_direct_post_resumes_saved_ready_operation(execution):
     posting,_,_,writes,_=execution
     client,body,*_=posting

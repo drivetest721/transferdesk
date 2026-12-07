@@ -238,8 +238,14 @@ def test_changed_pair_can_replace_only_an_untouched_draft(posting,started):
 
 def test_reset_preserves_posting_duplicate_prevention_history(posting):
     from backend.reset_test_data import reset
-    prepare(posting)
-    with pytest.raises(RuntimeError,match='Posting plans exist'):reset(posting[0].app.state.storage,apply=True)
+    client=posting[0]
+    plan=prepare(posting)
+    before=client.get('/api/qbo/posting-plans/'+plan['id']).json()
+    result=reset(client.app.state.storage,apply=True)
+    assert plan['run_id'] in result['preserved_posting_runs']
+    saved=client.get('/api/qbo/posting-plans/'+plan['id'])
+    assert saved.status_code==200
+    assert saved.json()==before
 
 
 def test_plan_read_checks_customer_access(posting):

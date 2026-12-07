@@ -50,6 +50,20 @@ def test_identical_recapture_preserves_original_observation_run_and_review(admin
     assert storage.reviews(run_id)[source['sourceId']]['decision']=='Reviewed'
 
 
+def test_page_reads_and_unchanged_recaptures_do_not_enqueue_matching(admin):
+    a,b,left,right,run_id,source=approved_pair(admin)
+    for _ in range(3):
+        result=ingest(admin,capture_again(left)).json()
+        assert result['no_new_transactions']
+        status=admin.get(PREFIX+'/status').json()
+        assert status['processing_states'][a['id']]=={'status':'completed','run_id':run_id}
+        assert admin.get('/api/runs',params={'company':a['code']}).status_code==200
+        assert admin.get('/api/transfers',params={'customer_id':a['customer_id'],'company':a['code']}).status_code==200
+    with admin.app.state.storage.connection() as db:
+        assert db.sa.execute(select(func.count()).select_from(runs)).scalar_one()==1
+    assert admin.app.state.storage.reviews(run_id)[source['sourceId']]['decision']=='Reviewed'
+
+
 def test_new_rows_preserve_ids_and_unchanged_approved_mapping(admin):
     a,b,left,right,run_id,source=approved_pair(admin)
     left['rows'].append({**left['rows'][0],'source_pending_id':'aaa-new-row','amount':'-23.00','orig_description':'Ordinary bank payment'})

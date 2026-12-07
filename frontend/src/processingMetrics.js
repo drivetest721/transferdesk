@@ -3,18 +3,18 @@ import {category} from './review.js';
 import {transferLabels} from './transferPresentation.js';
 
 export const PROCESS_SERIES=[
- ['rulesApplied','Rules applied','#6975a9'],
+ ['rulesApplied','Rules applied','#8847b5'],
  ['existing',transferLabels.existing,'#8796a4'],
- ['posted',transferLabels.posted,'#216e39'],
- ['partial',transferLabels.partial,'#a06b27'],
- ['excluded',transferLabels.excluded,'#8b8b8b'],
+ ['posted',transferLabels.posted,'#126477'],
+ ['partial',transferLabels.partial,'#aa4c13'],
+ ['excluded',transferLabels.excluded,'#505050'],
  ['approvedUnchanged','Approved without changes','#318b4b'],
  ['approvedWithInput','Approved after changes','#298c91'],
  ['enginePending',transferLabels.ready,'#347fb1'],
  ['suggestions',transferLabels.suggested,'#d4a236'],
  ['limited',transferLabels.low_review,'#cf7864'],
  ['manual',transferLabels.held,'#9472ad'],
- ['approvalUnknown','Approval details unavailable','#9472ad'],
+ ['approvalUnknown','Approval details unavailable','#b83d79'],
 ];
 export const processingLabels=Object.fromEntries(PROCESS_SERIES.map(([key,label])=>[key,label]));
 
@@ -27,7 +27,7 @@ export function captureMetrics(items,range={}){
  return {total,rulesApplied,withoutRules:total-rulesApplied};
 }
 
-export const CAPTURE_SERIES=[['rulesApplied','Rules applied','#6975a9'],['awaitingProcessing','Without rules','#347fb1']];
+export const CAPTURE_SERIES=[['rulesApplied','Rules applied','#8847b5'],['awaitingProcessing','Without rules','#e08024']];
 export function captureActivity(items,range={},allCompanies=false){
  const entries=[];
  for(const item of items)for(const [day,counts] of Object.entries(item.daily_counts||{})){

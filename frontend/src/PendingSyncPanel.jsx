@@ -14,8 +14,7 @@ export default function PendingSyncPanel({company,registry,isAdmin,onRun}){
  const [bankId,setBankId]=useState(''),[realm,setRealm]=useState(''),[qboBank,setQboBank]=useState(''),[confirmed,setConfirmed]=useState(false);
  const co=registry.companies.find(c=>c.code===company),items=state.items.filter(i=>i.company_id===co?.id),banks=registry.accounts.filter(a=>a.company_code===company&&a.effective_active&&a.account_type==='Bank');
  async function load(){try{setState(await request(BASE+'/status'));setError('');}catch(e){setError(e.message);}}
- useEffect(()=>{load();setRunId('');},[company]);
- useEffect(()=>{const timer=setInterval(load,5000);return()=>clearInterval(timer);},[company]);
+ useEffect(()=>{let active=true,timer;setRunId('');async function poll(){if(!document.hidden)await load();if(active)timer=setTimeout(poll,5000);}poll();return()=>{active=false;clearTimeout(timer);};},[company]);
  async function action(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
  const captured=items.filter(i=>i.as_of),waiting=items.filter(i=>!i.as_of);
  const processing=state.processing_states?.[co?.id],processed=processing?.status==='completed',processingBusy=['queued','running'].includes(processing?.status);

@@ -13,7 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 from fastapi import APIRouter,HTTPException,Request
 from pydantic import BaseModel,ConfigDict,Field,field_validator,model_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from .database import (pending_mappings as mappings,pending_tokens as tokens,pending_batches as batches,
     pending_observations as observations,companies,accounts,users,sessions,qbo_connections,runs,imports)
 from .auth import COOKIE,public_user
@@ -455,15 +455,14 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
             except HTTPException:continue
             bank=db.sa.execute(select(accounts).where(accounts.c.id==m['bank_account_id'])).mappings().first()
             if not bank or bank['status']!='active':continue
-            recent=list(db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==m['id']).order_by(batches.c.created.desc())).scalars())
+            recent=db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==m['id']).order_by(batches.c.created.desc())).scalars()
             latest=max((json.loads(v) for v in recent),key=lambda v:v['captured_at'],default=None)
-            staged=[json.loads(v) for v in db.sa.execute(select(observations.c.data).where(observations.c.mapping_id==m['id'])).scalars()]
-            counts={key:sum(r['accept_type']==key for r in staged) for key in ('ADD','MATCH','TRANSFER') if any(r['accept_type']==key for r in staged)}
+            retained=db.sa.execute(select(func.count()).select_from(observations).where(observations.c.mapping_id==m['id'])).scalar_one()
             visible=latest['rows'] if latest else []
             counts={key:sum(r['accept_type']==key for r in visible) for key in ('ADD','MATCH','TRANSFER') if any(r['accept_type']==key for r in visible)}
             filtered=[r for r in visible if not accept_type or r['accept_type']==accept_type]
             stale=bool(latest and datetime.fromisoformat(latest['captured_at'])<utc()-timedelta(hours=24))
-            items.append({**dict(m),'company':co['code'],'bank':bank['name'],'currency':bank['currency'] or '','account':bank['last_four'],'source':('Not captured yet' if not latest else 'AV extension' if latest.get('capture_method')=='PASSIVE_QBO_BROWSER' else 'Mock browser observations' if latest.get('capture_method')=='MOCK_BROWSER' else 'User-supplied pending JSON'),'capture_method':latest.get('capture_method') if latest else None,'as_of':latest['captured_at'] if latest else None,'observed':latest['observed_item_count'] if latest else None,'declared':latest['declared_total'] if latest else None,'complete':latest['result']['complete'] if latest else None,'coverage':latest['result']['reason'] if latest else 'Unknown / Not synced','stale':stale,'retained_observations':len(staged),'accept_types':counts,'rows':filtered[:100],'error_count':latest['result']['rejected'] if latest else None,'match_run_id':latest['result'].get('match_run_id') if latest else None})
+            items.append({**dict(m),'company':co['code'],'bank':bank['name'],'currency':bank['currency'] or '','account':bank['last_four'],'source':('Not captured yet' if not latest else 'AV extension' if latest.get('capture_method')=='PASSIVE_QBO_BROWSER' else 'Mock browser observations' if latest.get('capture_method')=='MOCK_BROWSER' else 'User-supplied pending JSON'),'capture_method':latest.get('capture_method') if latest else None,'as_of':latest['captured_at'] if latest else None,'observed':latest['observed_item_count'] if latest else None,'declared':latest['declared_total'] if latest else None,'complete':latest['result']['complete'] if latest else None,'coverage':latest['result']['reason'] if latest else 'Unknown / Not synced','stale':stale,'retained_observations':retained,'accept_types':counts,'rows':filtered[:100],'error_count':latest['result']['rejected'] if latest else None,'match_run_id':latest['result'].get('match_run_id') if latest else None})
             rules_count=sum(rule_applied(r) for r in visible)
             items[-1].update(customer_id=co['customer_id'],rules_applied=rules_count,without_rules=len(visible)-rules_count,processing=processing_setting(storage,co['id']))
             days={}
@@ -603,7 +602,7 @@ def match_pending(request:Request,body:MatchBody):
     # Serialize materialization, preventing concurrent duplicate run/review sets.
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
-        for run in db.sa.execute(select(runs).where(runs.c.status.in_(['queued','running','completed']))).mappings():
+        for run in db.sa.execute(select(runs.c.id,runs.c.config).where(runs.c.status.in_(['queued','running','completed']))).mappings():
             config=json.loads(run['config'])
             if config.get('_source_snapshot',{}).get('pending_fingerprint')==fingerprint:
                 link_run(db,files,run['id'])

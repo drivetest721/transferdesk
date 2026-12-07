@@ -5,7 +5,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from sqlalchemy import select, func, delete
+from sqlalchemy import select, func, delete, false
 
 # Support both `python backend/reset_test_data.py` and `python -m backend.reset_test_data`.
 if __package__ in (None, ''):
@@ -38,13 +38,24 @@ TABLES = TRANSFER_TABLES | LOG_TABLES
 def reset(storage, apply=False):
     tables = [t for t in reversed(metadata.sorted_tables) if t.name in TABLES]
     with storage.engine.begin() as db:
-        if apply and db.execute(select(func.count()).select_from(posting_intents)).scalar_one():
-            raise RuntimeError('Posting plans exist. Operational reset is blocked to preserve posting identities and duplicate-prevention history.')
+        protected_runs=set(db.execute(select(posting_intents.c.run_id)).scalars())
+        protected_imports=set(db.execute(select(runs.c.import_id).where(runs.c.id.in_(protected_runs))).scalars()) if protected_runs else set()
+        # Posting recovery needs its original run, approval and audit evidence.
+        # Keep those records rather than erasing the duplicate-prevention ledger.
+        def removable(table):
+            if protected_runs:
+                if table.name in LOG_TABLES or table.name=='collaboration_notes':
+                    return false()  # retain all history
+                if table.name=='runs':return ~table.c.id.in_(protected_runs)
+                if 'run_id' in table.c:return ~table.c.run_id.in_(protected_runs)
+                if table.name=='imports':return ~table.c.id.in_(protected_imports)
+                if 'import_id' in table.c:return ~table.c.import_id.in_(protected_imports)
+            return True
         if db.execute(select(func.count()).select_from(runs).where(runs.c.status.in_(['queued','running']))).scalar_one():
             raise RuntimeError('Matching is queued or running. Finish those runs before resetting.')
-        counts = {t.name: db.execute(select(func.count()).select_from(t)).scalar_one() for t in tables}
+        counts = {t.name: db.execute(select(func.count()).select_from(t).where(removable(t))).scalar_one() for t in tables}
         if not apply:
-            return {'preview': counts}
+            return {'preview': counts,'preserved_posting_runs':sorted(protected_runs)}
         backup = storage.root / 'reset-backups' / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
         backup.mkdir(parents=True, exist_ok=False)
         # Include original uploaded bytes as well as results and history.
@@ -55,11 +66,11 @@ def reset(storage, apply=False):
         payload = {t.name: [dict(r) for r in db.execute(select(t)).mappings()] for t in tables}
         (backup / 'operational-data.json').write_text(json.dumps(payload, default=encode), encoding='utf-8')
         for table in tables:
-            db.execute(delete(table))
-        remaining={t.name:db.execute(select(func.count()).select_from(t)).scalar_one() for t in tables}
+            db.execute(delete(table).where(removable(table)))
+        remaining={t.name:db.execute(select(func.count()).select_from(t).where(removable(t))).scalar_one() for t in tables}
         if any(remaining.values()):
             raise RuntimeError('Reset verification failed. Changes have been rolled back; the backup is retained.')
-    return {'cleared': counts, 'verified_empty':remaining,'backup': str(backup)}
+    return {'cleared': counts, 'verified_empty':remaining,'preserved_posting_runs':sorted(protected_runs),'backup': str(backup)}
 
 
 def main():
