@@ -39,6 +39,21 @@ def run_sync(client,batch):
     return run['id']
 
 
+def test_larger_result_pages_preserve_every_source_entry(client):
+    manifest={'focus_company':'NGASW','files':[{'company':'NGASW','role':'raw','account':'5354','ownership_verified':True}]}
+    source='Date,Description,Amount\n'+''.join(f'2026-06-10,Office purchase {i},-{i+1}.00\n' for i in range(501))
+    imported=client.post('/api/imports',data={'manifest':json.dumps(manifest)},files=[('files',('source.csv',source))])
+    assert imported.status_code==200 and imported.json()['status']=='validated',imported.text
+    run=run_sync(client,imported.json())
+    path=f'/api/runs/{run}/transactions'
+    first=client.get(path,params={'page_size':500}).json()
+    second=client.get(path,params={'page_size':500,'page':2}).json()
+    assert first['total']==second['total']==501
+    assert len(first['items'])==500 and len(second['items'])==1
+    assert len({g['id'] for g in first['items']+second['items']})==501
+    assert client.get(path,params={'page_size':501}).status_code==422
+
+
 def test_upload_run_detail_excel_review_persists_and_versions(client):
     batch=upload(client);assert batch['status']=='validated'
     assert batch['summary']['imported_rows']==2

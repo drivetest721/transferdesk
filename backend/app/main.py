@@ -246,7 +246,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
 
     @app.get('/api/runs/{identifier}/transactions')
     def transactions(identifier:str,kind:Literal['Interbank','Intercompany','Unclassified']|None=None,status:Literal['all','matched','suggested','low_review','held','missing','manual']|None=None,
-                     query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=250),
+                     query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=500),
                      review_status:Literal['all','ready','approved','posted','existing','partial','held','excluded','missing','suggested','low_review']|None=None,include_rules:bool=False):
         result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
         groups=decorate_groups(storage,transaction_groups(result,kind,None if status in ('held','manual') else status,query,account,month,include_rules=include_rules))
