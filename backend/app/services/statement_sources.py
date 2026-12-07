@@ -19,8 +19,10 @@ def freeze_sources(storage, batch):
     coverage = {}
     for f in selected:
         coverage.setdefault(f['bank_account_id'], []).append((f.get('first_date'), f.get('last_date')))
+    from ..current_data import reset_cutoff
+    cutoff=reset_cutoff(storage)
     with storage.connection() as db:
-        saved = list(db.sa.execute(select(imports.c.data).order_by(imports.c.created.desc(), imports.c.id.desc())).scalars())
+        saved = list(db.sa.execute(select(imports.c.data).where(imports.c.created>=cutoff).order_by(imports.c.created.desc(), imports.c.id.desc())).scalars())
     for encoded in saved:
         old = json.loads(encoded)
         # Legacy imports and files that have not passed the upload scanner are not

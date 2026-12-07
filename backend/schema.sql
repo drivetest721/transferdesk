@@ -531,12 +531,15 @@ CREATE TABLE pending_observation_batches (
 	mapping_id VARCHAR(32) NOT NULL, 
 	payload_hash VARCHAR(64) NOT NULL, 
 	data LONGTEXT NOT NULL, 
-	created VARCHAR(40) NOT NULL, 
+	created VARCHAR(40) NOT NULL,
+	captured_at VARCHAR(40) NOT NULL DEFAULT '',
 	PRIMARY KEY (id), 
 	FOREIGN KEY(mapping_id) REFERENCES pending_bank_mappings (id)
 )
 
 ;
+
+CREATE INDEX ix_pending_latest_capture ON pending_observation_batches (mapping_id, captured_at, created);
 
 CREATE TABLE pending_observations (
 	id VARCHAR(64) NOT NULL, 

@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import APIRouter,Request,HTTPException,Query
 from pydantic import BaseModel,ConfigDict
 from sqlalchemy import select,func,text
-from .database import statement_transactions as raw,imports,observations,audit_events,reviews,candidates,qbo_fetches
+from .database import statement_transactions as raw,imports,observations,audit_events,reviews,candidates,qbo_fetches,runs
 from .registry import list_registry
 from .audit import event
 router=APIRouter(prefix='/api')
@@ -32,18 +32,23 @@ def decorate_groups(storage,groups):
                          'approvalFlag':'AV_ done transfer' if approved.get(group['source']['sourceId']) else None}
     return groups
 
-def register(storage,customer_id,company=''):
+def register(storage,customer_id,company='',capture_state=None):
     from .access import customer,company as require_company
     customer(customer_id)
     if company:require_company(company)
     registry=list_registry(storage)
     allowed={c['code'] for c in registry['companies'] if c['customer_id']==customer_id and (not company or c['code']==company)}
+    from .current_data import reset_cutoff,statement_coverage
+    cutoff=reset_cutoff(storage)
+    active_pending_runs={c['run_id'] for c in (capture_state or {}).values() if c.get('status')=='completed' and c.get('run_id')}
     opened,approved=flags(storage);items={}
     with storage.connection() as db:
-        records=list(db.sa.execute(select(raw).where(raw.c.company_code.in_(allowed)).order_by(raw.c.created.desc())).mappings())
+        records=list(db.sa.execute(select(raw).where(raw.c.company_code.in_(allowed),raw.c.created>=cutoff).order_by(raw.c.created.desc())).mappings())
         batch_ids={r['import_id'] for r in records}
-        batches={r['id']:json.loads(r['data']) for r in db.sa.execute(select(imports.c.id,imports.c.data).where(imports.c.id.in_(batch_ids))).mappings()}
+        batches={r['id']:json.loads(r['data']) for r in db.sa.execute(select(imports.c.id,imports.c.data).where(imports.c.id.in_(batch_ids)).order_by(imports.c.created.desc(),imports.c.id.desc())).mappings()}
         file_maps={identifier:{f.get('path'):f for f in batch.get('files',[])} for identifier,batch in batches.items()}
+        coverage=statement_coverage(batches)
+        indexed_banks={(r['company_code'],r['account']) for r in records}
         for r in records:
             if r['source_id'] in items:continue
             t=json.loads(r['data']);batch=batches[r['import_id']]
@@ -53,14 +58,20 @@ def register(storage,customer_id,company=''):
                 except HTTPException:continue
             if t['id'] in items:continue
             f=file_maps[r['import_id']].get(t.get('file'),{})
+            excluded=coverage.get((r['import_id'],t.get('file')),[])
+            if excluded is None or any(a and b and a<=str(t['date'])<=b for a,b in excluded):continue
             items[t['id']]={'id':t['id'],'company':t['company'],'account':t['account'],'date':str(t['date']),
                            'description':t.get('description',''),'bank_reference':t.get('bank_reference'),'amount':t['cents']/100,'currency':t.get('currency',''),
                            'filename':f.get('filename',''),'uploaded':r['created'],'isNew':t['id'] not in opened,
                            'flag':'AV_ done transfer' if approved.get(t['id']) else ''}
         # Previously saved completed runs remain visible without reparsing source files.
-        legacy=db.sa.execute(select(observations).where(observations.c.company_code.in_(allowed),observations.c.origin=='Raw').order_by(observations.c.run_id)).mappings()
+        legacy=db.sa.execute(select(observations).join(runs, runs.c.id==observations.c.run_id).where(observations.c.company_code.in_(allowed),observations.c.origin=='Raw',runs.c.created>=cutoff).order_by(observations.c.run_id)).mappings()
         permitted_runs={}
         for r in legacy:
+            # The indexed statement register owns this bank's current coverage.
+            # Falling back per ID resurrects rows superseded by newer exports.
+            if (r['company_code'],r['account']) in indexed_banks:continue
+            if capture_state and r['source_system']!='FILE_UPLOAD' and r['run_id'] not in active_pending_runs:continue
             if r['id'] in items:continue
             if r['run_id'] not in permitted_runs:
                 from .pending_sync import enforce_pending_scope
@@ -72,7 +83,7 @@ def register(storage,customer_id,company=''):
             if r['id'] in items:continue
             t=json.loads(r['data']);items[r['id']]={'id':r['id'],'company':r['company_code'],'account':r['account'],'date':r['date'],'description':t.get('description',''),'bank_reference':t.get('bank_reference'),'amount':r['cents']/100,'currency':t.get('currency',''),'filename':Path(t.get('file','')).name,'uploaded':None,'isNew':r['id'] not in opened,'flag':'AV_ done transfer' if approved.get(r['id']) else ''}
         company_lookup={c['id']:c['code'] for c in registry['companies'] if c['code'] in allowed}
-        fetches=db.sa.execute(select(qbo_fetches).where(qbo_fetches.c.company_id.in_(company_lookup),qbo_fetches.c.status=='completed').order_by(qbo_fetches.c.created.desc())).mappings()
+        fetches=db.sa.execute(select(qbo_fetches).where(qbo_fetches.c.company_id.in_(company_lookup),qbo_fetches.c.status=='completed',qbo_fetches.c.created>=cutoff).order_by(qbo_fetches.c.created.desc())).mappings()
         for fetch in fetches:
             for row in json.loads(fetch['details']).get('rows',[]):
                 if row['id'] in items:continue
@@ -96,7 +107,8 @@ def all_transactions(request:Request,customer_id:str,company:str='',page:int=Que
                      query:str=Query('',max_length=200),column:str='',value:str=Query('',max_length=200),sort:str='date',descending:bool=True):
     fields={'date','company','account','description','direction','amount','flag','filename','uploaded'}
     if sort not in fields or column and column not in fields:raise HTTPException(422,'Choose a valid transaction column')
-    items=register(request.app.state.storage,customer_id,company);unfiltered=len(items)
+    from .transfer_desk import current_captures
+    items=register(request.app.state.storage,customer_id,company,current_captures(request,customer_id));unfiltered=len(items)
     def display(row,key):
         if key=='direction':return 'Money out' if row['amount']<0 else 'Money in'
         if key=='flag':return (row['flag']+' '+('New' if row['isNew'] else '')).strip()

@@ -102,3 +102,24 @@ Successful upload validation enriches each public file record with row_count, ex
 ## Live QuickBooks connection
 ther
 See [QBO_LIVE_CONNECTION_GUIDE.md](../QBO_LIVE_CONNECTION_GUIDE.md) for developer-app registration, production OAuth credentials, callback URLs, encrypted tokens, company confirmation, bank mapping and supported recorded-transaction reads. Apply migration `0009_qbo_connections` before using the QBO page. Pending Banking > For review items and bank-rule provenance are not exposed by the Accounting API. Reads are staged separately from raw matching; no QBO ledger writes are implemented.
+
+
+## Capture and reset visibility update
+
+Deploy the backend and frontend together, and run `python -m backend.manage migrate`
+before restarting the backend. Migration `0017_pending_capture_index` adds and
+backfills a UTC capture timestamp and an index for the latest capture per bank.
+It preserves capture payloads. Status polling then reads one capture per bank
+instead of parsing every historical batch.
+
+The transaction register uses newer statement coverage for overlapping dates,
+matching the matching-engine source policy. Distinct equal-value entries within
+one source remain distinct. Pending entries follow the currently processed capture
+instead of accumulating entries from every historical matching run.
+
+An operational reset records a current-data cutoff in the same database transaction.
+Runs retained for posting recovery remain readable by ID, but no longer repopulate
+current dashboard, transfer, transaction, run-list, bank-activity or saved-statement
+views. A reset performed before this update has no cutoff marker; deploying this
+update alone does not retroactively reset production data. Review the existing
+counts before taking any further reset action.

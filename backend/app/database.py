@@ -22,7 +22,9 @@ pending_tokens=Table('pending_bridge_tokens',metadata,
     Column('consumed',Boolean,nullable=False),stamp('expires'),stamp('created'))
 pending_batches=Table('pending_observation_batches',metadata,
     Column('id',String(64),primary_key=True),Column('mapping_id',String(32),ForeignKey('pending_bank_mappings.id'),nullable=False),
-    Column('payload_hash',String(64),nullable=False),Column('data',longtext,nullable=False),stamp('created'))
+    Column('payload_hash',String(64),nullable=False),Column('data',longtext,nullable=False),stamp('created'),
+    Column('captured_at',String(40),nullable=False,server_default=''))
+Index('ix_pending_latest_capture',pending_batches.c.mapping_id,pending_batches.c.captured_at,pending_batches.c.created)
 pending_observations=Table('pending_observations',metadata,
     Column('id',String(64),primary_key=True),Column('mapping_id',String(32),ForeignKey('pending_bank_mappings.id'),nullable=False),
     Column('source_pending_id',String(128),nullable=False),Column('observation_hash',String(64),nullable=False),

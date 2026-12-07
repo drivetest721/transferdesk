@@ -222,9 +222,11 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
         from sqlalchemy import select
         from .database import runs as run_table,imports as import_table
         from .registry import list_registry
+        from .current_data import reset_cutoff
+        cutoff=reset_cutoff(storage)
         company_lookup={c['code']:c for c in list_registry(storage)['companies']}
         with storage.connection() as db:
-            records=db.sa.execute(select(run_table.c.id,run_table.c.status,run_table.c.created,run_table.c.config,import_table.c.data).join(import_table,import_table.c.id==run_table.c.import_id).order_by(run_table.c.created.desc())).mappings()
+            records=db.sa.execute(select(run_table.c.id,run_table.c.status,run_table.c.created,run_table.c.config,import_table.c.data).join(import_table,import_table.c.id==run_table.c.import_id).where(run_table.c.created>=cutoff).order_by(run_table.c.created.desc())).mappings()
             items=[]
             for r in records:
                 if status and r['status']!=status:continue

@@ -6,11 +6,13 @@ from .database import observations,runs,accounts,companies
 router=APIRouter(prefix='/api/registry')
 
 def bank_activity(storage):
+    from .current_data import reset_cutoff
+    cutoff=reset_cutoff(storage)
     with storage.connection() as db:
         registered=db.sa.execute(select(accounts.c.id,accounts.c.last_four,companies.c.code).join(companies,companies.c.id==accounts.c.company_id)).mappings().all()
         rows=db.sa.execute(select(observations.c.run_id,observations.c.company_code,observations.c.account,
             func.count().label('total'),func.min(observations.c.date).label('first'),func.max(observations.c.date).label('last'),runs.c.created)
-            .join(runs,runs.c.id==observations.c.run_id).where(runs.c.status=='completed',observations.c.origin=='Raw')
+            .join(runs,runs.c.id==observations.c.run_id).where(runs.c.status=='completed',runs.c.created>=cutoff,observations.c.origin=='Raw')
             .group_by(observations.c.run_id,observations.c.company_code,observations.c.account,runs.c.created)
             .order_by(runs.c.created.desc(),observations.c.run_id.desc())).mappings().all()
     latest={}

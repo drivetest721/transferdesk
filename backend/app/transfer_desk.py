@@ -55,10 +55,19 @@ def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pair
     registry=list_registry(storage)
     allowed={c['code'] for c in registry['companies'] if c['customer_id']==customer_id}
     if company and company not in allowed:raise HTTPException(404,'Company not found in the selected customer')
+    from .current_data import reset_cutoff
+    cutoff=reset_cutoff(storage)
     latest={}
     with storage.connection() as db:
-        records=list(db.sa.execute(select(runs.c.id,runs.c.created,runs.c.config,imports.c.data.label('batch_data')).join(imports,imports.c.id==runs.c.import_id)
-            .where(runs.c.status=='completed').order_by(runs.c.created.desc(),runs.c.id.desc())).mappings())
+        query=select(runs.c.id,runs.c.created,runs.c.config,imports.c.data.label('batch_data')).join(imports,imports.c.id==runs.c.import_id)
+        query=query.where(runs.c.status=='completed',runs.c.created>=cutoff)
+        # Capture status already identifies the exact current snapshot. Avoid
+        # downloading every historical config/import merely to discard it below.
+        scoped={company} if company else allowed
+        if capture_state and scoped.issubset(capture_state):
+            identifiers=[capture_state[code]['run_id'] for code in scoped if capture_state[code].get('status')=='completed']
+            query=query.where(runs.c.id.in_(identifiers))
+        records=list(db.sa.execute(query.order_by(runs.c.created.desc(),runs.c.id.desc())).mappings())
     from .pending_sync import enforce_pending_scope
     for record in records:
         batch=json.loads(record['batch_data']);code=batch['focus_company']

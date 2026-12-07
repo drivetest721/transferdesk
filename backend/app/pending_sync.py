@@ -437,15 +437,23 @@ def import_pending(request:Request,body:ImportBody):
         result={**counts,'batch_id':body.batch_id,'complete':complete and not counts['rejected'],'reason':reason if not counts['rejected'] else 'Older observations were rejected; this batch is not complete.','observed':len(body.rows),'declared':body.declared_total,'match_run_id':previous_run,
                 'no_new_transactions':not counts['inserted'] and not counts['updated'] and not counts['rejected'],
                 'message':'No new transactions or changes. Existing transactions and reviews were retained.' if not counts['inserted'] and not counts['updated'] and not counts['rejected'] else 'New or changed observations saved; existing completed runs and reviews are retained.'}
-        db.sa.execute(batches.insert().values(id=body.batch_id,mapping_id=m['id'],payload_hash=payload_hash,data=encoded({**data,'result':result}),created=now()))
+        db.sa.execute(batches.insert().values(id=body.batch_id,mapping_id=m['id'],payload_hash=payload_hash,data=encoded({**data,'result':result}),created=now(),captured_at=body.captured_at.astimezone(timezone.utc).isoformat()))
         event(db,'pending_observations.imported','pending_batch',body.batch_id,details={**result,'company_id':body.company_id,'capture_method':body.capture_method})
     return result
+
+
+def latest_capture(db,mapping_id):
+    value=db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==mapping_id)
+        .order_by(batches.c.captured_at.desc(),batches.c.created.desc(),batches.c.id.desc()).limit(1)).scalar_one_or_none()
+    return json.loads(value) if value else None
 
 
 @router.get('/status')
 def status(request:Request,company_id:str|None=None,accept_type:str=''):
     storage=request.app.state.storage;user=request.state.user
     if company_id:check_company(storage,user,company_id)
+    from .current_data import reset_cutoff
+    cutoff=reset_cutoff(storage)
     items=[]
     with storage.connection() as db:
         rows=list(db.sa.execute(select(mappings)).mappings())
@@ -455,8 +463,7 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
             except HTTPException:continue
             bank=db.sa.execute(select(accounts).where(accounts.c.id==m['bank_account_id'])).mappings().first()
             if not bank or bank['status']!='active':continue
-            recent=db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==m['id']).order_by(batches.c.created.desc())).scalars()
-            latest=max((json.loads(v) for v in recent),key=lambda v:v['captured_at'],default=None)
+            latest=latest_capture(db,m['id'])
             retained=db.sa.execute(select(func.count()).select_from(observations).where(observations.c.mapping_id==m['id'])).scalar_one()
             visible=latest['rows'] if latest else []
             counts={key:sum(r['accept_type']==key for r in visible) for key in ('ADD','MATCH','TRANSFER') if any(r['accept_type']==key for r in visible)}
@@ -480,12 +487,12 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
             items[-1]['_capture_rows']=visible
             items[-1]['_versions']=(co['version'],bank['version'])
         processing={}
-        recent_runs=list(db.sa.execute(select(runs.c.id,runs.c.status,runs.c.config).where(runs.c.status.in_(['queued','running','completed']),runs.c.source_system!='FILE_UPLOAD').order_by(runs.c.created.desc())).mappings())
+        recent_runs=[{'id':run['id'],'status':run['status'],'snapshot':json.loads(run['config']).get('_source_snapshot',{})} for run in db.sa.execute(select(runs.c.id,runs.c.status,runs.c.config).where(runs.c.status.in_(['queued','running','completed']),runs.c.source_system!='FILE_UPLOAD',runs.c.created>=cutoff).order_by(runs.c.created.desc())).mappings()] if items else []
         for item in items:
             if item['company_id'] in processing:continue
             state={'status':'not_processed','run_id':None}
             for run in recent_runs:
-                snapshot=json.loads(run['config']).get('_source_snapshot',{})
+                snapshot=run['snapshot']
                 if snapshot.get('source_kind')!='pending_observations' or snapshot.get('focus_company')!=item['company']:continue
                 files=snapshot.get('files',[])
                 expected={i['bank_account_id']:i for i in items if i['customer_id']==item['customer_id'] and i['observed'] and not i['stale']}
@@ -494,8 +501,8 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
                        and expected[f['bank_account_id']]['_versions']==(f.get('company_version'),f.get('account_version')) for f in files):
                     # Historical pre-bypass runs must not disable new processing.
                     if run['status']=='completed':
-                        result_data=db.sa.execute(select(runs.c.result_data).where(runs.c.id==run['id'])).scalar_one()
-                        if 'rules_applied' not in json.loads(result_data or '{}').get('summary',{}):continue
+                        rule_count=db.sa.execute(select(func.json_extract(runs.c.result_data,'$.summary.rules_applied')).where(runs.c.id==run['id'])).scalar_one()
+                        if rule_count is None:continue
                     state={'status':run['status'],'run_id':run['id']};break
             processing[item['company_id']]=state
         for item in items:
@@ -564,8 +571,7 @@ def match_pending(request:Request,body:MatchBody):
             if m['company_id'] not in eligible:continue
             bank=next((a for a in registry['accounts'] if a['id']==m['bank_account_id'] and a['effective_active']),None)
             if not bank:continue
-            captures=[json.loads(v) for v in db.sa.execute(select(batches.c.data).where(batches.c.mapping_id==m['id']).order_by(batches.c.created.desc())).scalars()]
-            latest=max(captures,key=lambda v:v['captured_at'],default=None)
+            latest=latest_capture(db,m['id'])
             if not latest or datetime.fromisoformat(latest['captured_at'])<utc()-timedelta(hours=24):continue
             if latest.get('capture_method')=='MOCK_BROWSER' and os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()!='true':continue
             if latest.get('capture_method')=='PASSIVE_QBO_BROWSER':
@@ -598,11 +604,13 @@ def match_pending(request:Request,body:MatchBody):
     if not any(f['company_id']==focus['id'] for f in files):raise HTTPException(409,'No recent pending observations for this company; import a current fixture first')
     try:ensure_period_access(storage,[co for co,_ in all_rows],all_rows)
     except ValueError as exc:raise HTTPException(409,str(exc))
+    from .current_data import reset_cutoff
+    cutoff=reset_cutoff(storage)
     fingerprint=digest(encoded(['rule-bypass-v1',focus['id'],[(f['company_id'],f['bank_account_id'],f['company_version'],f['account_version'],f['sha256'],[(r['source_pending_id'],digest(encoded({k:v for k,v in r.items() if k not in ('captured_at','batch_id','source_file_digest')}))) for r in f['pending_rows']]) for f in files]]))
     # Serialize materialization, preventing concurrent duplicate run/review sets.
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
-        for run in db.sa.execute(select(runs.c.id,runs.c.config).where(runs.c.status.in_(['queued','running','completed']))).mappings():
+        for run in db.sa.execute(select(runs.c.id,runs.c.config).where(runs.c.status.in_(['queued','running','completed']),runs.c.created>=cutoff)).mappings():
             config=json.loads(run['config'])
             if config.get('_source_snapshot',{}).get('pending_fingerprint')==fingerprint:
                 link_run(db,files,run['id'])

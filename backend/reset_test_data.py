@@ -15,7 +15,7 @@ if __package__ in (None, ''):
 
 from .app.settings import ROOT, database_url
 from .app.storage import Storage
-from .app.database import metadata, runs, posting_intents
+from .app.database import metadata, runs, posting_intents, workspace_preferences
 
 # Only transfers (and the data they are built from) and logs are cleared.
 # Settings are never touched: customers, companies, banks, users, preferences,
@@ -70,6 +70,15 @@ def reset(storage, apply=False):
         remaining={t.name:db.execute(select(func.count()).select_from(t).where(removable(t))).scalar_one() for t in tables}
         if any(remaining.values()):
             raise RuntimeError('Reset verification failed. Changes have been rolled back; the backup is retained.')
+        # A retained recovery run must not become the "latest" visible data after
+        # captures are cleared. Advance current-data visibility atomically.
+        from .app.current_data import RESET_KEY
+        from .app.storage import now
+        stamp=now()
+        previous=db.execute(select(workspace_preferences.c.version).where(workspace_preferences.c.key==RESET_KEY)).scalar_one_or_none()
+        value={'data':json.dumps({'reset_at':stamp}),'version':(previous or 0)+1,'updated':stamp}
+        if previous is None:db.execute(workspace_preferences.insert().values(key=RESET_KEY,**value))
+        else:db.execute(workspace_preferences.update().where(workspace_preferences.c.key==RESET_KEY).values(**value))
     return {'cleared': counts, 'verified_empty':remaining,'preserved_posting_runs':sorted(protected_runs),'backup': str(backup)}
 
 

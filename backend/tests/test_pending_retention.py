@@ -113,3 +113,14 @@ def test_unchanged_partial_sweep_does_not_replace_previous_complete_run(admin):
     assert not response.json()['complete'] and response.json()['no_new_transactions']
     assert process(admin,a)==run_id
     assert admin.app.state.storage.reviews(run_id)[source['sourceId']]['decision']=='Reviewed'
+
+
+def test_register_does_not_resurrect_entries_removed_from_complete_capture(admin):
+    a,b,left,right,run_id,source=approved_pair(admin)
+    left['rows'].append({**left['rows'][0],'source_pending_id':'later-removed','amount':'-23.00','orig_description':'Office expense'})
+    left.update(observed_item_count=2,declared_total=2)
+    ingest(admin,capture_again(left));process(admin,a)
+    left['rows'].pop();left.update(observed_item_count=1,declared_total=1)
+    ingest(admin,capture_again(left));process(admin,a)
+    result=admin.get('/api/transactions',params={'customer_id':a['customer_id']}).json()
+    assert result['total']==2

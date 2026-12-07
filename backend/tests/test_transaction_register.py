@@ -5,6 +5,21 @@ from sqlalchemy import delete
 from backend.app.database import statement_transactions
 
 
+def test_register_uses_current_bank_coverage_instead_of_summing_reexports(admin):
+    co=company(admin);bank=account(admin,co)
+    manifest={'focus_company':co['code'],'files':[{'company':co['code'],'bank_account_id':bank['id']}]}
+    def upload(csv):
+        response=admin.post('/api/imports',data={'manifest':json.dumps(manifest)},files=[('files',('entries.csv',csv))])
+        assert response.status_code==200 and response.json()['status']=='validated',response.text
+        return response.json()
+    old=upload('Date,Description,Amount\n2026-06-10,Office entry,-10.00\n2026-06-11,Office entry,-20.00\n')
+    run_sync(admin,old)
+    upload('Date,Description,Amount\n2026-06-10,Office entry corrected,-10.00\n2026-06-11,Office entry,-20.00\n2026-06-12,Office entry,-30.00\n')
+    result=admin.get('/api/transactions',params={'customer_id':co['customer_id']}).json()
+    assert result['total']==3
+    assert {r['description'] for r in result['items']}=={'Office entry corrected','Office entry'}
+
+
 def test_register_pages_searches_and_sorts_across_all_rows(admin):
     co=company(admin);bank=account(admin,co)
     manifest={'focus_company':co['code'],'files':[{'company':co['code'],'bank_account_id':bank['id']}]}

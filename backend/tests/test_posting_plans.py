@@ -246,6 +246,14 @@ def test_reset_preserves_posting_duplicate_prevention_history(posting):
     saved=client.get('/api/qbo/posting-plans/'+plan['id'])
     assert saved.status_code==200
     assert saved.json()==before
+    company=posting[4]
+    params={'customer_id':company['customer_id'],'company':company['code']}
+    assert client.get('/api/transfers',params=params).json()['total']==0
+    assert client.get('/api/transactions',params=params).json()['total']==0
+    assert client.get('/api/runs',params=params).json()['items']==[]
+    assert all(value is None for value in client.get('/api/registry/bank-activity').json()['items'].values())
+    assert client.get('/api/registry/statements',params={'company':company['code']}).json()['items']==[]
+    assert client.get('/api/runs/'+plan['run_id']).status_code==200
 
 
 def test_plan_read_checks_customer_access(posting):
@@ -348,7 +356,7 @@ def test_additive_migration_preserves_existing_records_and_can_be_reversed(tmp_p
     assert names<=set(inspect(engine).get_table_names())
     with engine.connect() as db:
         assert db.execute(select(application_state.c.version)).scalar_one()==7
-        assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='0016_source_system'
+        assert db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()=='0017_pending_capture_index'
     command.downgrade(config,'0013_statement_transactions')
     assert not names&set(inspect(engine).get_table_names())
     engine.dispose()

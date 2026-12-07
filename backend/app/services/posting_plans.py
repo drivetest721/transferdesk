@@ -94,7 +94,7 @@ def approval_context(storage,body,user):
     if len(bindings)==1 and len({t['qbo_account_id'] for t in legs})<2:
         raise HTTPException(409,'A same-company transfer requires two distinct QBO banks.')
     with storage.connection() as db:
-        settings=[list(r) for r in db.sa.execute(select(workspace_preferences.c.key,workspace_preferences.c.version).order_by(workspace_preferences.c.key))]
+        settings=[list(r) for r in db.sa.execute(select(workspace_preferences.c.key,workspace_preferences.c.version).where(workspace_preferences.c.key!='operational_data_reset').order_by(workspace_preferences.c.key))]
         source_data={r['id']:json.loads(r['data']) for r in db.sa.execute(select(observations).where(observations.c.run_id==run['id'])).mappings()}
     for leg in legs:
         original=source_data.get(leg['source_id'],{})
@@ -214,7 +214,7 @@ def build_plan(storage,body,user):
         current=db.sa.execute(select(reviews).where(reviews.c.run_id==body.run_id,reviews.c.source_id==body.transaction_id)).mappings().first()
         if not current or current['version']!=body.expected_version or current['decision']!='Reviewed' or current['candidate_id']!=body.candidate_id:
             raise HTTPException(409,'Approval changed while QBO was being checked. Prepare a fresh plan.')
-        settings=[list(r) for r in db.sa.execute(select(workspace_preferences.c.key,workspace_preferences.c.version).order_by(workspace_preferences.c.key))]
+        settings=[list(r) for r in db.sa.execute(select(workspace_preferences.c.key,workspace_preferences.c.version).where(workspace_preferences.c.key!='operational_data_reset').order_by(workspace_preferences.c.key))]
         if settings!=approval['settings_versions']:raise HTTPException(409,'Workspace settings changed during preflight. Prepare a fresh plan.')
         from ..company_periods import ensure_period_access
         try:ensure_period_access(storage,[t['company'] for t in legs],[(t['company'],t['date']) for t in legs])
