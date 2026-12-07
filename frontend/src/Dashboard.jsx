@@ -5,7 +5,7 @@ import StorageSummary from './StorageSummary.jsx';
 import {scopeDashboardData,scopeBankChart} from './scopeDashboard.js';
 import {BankMonthChart,MatchingOutcomeChart} from './OwnerCharts.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {request,post} from './api.js';
+import {request,post,allPages} from './api.js';
 import {referenceOutcomes} from './dashboard.js';
 import {transferLabels} from './transferPresentation.js';
 import {processingMetrics,processingLabels,percentage,timeEstimate,captureMetrics,captureActivity,CAPTURE_SERIES} from './processingMetrics.js';
@@ -36,8 +36,9 @@ export default function Dashboard({company,allCompanies=false,customerId,registr
  useEffect(()=>{let cancelled=false;setError('');setState({loading:true,groups:[],reviews:{},run:null,unclassified:[],latest:null,runs:[]});
   async function load(){try{
    if(allCompanies&&customerId){
-    const items=[];let data;let before;
-    for(let page=1;;page++){data=await request('/api/transfers?'+new URLSearchParams({customer_id:customerId,entry_basis:'sources',include_rules:'true',page,page_size:500,...(before?{before}:{})}));if(cancelled)return;before=data.snapshot_before;items.push(...data.items);if(items.length>=data.total)break;}
+    const data=await allPages('/api/transfers?'+new URLSearchParams({customer_id:customerId,entry_basis:'sources',include_rules:'true',page_size:500}),{isCurrent:()=>!cancelled});
+    if(!data)return;
+    const items=data.items;
     const normalized=scopeDashboardData({...data,items});
     const run=data.run_ids.length?{id:'all-companies',created:data.latest_created,status:'completed',summary:{timing:data.timing},run_ids:data.run_ids}:null;
     if(!cancelled)setState({loading:false,...normalized,run,latest:run,runs:[]});return;
@@ -49,8 +50,10 @@ export default function Dashboard({company,allCompanies=false,customerId,registr
    const completed=selectedRun?list.items.find(run=>run.id===selectedRun):active?(active.status==='completed'?(list.items.find(run=>run.id===active.run_id)||{id:active.run_id}):null):list.items[0];
    if(!completed){if(!cancelled)setState(s=>({...s,loading:false,latest,runs:list.items}));return;}
    const [run,reviewResult,unclassified]=await Promise.all([request('/api/runs/'+completed.id),request('/api/runs/'+completed.id+'/reviews'),request('/api/runs/'+completed.id+'/unclassified')]);
-   const groups=[];
-   for(let page=1;;page++){const result=await request(`/api/runs/${completed.id}/transactions?page=${page}&page_size=500&include_rules=true`);if(cancelled)return;if(result.focus_company!==company.code)throw new Error('The result belongs to a different company. Refresh the dashboard.');groups.push(...result.items);if(groups.length>=result.total)break;}
+   const result=await allPages(`/api/runs/${completed.id}/transactions?page_size=500&include_rules=true`,{isCurrent:()=>!cancelled});
+   if(!result)return;
+   if(result.focus_company!==company.code)throw new Error('The result belongs to a different company. Refresh the dashboard.');
+   const groups=result.items;
    if(!cancelled)setState({loading:false,groups,reviews:reviewResult.items,history:reviewResult.history||[],run,unclassified:unclassified.items,latest,runs:list.items.some(r=>r.id===run.id)?list.items:[run,...list.items]});
   }catch(e){if(!cancelled){setError(e.message);setState(s=>({...s,loading:false}));}}}
   load();return()=>{cancelled=true;};

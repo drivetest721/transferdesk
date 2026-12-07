@@ -9,7 +9,7 @@ export async function request(path,options={}){
  return response.json();
 }
 export const post=(path,payload)=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-export const allPages=path=>loadAllPages(path,request);
+export const allPages=(path,options)=>loadAllPages(path,request,options);
 export async function downloadFile(path,name){const response=await fetch(BASE+path,{credentials:'include'});if(!response.ok)throw new Error('The template file could not be downloaded.');const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export async function downloadRun(runId,filters,decisionsOnly){
  const params=new URLSearchParams(decisionsOnly?{decisions_only:'true'}:Object.fromEntries(Object.entries(filters).filter(([,v])=>v)));

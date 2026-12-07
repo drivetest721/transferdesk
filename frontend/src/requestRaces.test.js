@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
+import {loadAllPages} from './pageLoader.js';
 
 // Exercise the actual hooks with controlled network completion order.
 const host={current:null};
@@ -12,7 +13,8 @@ export const useRef=value=>host.current.useRef(value);
 export const useEffect=effect=>host.current.useEffect(effect);`);
 const apiModule=stub(`const host=globalThis[Symbol.for('qbo-request-race-tests')];
 export const request=(...args)=>host.current.request(...args);
-export const post=(...args)=>host.current.post(...args);`);
+export const post=(...args)=>host.current.post(...args);
+export const allPages=(...args)=>host.current.allPages(...args);`);
 registerHooks({resolve(specifier,context,next){
  if(/\/(useReconciliation|useRegistry)\.js$/.test(context.parentURL||'')){
   if(specifier==='react')return {url:stateModule,shortCircuit:true};
@@ -26,6 +28,7 @@ const {useRegistry}=await import('./useRegistry.js');
 function harness(hook){
  const slots=[],effects=[];let index=0;
  const h={request:async()=>{throw Error('Unexpected request');},post:async()=>{throw Error('Unexpected post');},
+  allPages(path,options){return loadAllPages(path,h.request,options);},
   useState(initial){const i=index++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];},
   useRef(value){const i=index++;return slots[i]??=( {current:value});},
   useEffect(effect){const i=index++;if(!(i in slots)){slots[i]=true;effects.push(effect);}},

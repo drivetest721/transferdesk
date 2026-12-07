@@ -20,3 +20,18 @@ test('history rejects incomplete, duplicated or changing pages rather than retur
   await assert.rejects(loadAllPages('/api/activity',async()=>++page===1?{items:[{id:'one'}],total:2}:second),/Results changed/);
  }
 });
+
+test('company and run changes between pages are rejected even when totals match',async()=>{
+ for(const changed of [{focus_company:'B',run_ids:['old']},{focus_company:'A',run_ids:['new']}]){
+  let page=0;
+  await assert.rejects(loadAllPages('/api/transfers',async()=>++page===1?
+   {items:[{id:'one'}],total:2,focus_company:'A',run_ids:['old']}:
+   {items:[{id:'two'}],total:2,...changed}),/Results changed/);
+ }
+});
+
+test('navigation cancels pagination before requesting more stale pages',async()=>{
+ let current=true,calls=0;
+ const result=await loadAllPages('/api/transfers',async()=>{calls++;current=false;return {items:[{id:'one'}],total:2};},{isCurrent:()=>current});
+ assert.equal(result,null);assert.equal(calls,1);
+});

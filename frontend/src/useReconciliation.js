@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {request,post} from './api.js';
+import {request,post,allPages} from './api.js';
 import {uniqueTransferGroups} from './transferPresentation.js';
 
 export function useReconciliation(){
@@ -12,7 +12,13 @@ export function useReconciliation(){
   const mapped={};for(const [id,d] of Object.entries(records)){const source=sources.get(id)||{};mapped[id]={...d,candidateId:d.candidate_id,date:source.date,account:source.account,amount:source.amount,counterpartAccount:candidates.get(d.candidate_id)?.otherAccount};}setDecisions(mapped);
  }
  async function loadReviews(runId,items=groups,ticket=generation.current){const reviews=await request(`/api/runs/${runId}/reviews`);if(mounted.current&&ticket===generation.current)applyReviews(reviews.items,items);}
- async function loadResult(id,ticket){const items=[];let metadata;for(let page=1;;page++){const result=await request(`/api/runs/${id}/transactions?page=${page}&page_size=500`);if(!mounted.current||ticket!==generation.current)return;items.push(...result.items);metadata=result;if(items.length>=result.total)break;}const unresolved=await request(`/api/runs/${id}/unclassified`);if(!mounted.current||ticket!==generation.current)return;setGroups(uniqueTransferGroups(items).map(g=>({...g,run_id:id,transaction_id:g.id})));setData(metadata);setUnclassified(unresolved.items);await loadReviews(id,items,ticket);return metadata;}
+ async function loadResult(id,ticket){
+  const metadata=await allPages(`/api/runs/${id}/transactions?page_size=500`,{isCurrent:()=>mounted.current&&ticket===generation.current});
+  if(!metadata)return;
+  const items=metadata.items,unresolved=await request(`/api/runs/${id}/unclassified`);
+  if(!mounted.current||ticket!==generation.current)return;
+  setGroups(uniqueTransferGroups(items).map(g=>({...g,run_id:id,transaction_id:g.id})));setData(metadata);setUnclassified(unresolved.items);await loadReviews(id,items,ticket);return metadata;
+ }
  async function follow(id,ticket=++generation.current){scopeSelection.current=null;if(!mounted.current||ticket!==generation.current)return;setBusy(true);setError('');try{for(;;){const state=await request(`/api/runs/${id}`);if(!mounted.current||ticket!==generation.current)return;setRun(state);if(state.status==='completed'){return await loadResult(id,ticket);}if(state.status==='failed')throw new Error(state.error||'Matching failed. Please check your files and retry.');await new Promise(resolve=>setTimeout(resolve,800));}}catch(e){if(mounted.current&&ticket===generation.current){if(e.status===404){try{localStorage.removeItem('qbo-last-api-run');}catch{}setRun(null);setGroups([]);setDecisions({});setUnclassified([]);setData({focus_company:'',companies:[],source:'No files imported'});}else setError(e.message);}}finally{if(mounted.current&&ticket===generation.current)setBusy(false);}}
  async function start(batch){
   scopeSelection.current=null;lastBatch.current=batch;const ticket=++generation.current;setRun(null);setGroups([]);setDecisions({});setUnclassified([]);
@@ -36,8 +42,9 @@ export function useReconciliation(){
   if(scopeSelection.current!==key){setRun(null);setGroups([]);setDecisions({});setUnclassified([]);}
   scopeSelection.current=key;setBusy(true);setError('');
   try{
-   const items=[];let metadata;let before;
-   for(let page=1;;page++){const result=await request('/api/transfers?'+new URLSearchParams({...selection,page,page_size:500,...(before?{before}:{})}));if(!mounted.current||ticket!==generation.current)return;before=result.snapshot_before;items.push(...result.items);metadata=result;if(items.length>=result.total)break;}
+   const metadata=await allPages('/api/transfers?'+new URLSearchParams({...selection,page_size:500}),{isCurrent:()=>mounted.current&&ticket===generation.current});
+   if(!metadata)return;
+   const items=metadata.items;
    if(!mounted.current||ticket!==generation.current)return;
    setGroups(items);setData(metadata);setUnclassified(metadata.unclassified||[]);applyReviews(metadata.reviews,items);
    setRun({id:'scope:'+customerId+':'+(code||'all'),status:'completed',is_scope:true,scope:selection,run_ids:metadata.run_ids,summary:metadata.summary});
