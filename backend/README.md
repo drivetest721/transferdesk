@@ -133,3 +133,27 @@ remain nonzero in `remaining_total`. The `current_data_reset_at` marker hides
 those records from current lists while retaining posting recovery. Open browser
 pages check the lightweight `/api/data-state` marker and clear stale results when
 it changes; a browser refresh is needed when upgrading an already-open old page.
+
+
+## Fresh VPS start with no old transaction history
+
+After deploying the updated code, stop `transferdesk.service`, then preview with
+`.venv/bin/python backend/reset_test_data.py --fresh-start`. Apply with
+`.venv/bin/python backend/reset_test_data.py --fresh-start --apply`, and start the
+service again. This mode deliberately creates no backup. It deletes all local
+transaction, review, import, matching, notification-delivery, audit/request-log
+and QBO-posting history, including posting receipts and duplicate-prevention
+records. It also removes the service data directory's `imports`, `runs`,
+`reset-backups` and `migration-validation` directories and clears application/worker
+logs. Existing QuickBooks accounting entries are not undone. No external path or
+company/bank configuration file is removed. Login access, customers, company/bank
+configuration, mappings and connections remain. Existing automatic-matching
+settings are enabled. Executing or uncertain postings must be resolved first.
+
+Reload the updated extension in Chrome and refresh the QBO tab. After Start capture,
+complete captures request automatic matching according to the saved company setting;
+partial captures wait. Unchanged queued/running/completed captures are not restarted.
+A server reset invalidates the extension's recent-capture cache. This is matching,
+not automatic accounting approval or QBO posting. Future captures are saved normally;
+the fresh start is a one-time reset. MySQL allocated space may remain reusable after
+deletion, and new requests generate new logs after the service starts.

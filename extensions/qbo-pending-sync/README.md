@@ -8,3 +8,11 @@ Manifest V3 extension: user-armed capture of QBO pending (For review) rows for t
 - [Mock browser setup and architecture](../../Documents/EXTENSION_BROWSER_SYNC.md)
 
 Reload this folder through Chrome Developer mode / Load unpacked, then refresh (F5) any QBO tab that was already open. No new Node deployment service or matching engine is required.
+
+
+Complete, user-armed captures automatically request matching when the company's
+Automatic transaction processing setting is enabled (the default). Partial captures
+wait for completeness. Already queued/running/completed captures are reused.
+Server resets invalidate the extension's recent-capture cache. Matching does not
+approve transfers, post accounting entries, or perform Add/Match actions in QBO.
+Reload the extension after updating these scripts.

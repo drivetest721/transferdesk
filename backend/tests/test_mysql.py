@@ -73,3 +73,11 @@ def test_real_mysql_admin_worker_persistence_locks_and_logging(tmp_path):
     with TestClient(create_app(tmp_path,database_url=url,start_worker=False)) as client:
         client.post('/api/auth/login',json={'username':'mysql-admin','password':password})
         assert client.get('/api/runs/'+run['id']+'/reviews').json()['items'][group['id']]['version']==1
+        from backend.reset_test_data import reset
+        result=reset(client.app.state.storage,apply=True,fresh_start=True)
+        assert result['backup'] is None and result['preserved_posting_runs']==[]
+        assert all(count==0 for count in result['remaining_total'].values())
+        assert len(client.get('/api/registry').json()['companies'])==2
+        assert len(client.get('/api/registry').json()['accounts'])==2
+        assert client.get('/api/storage-metrics').json()['transfer_entries']==0
+        assert client.get('/api/runs/'+run['id']).status_code==404

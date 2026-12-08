@@ -26,6 +26,26 @@ test('loading waits, refreshes coalesce, and later refreshes can update freshnes
  const h=harness();await h.controller.run({...event(),ready:false});assert.equal(h.calls.length,0);assert.equal(h.states.at(-1).status,'WAITING FOR DATA');await h.controller.run(event());await h.controller.run(event());assert.equal(h.calls.filter(c=>c.path==='/import').length,1);assert(h.states.at(-1).duplicate_capture_prevented);h.advance();await h.controller.run(event());assert.equal(h.calls.filter(c=>c.path==='/import').length,2);
 });
 
+test('a server reset invalidates the extension cache and resaves unchanged source rows',async()=>{
+ const h=harness();let epoch='';const original=h.dependencies.api;
+ h.controller.api=async(path,body)=>{const result=await original(path,body);return path==='/status'?{...result,data_reset_at:epoch}:result;};
+ await h.controller.run(event());await h.controller.run(event());
+ assert.equal(h.calls.filter(call=>call.path==='/import').length,1);
+ epoch='2026-12-08T05:39:21+00:00';await h.controller.run(event());
+ assert.equal(h.calls.filter(call=>call.path==='/import').length,2);
+ assert.equal(h.calls.filter(call=>call.path==='/match').length,2);
+});
+
+test('automatic processing does not restart queued, running or completed captures',async()=>{
+ for(const status of ['queued','running','completed']){
+  const h=harness(),original=h.dependencies.api;
+  h.controller.api=async(path,body)=>{const result=await original(path,body);return path==='/status'?{...result,processing_states:{[company]:{status,run_id:'saved'}}}:result;};
+  await h.controller.run(event());
+  assert.equal(h.calls.filter(call=>call.path==='/import').length,1);
+  assert.equal(h.calls.filter(call=>call.path==='/match').length,0);
+ }
+});
+
 test('same bank ID in different realms and switching banks select exact mappings',async()=>{
  const h=harness();const b=source({realmId:'realm-b'});await h.controller.run(event(b));assert.equal(h.calls.find(c=>c.path==='/import').body.company_id,other);
  const savings=source({qboAccountId:'568'});savings.transactions[0].qboAccountId='568';await h.controller.run(event(savings));assert.equal(h.calls.filter(c=>c.path==='/import').at(-1).body.qbo_bank_account_id,'568');assert.throws(()=>selectMapping(mappings,'missing','567'));assert.throws(()=>selectMapping([...mappings,mappings[0]],'realm-a','567'));

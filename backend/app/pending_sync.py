@@ -507,7 +507,7 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
             processing[item['company_id']]=state
         for item in items:
             item.pop('_signature');item.pop('_versions');item.pop('_capture_rows')
-    return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'processing_states':processing,'passive_capture':passive_policy(storage,user),'live_capture_enabled':passive_policy(storage,user)['ready'],'mock_browser_enabled':os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()=='true','qbo_write_back':False}
+    return {'user':{k:user[k] for k in ('display_name','role')},'items':items,'processing_states':processing,'data_reset_at':cutoff,'passive_capture':passive_policy(storage,user),'live_capture_enabled':passive_policy(storage,user)['ready'],'mock_browser_enabled':os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()=='true','qbo_write_back':False}
 
 
 def capture_signature(rows,method):

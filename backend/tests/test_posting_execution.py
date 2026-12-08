@@ -567,6 +567,44 @@ def test_operational_reset_preserves_posting_recovery(execution):
     assert response.json()['status']=='posted'
 
 
+def test_explicit_full_reset_removes_posting_history_and_all_operational_rows(execution):
+    from backend.reset_test_data import reset,POSTING_TABLES,TABLES
+    from backend.app.database import metadata,companies
+    from pathlib import Path
+    posting=execution[0];client=posting[0];storage=client.app.state.storage
+    plan,_=configure(execution)
+    assert execute(execution,plan).json()['status']=='posted'
+    preview=reset(storage,include_posting_history=True)
+    assert preview['preview']['runs']==1 and preview['preview']['qbo_posting_receipts']==1
+    assert 'duplicate-prevention' in preview['warning']
+    result=reset(storage,apply=True,include_posting_history=True)
+    assert result['preserved_posting_runs']==[]
+    assert all(value==0 for value in result['remaining_total'].values())
+    backup=json.loads((Path(result['backup'])/'operational-data.json').read_text(encoding='utf-8'))
+    assert len(backup['qbo_posting_receipts'])==1
+    with storage.connection() as db:
+        for table in metadata.sorted_tables:
+            if table.name in TABLES|POSTING_TABLES:
+                assert db.sa.execute(select(func.count()).select_from(table)).scalar_one()==0,table.name
+        assert db.sa.execute(select(func.count()).select_from(companies)).scalar_one()>0
+        assert db.sa.execute(select(func.count()).select_from(qbo_connections)).scalar_one()>0
+        assert db.sa.execute(select(func.count()).select_from(accounts)).scalar_one()>0
+    assert client.get('/api/storage-metrics').json()['transfer_entries']==0
+    assert client.get('/api/runs/'+plan['run_id']).status_code==404
+    assert client.get('/api/transfers',params={'customer_id':posting[4]['customer_id']}).json()['total']==0
+
+
+def test_full_reset_refuses_inflight_or_uncertain_posting(execution):
+    from backend.reset_test_data import reset
+    plan,_=configure(execution);storage=execution[0][0].app.state.storage
+    for status in ('executing','uncertain'):
+        with storage.connection() as db:
+            db.sa.execute(posting_operations.update().where(posting_operations.c.intent_id==plan['id']).values(status=status))
+        with pytest.raises(RuntimeError,match='executing or uncertain'):
+            reset(storage,apply=True,include_posting_history=True)
+        assert storage.get_run(plan['run_id']) is not None
+
+
 def test_direct_post_resumes_saved_ready_operation(execution):
     posting,_,_,writes,_=execution
     client,body,*_=posting

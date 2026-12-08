@@ -78,3 +78,48 @@ def test_reset_clears_extension_captures_but_never_settings(admin,monkeypatch):
     assert not TABLES&settings
     assert not {t for t in TABLES if t.startswith('qbo_posting')}
     assert TABLES<={t.name for t in metadata.sorted_tables}
+
+
+def test_fresh_start_removes_files_backups_and_history_but_keeps_configuration(admin):
+    from pathlib import Path
+    from backend.app.database import workspace_preferences,accounts
+    from backend.app.storage import now
+    a,b=company(admin,'FRESH_A'),company(admin,'FRESH_B')
+    matching_run(admin,a['code'],[a,b],[account(admin,a,'5354'),account(admin,b,'0143')])
+    storage=admin.app.state.storage;root=storage.root
+    (root/'reset-backups'/'old').mkdir(parents=True)
+    (root/'reset-backups'/'old'/'operational-data.json').write_text('old transaction backup')
+    (root/'worker.log').write_text('old transaction log')
+    (root/'company-config.json').write_text('keep company configuration')
+    key='pending_processing_'+a['id']
+    with storage.connection() as db:
+        db.sa.execute(workspace_preferences.insert().values(key=key,data=json.dumps({'automatic':False}),version=1,updated=now()))
+    preview=reset(storage,fresh_start=True)
+    assert preview['fresh_start'] and preview['preview']['runs']==1
+    assert (root/'imports').exists() and (root/'reset-backups').exists()
+    result=reset(storage,apply=True,fresh_start=True)
+    assert result['backup'] is None and result['preserved_posting_runs']==[]
+    assert all(value==0 for value in result['remaining_total'].values())
+    for name in ('imports','runs','reset-backups'):assert not (root/name).exists()
+    assert (root/'worker.log').read_text()==''
+    assert (root/'company-config.json').read_text()=='keep company configuration'
+    with storage.connection() as db:
+        assert db.sa.execute(select(func.count()).select_from(companies)).scalar_one()==2
+        assert db.sa.execute(select(func.count()).select_from(accounts)).scalar_one()==2
+        assert db.sa.execute(select(func.count()).select_from(users)).scalar_one()==1
+        saved=db.sa.execute(select(workspace_preferences).where(workspace_preferences.c.key==key)).mappings().one()
+        assert json.loads(saved['data'])=={'automatic':True} and saved['version']==2
+
+
+def test_fresh_start_refuses_a_transaction_directory_resolving_outside_service_root(admin,monkeypatch,tmp_path):
+    import pytest
+    from pathlib import Path
+    from backend.reset_test_data import transaction_files
+    storage=admin.app.state.storage
+    target=storage.root/'imports';target.mkdir(exist_ok=True)
+    original=Path.resolve
+    def resolved(path,*args,**kwargs):
+        if path==target:return storage.root.parent/'outside-service-data'
+        return original(path,*args,**kwargs)
+    monkeypatch.setattr(Path,'resolve',resolved)
+    with pytest.raises(RuntimeError,match='outside the service data directory'):transaction_files(storage)

@@ -1,29 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {registerHooks} from 'node:module';
+import {readFile} from 'node:fs/promises';
 import {loadAllPages} from './pageLoader.js';
+import {uniqueTransferGroups} from './transferPresentation.js';
 
-// Exercise the actual hooks with controlled network completion order.
+// Exercise the original hook bodies with controlled hooks and network order.
+// Inject imports in this harness so the tests also support setup's Node 22.12.
 const host={current:null};
-globalThis[Symbol.for('qbo-request-race-tests')]=host;
-const stub=source=>'data:text/javascript,'+encodeURIComponent(source);
-const stateModule=stub(`const host=globalThis[Symbol.for('qbo-request-race-tests')];
-export const useState=(...args)=>host.current.useState(...args);
-export const useRef=value=>host.current.useRef(value);
-export const useEffect=effect=>host.current.useEffect(effect);`);
-const apiModule=stub(`const host=globalThis[Symbol.for('qbo-request-race-tests')];
-export const request=(...args)=>host.current.request(...args);
-export const post=(...args)=>host.current.post(...args);
-export const allPages=(...args)=>host.current.allPages(...args);`);
-registerHooks({resolve(specifier,context,next){
- if(/\/(useReconciliation|useRegistry)\.js$/.test(context.parentURL||'')){
-  if(specifier==='react')return {url:stateModule,shortCircuit:true};
-  if(specifier==='./api.js')return {url:apiModule,shortCircuit:true};
- }
- return next(specifier,context);
-}});
-const {useReconciliation}=await import('./useReconciliation.js');
-const {useRegistry}=await import('./useRegistry.js');
+async function loadHook(name){
+ const source=await readFile(new URL(`./${name}.js`,import.meta.url),'utf8');
+ const body=source.replace(/^import[^\r\n]*;\r?\n/gm,'').replace(`export function ${name}`,`function ${name}`);
+ const names=['useState','useEffect','useRef','request','post','allPages'];
+ const forward=names.map(key=>(...args)=>host.current[key](...args));
+ return new Function(...names,'uniqueTransferGroups',body+`; return ${name};`)(...forward,uniqueTransferGroups);
+}
+const useReconciliation=await loadHook('useReconciliation');
+const useRegistry=await loadHook('useRegistry');
 
 function harness(hook){
  const slots=[],effects=[];let index=0;

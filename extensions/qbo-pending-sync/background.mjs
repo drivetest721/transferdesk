@@ -24,10 +24,10 @@ async function snapshot(message,sender,manual=false){
  if(!event.ready){await setState(tabId,{status:message.error?'ERROR':'WAITING FOR DATA',mode:'mock',error:message.error||'',realm_id:event.realm_id,qbo_bank_account_id:event.qbo_bank_account_id});return;}
  try{parseFixture(event.text);}catch(error){await setState(tabId,{status:'ERROR',mode:'mock',error:error.message});throw error;}
  await write('snapshot:'+tabId,event);
- const settings=await chrome.storage.local.get(['mockAutoSync','autoMatch']);
+ const settings=await chrome.storage.local.get(['mockAutoSync']);
  if(!settings.mockAutoSync&&!manual){const paired=!!(await read('pendingToken'));await setState(tabId,{status:paired?'CONNECTED':'ERROR',mode:'mock',realm_id:event.realm_id,qbo_bank_account_id:event.qbo_bank_account_id,error:paired?'Automatic mock sync is paused. Enable it or use Sync Now.':'Pair the extension with the application first.'});return;}
  // Each per-tab controller owns its notification target; backend idempotency protects cross-tab retries.
- return shared.run(event,{manual,autoMatch:false,notify:state=>{if(revisions.get(tabId)===revision)setState(tabId,state).catch(()=>{});}});
+ return shared.run(event,{manual,autoMatch:true,notify:state=>{if(revisions.get(tabId)===revision)setState(tabId,state).catch(()=>{});}});
 }
 async function detect(tabId,url,loading=false){
  const context=pageContext(url);
@@ -100,8 +100,8 @@ async function syncPassive(tabId,event,manual=false){
  const tab=await chrome.tabs.get(tabId),revision=(revisions.get(tabId)||0)+1;revisions.set(tabId,revision);
  const source={text:event.text,realm_id:event.realm_id,qbo_bank_account_id:event.qbo_bank_account_id,ready:true,mode:'passive',acquisition:'page-response',url:tab.url};
  parseFixture(source.text);await write('passive-snapshot:'+tabId,source);
- // Capture only: matching is started manually in the application for now.
- return shared.run(source,{manual,autoMatch:false,notify:state=>{if(revisions.get(tabId)===revision)setState(tabId,state).catch(()=>{});}});
+ // Complete captures start matching according to the saved company setting.
+ return shared.run(source,{manual,autoMatch:true,notify:state=>{if(revisions.get(tabId)===revision)setState(tabId,state).catch(()=>{});}});
 }
 // Each QBO page (top frame) connects from qbo-capture.js; no DevTools needed.
 chrome.runtime.onConnect.addListener(port=>{
