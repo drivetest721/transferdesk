@@ -72,7 +72,7 @@ test('ready, approvals and corroborated existing-book evidence stay separate',()
 });
 
 test('tiles follow the requested review-to-post order without treating existing books as app posting',()=>{
- assert.deepEqual(TRANSFER_TILE_ORDER,['suggested','low_review','held','ready','approved','posted']);
+ assert.deepEqual(TRANSFER_TILE_ORDER,['ready','approved','posted','suggested','held','low_review']);
 });
 
 test('reciprocal exact pairs appear once, while ambiguous suggestions remain separate',()=>{

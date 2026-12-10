@@ -104,6 +104,7 @@ dialog.review-modal-card{inset:0;margin:auto;width:min(1000px,calc(100vw - 32px)
 .table-scroll-limited{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.table-scroll-limited thead th{position:sticky;top:0;z-index:3;background:#f5f8fa}
 
 .field-label{display:inline-flex;align-items:center;gap:7px;min-height:22px;line-height:1.4}.field-label>.info-button{flex-shrink:0}.field-label>span{min-width:0}
+.required-asterisk{color:#c62828;font-weight:700}
 .smart-table td,.smart-table th{vertical-align:middle}.badge{min-height:30px;line-height:1.4}
 .nested-section:not([open]),.form-section:not([open]){padding-bottom:0}
 .nested-section>summary,.form-section>summary{min-height:48px;box-sizing:border-box;line-height:1.4;align-content:center;padding-top:13px;padding-bottom:13px}

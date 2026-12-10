@@ -8,7 +8,7 @@
 .panel>p:not(.page-note):not(.error-message){line-height:1.7}
 .smart-table>.table-controls,.smart-table>.table-filter-details>.table-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:center;gap:12px;padding-block:16px;margin:0}
 .table-controls>input,.table-controls>.custom-select{min-width:0;width:100%}
-.table-controls>.link{justify-self:end;max-width:100%}
+.table-controls>.link,.table-controls>.table-reset{justify-self:end;max-width:100%}
 .pagination>div{gap:12px;flex-wrap:wrap}
 .pending-sync-section{display:grid;gap:20px;min-width:0}
 .pending-sync-section.panel{padding:24px}

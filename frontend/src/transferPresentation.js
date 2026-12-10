@@ -26,8 +26,9 @@ export function transferState(group,decisions){
  if(group.source.existingMapped===true)return 'existing';
  return category(group.source);
 }
-export const TRANSFER_TILE_ORDER=['suggested','low_review','held','ready','approved','posted'];
-export const transferLabels={partial:'QBO posting needs attention',ready:'Ready for approval',matched:'Ready for approval',suggested:'Needs review (75%–below 95%)',low_review:'Needs review (below 75%)',held:'Held for review',manual:'Held for review',missing:'No matching bank entry',approved:'Approved, not posted to QBO',posted:'Posted to QBO',existing:'Existing QBO entry verified',excluded:'Not a transfer'};
+export const TRANSFER_TILE_ORDER=['ready','approved','posted','suggested','held','low_review'];
+export const transferLabels={partial:'QBO posting needs attention',ready:'Ready for approval',matched:'Ready for approval',suggested:'Needs review',low_review:'Manual action needed',held:'Held for review (held for > 3 working days)',manual:'Held for review (held for > 3 working days)',missing:'No matching bank entry',approved:'Approved but not posted',posted:'Posted to QBO',existing:'Existing QBO entry verified',excluded:'Not a transfer'};
+export const transferTileDescriptions={ready:'High Confidence 95% +',suggested:'Low Confidence 75% to 95%',low_review:'No Confidence Less than 75%'};
 export function qboPostingLabel(posting){
  if(!posting)return 'Not posted to QBO';
  return {posted:'Posted to QBO',linked:'Existing QBO entry verified',executing:'Posting to QBO…',uncertain:'QBO result needs verification',partial:'QBO posting needs attention',failed:'QBO posting failed',ready:'QBO post prepared',stale:'QBO post needs a fresh check',preview:'QBO post preview'}[posting.status]||'Not posted to QBO';

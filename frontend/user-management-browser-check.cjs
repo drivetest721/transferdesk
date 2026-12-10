@@ -20,9 +20,11 @@ const assert=require('assert');
  const owner='QA-owner-private-password-123',initial='QA-member-temporary-password-123',reset='QA-member-reset-password-123',finalPassword='QA-member-own-password-123';
  await fill('Your name','QA Owner');await fill('Username','qa.owner');await fill('Password',owner);await fill('Confirm password',owner);await click('Create administrator');await wait("!!document.querySelector('.sidebar')");
  await ev("location.hash='settings/team'");await wait("document.querySelector('.team-page')?.textContent.includes('QA Owner')");
+ await ev(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.textContent.includes('QA Owner'));const b=[...row.querySelectorAll('button')].find(b=>b.textContent.trim()==='Edit details');b.click();})()`);await wait("!!document.querySelector('dialog[open]')");await choose('Role','developer');await click('Save');await wait("!!document.querySelector('.sidebar')");
+ await ev("location.hash='settings/team'");await wait("document.querySelector('.team-page')?.textContent.includes('QA Owner')");
  await click('Add team member');await fill('Name','QA Member');await fill('Email','qa.member@example.test');await fill('Username','qa.member');await fill('Initial password',initial);await fill('Confirm initial password',initial);await save();await wait("document.querySelector('.team-page')?.textContent.includes('QA Member')");
  await rowAction('Edit details');await fill('Name','QA Member Edited');await save();
- await rowAction('Change role');await choose('Role','viewer');await save();
+ await rowAction('Edit details');await choose('Role','viewer');await save();
  for(const action of ['Pause','Resume']){await rowAction(action);await fill('Reason','QA access change verification');await save();}
  await rowAction('Reset password');await fill('Temporary password',reset);await fill('Confirm temporary password',reset);await fill('Reason','QA requested password reset');await save();
  await rowAction('Archive');await fill('Reason','QA archive verification');await save();await choose('User status','archived');await wait("document.querySelector('.team-page tbody')?.textContent.includes('QA Member')");

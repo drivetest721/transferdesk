@@ -14,6 +14,9 @@ export function apiErrorMessage(error,fallback){
   const field=(issue.loc||[]).filter(part=>!['body','query','path'].includes(part)).join(' ').replaceAll('_',' ');
   const label=field?field[0].toUpperCase()+field.slice(1):'Value';
   if(['missing','string_too_short','too_short'].includes(issue.type))return `${label}: this field is required.`;
+  if(issue.type==='string_pattern_mismatch'||/pattern/i.test(issue.msg||''))return `${label}: use only letters, numbers, underscores (_) and hyphens (-), starting with a letter or number. Spaces and other symbols are not allowed.`;
+  if(issue.type==='string_too_long'||issue.type==='too_long')return `${label}: this value is too long. Use a shorter entry.`;
+  if(issue.type==='value_error'&&/email/i.test(issue.msg||''))return `${label}: enter a valid email address.`;
   return `${label}: ${issue.msg||'check this value.'}`;
  }).join(' ');
  return fallback;
