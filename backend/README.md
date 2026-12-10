@@ -155,5 +155,7 @@ complete captures request automatic matching according to the saved company sett
 partial captures wait. Unchanged queued/running/completed captures are not restarted.
 A server reset invalidates the extension's recent-capture cache. This is matching,
 not automatic accounting approval or QBO posting. Future captures are saved normally;
-the fresh start is a one-time reset. MySQL allocated space may remain reusable after
+  the fresh start is a one-time reset. Reset ends existing extension capture sessions;
+  pair the extension again and select Start capture before collecting new rows.
+  MySQL allocated space may remain reusable after
 deletion, and new requests generate new logs after the service starts.

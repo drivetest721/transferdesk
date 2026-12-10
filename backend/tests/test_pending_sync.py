@@ -319,6 +319,20 @@ def test_access_token_is_bound_to_the_extension_that_exchanged_it(admin,monkeypa
     assert admin.get(PREFIX+'/status',headers={'Origin':ORIGIN,'Authorization':authorization}).status_code==200
     assert admin.get(PREFIX+'/status',headers={'Origin':other,'Authorization':authorization}).status_code==401
 
+
+def test_reset_ends_old_extension_capture_authorization(admin):
+    from backend.reset_test_data import reset
+    a,_,_,_=setup(admin)
+    code=admin.post(PREFIX+'/pair',json={'company_ids':[a['id']]}).json()['pairing_code']
+    exchanged=admin.post(PREFIX+'/exchange',json={'code':code},headers={'Origin':ORIGIN})
+    assert exchanged.status_code==200
+    headers={'Origin':ORIGIN,'Authorization':'Bearer '+exchanged.json()['access_token']}
+    assert admin.get(PREFIX+'/status',headers=headers).status_code==200
+    reset(admin.app.state.storage,apply=True)
+    assert admin.get(PREFIX+'/status',headers=headers).status_code==401
+    assert ingest(admin,payload(a),headers=headers).status_code==401
+    assert admin.get(PREFIX+'/status').json()['items'][0]['source']=='Not captured yet'
+
 def test_extension_bridge_requires_https_when_enabled(admin,monkeypatch):
     monkeypatch.setenv('QBO_PENDING_REQUIRE_HTTPS','true')
     response=admin.post(PREFIX+'/exchange',json={'code':'x'*32},headers={'Origin':ORIGIN})

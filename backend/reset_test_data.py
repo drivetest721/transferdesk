@@ -21,7 +21,8 @@ from .app.database import metadata, runs, posting_intents, posting_operations, w
 # Only transfers (and the data they are built from) and logs are cleared.
 # Workspace configuration is preserved: customers, companies, banks, users, preferences,
 # QBO connections, bank capture mappings (realm / QBO bank IDs), QBO bank links,
-# notification rules, extension pairing and posting history.
+# notification rules, extension bank mappings and posting history. Active
+# extension capture sessions expire at the reset marker and must be paired again.
 TRANSFER_TABLES = {
     'imports', 'uploaded_files', 'statement_transactions',          # uploaded bank files
     'pending_observation_batches', 'pending_observations',          # rows captured by the AV extension

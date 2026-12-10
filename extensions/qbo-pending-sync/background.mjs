@@ -55,7 +55,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
    if(!pageContext(tab.url).banking||pageContext(tab.url).mode!=='live-disabled')throw Error('Open the QBO Banking / Pending page first.');
    const status=await api('/status'),scope=status.passive_capture;
    if(!scope?.ready)throw Error(scope?.reason||'No company or bank is configured for capture. Add it to customers.json and run sync-config.');
-   await write('passive:'+tab.id,{scopes:scope.scopes});await configurePassive(tab.id);
+   await write('passive:'+tab.id,{scopes:scope.scopes,reset_at:status.data_reset_at||''});await configurePassive(tab.id);
    return await read('tab:'+tab.id);
   }
   if(message.type==='PASSIVE_STOP'){await stopPassive(tab.id);return {status:'CONNECTED',mode:'passive',error:'Passive response capture stopped.'};}
@@ -86,9 +86,10 @@ async function configurePassive(tabId){
  const armed=await read('passive:'+tabId),port=passivePorts.get(tabId),realm=await read('realm:'+tabId)||null;
  if(!armed){port?.postMessage({type:'CONFIG',enabled:false,tab_realm:realm});return;}
  const tab=await chrome.tabs.get(tabId),status=await api('/status'),scope=status.passive_capture;
+ if((armed.reset_at||'')!==(status.data_reset_at||'')){await stopPassive(tabId);throw Error('Transaction data was reset. Pair the extension again and start a new capture.');}
  if(pageContext(tab.url).mode!=='live-disabled'||!scope?.ready){await stopPassive(tabId);throw Error(scope?.reason||'Capture scope is no longer available. Start a new capture.');}
  // Scopes are refreshed from the backend each time; removed banks stop being accepted.
- await write('passive:'+tabId,{scopes:scope.scopes});
+ await write('passive:'+tabId,{scopes:scope.scopes,reset_at:armed.reset_at||''});
  port?.postMessage({type:'CONFIG',enabled:true,scopes:scope.scopes,tab_realm:realm});
  const company=scope.scopes.find(s=>s.realm_id===realm);
  const where=!realm?'Company not identified yet: open it through Switch company (URL shows companyId=...), then go to Banking.':!company?`Company ${realm} is not configured for capture.`:`Company ${company.company} (${realm}).`;
@@ -97,6 +98,8 @@ async function configurePassive(tabId){
 async function stopPassive(tabId){const previous=await read('tab:'+tabId)||{};await chrome.storage.session.remove(['passive:'+tabId,'passive-snapshot:'+tabId]);await setState(tabId,{...previous,status:previous.complete?'SYNCED':'CONNECTED',mode:'passive',error:'Passive response capture stopped.'});}
 async function syncPassive(tabId,event,manual=false){
  const armed=await read('passive:'+tabId);if(!armed||!scopeAllows(armed.scopes,event.realm_id,event.qbo_bank_account_id))throw Error('Observed response does not belong to a configured company and bank.');
+ const status=await api('/status');
+ if((armed.reset_at||'')!==(status.data_reset_at||'')){await stopPassive(tabId);throw Error('Transaction data was reset. Pair the extension again and start a new capture.');}
  const tab=await chrome.tabs.get(tabId),revision=(revisions.get(tabId)||0)+1;revisions.set(tabId,revision);
  const source={text:event.text,realm_id:event.realm_id,qbo_bank_account_id:event.qbo_bank_account_id,ready:true,mode:'passive',acquisition:'page-response',url:tab.url};
  parseFixture(source.text);await write('passive-snapshot:'+tabId,source);

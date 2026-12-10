@@ -138,12 +138,28 @@ def bridge_user(storage,request):
     with storage.connection() as db:
         row=db.sa.execute(select(tokens).where(tokens.c.hash==digest(auth[7:]),tokens.c.kind=='access',tokens.c.consumed==False,tokens.c.expires>now())).mappings().first()
         if not row:return None
+        from .current_data import RESET_KEY
+        from .database import workspace_preferences
+        marker=db.sa.execute(select(workspace_preferences.c.data).where(workspace_preferences.c.key==RESET_KEY)).scalar_one_or_none()
+        if marker and datetime.fromisoformat(row['created'])<=datetime.fromisoformat(json.loads(marker)['reset_at']):return None
         session=db.sa.execute(select(sessions).where(sessions.c.token_hash==row['session_hash'],sessions.c.revoked==False,sessions.c.expires>now())).mappings().first()
         user=db.sa.execute(select(users).where(users.c.id==row['user_id'],users.c.status=='active')).mappings().first()
         if not session or not user or user['role']=='viewer':return None
         scope=json.loads(row['scope'])
         if not isinstance(scope,dict) or scope.get('origin')!=extension_origin(request) or not isinstance(scope.get('company_ids'),list):return None
         return {**dict(user),'_pending_scope':scope['company_ids']}
+
+
+def require_current_capture(db,request):
+    """Close the reset/authentication race before an extension writes data."""
+    auth=request.headers.get('authorization','')
+    if not auth.startswith('Bearer '):return
+    from .current_data import RESET_KEY
+    from .database import workspace_preferences
+    row=db.sa.execute(select(tokens.c.created).where(tokens.c.hash==digest(auth[7:]),tokens.c.kind=='access',tokens.c.consumed==False)).scalar_one_or_none()
+    marker=db.sa.execute(select(workspace_preferences.c.data).where(workspace_preferences.c.key==RESET_KEY)).scalar_one_or_none()
+    if not row or marker and datetime.fromisoformat(row)<=datetime.fromisoformat(json.loads(marker)['reset_at']):
+        raise HTTPException(401,'The capture session ended when transaction data was reset. Pair the extension again.')
 
 
 class Strict(BaseModel):
@@ -401,6 +417,7 @@ def import_pending(request:Request,body:ImportBody):
     counts=dict(inserted=0,unchanged=0,updated=0,rejected=0,ambiguous=0)
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
+        require_current_capture(db,request)
         old=db.sa.execute(select(batches).where(batches.c.id==body.batch_id)).mappings().first()
         if old:
             same=old['payload_hash']==payload_hash
@@ -629,6 +646,7 @@ def match_pending(request:Request,body:MatchBody):
     # Serialize materialization, preventing concurrent duplicate run/review sets.
     with storage.connection(immediate=True) as db:
         storage.lock_admin(db)
+        require_current_capture(db,request)
         for run in db.sa.execute(select(runs.c.id,runs.c.config).where(runs.c.status.in_(['queued','running','completed']),runs.c.created>=cutoff)).mappings():
             config=json.loads(run['config'])
             if config.get('_source_snapshot',{}).get('pending_fingerprint')==fingerprint:
