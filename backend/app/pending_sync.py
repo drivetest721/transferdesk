@@ -439,6 +439,14 @@ def import_pending(request:Request,body:ImportBody):
                 'message':'No new transactions or changes. Existing transactions and reviews were retained.' if not counts['inserted'] and not counts['updated'] and not counts['rejected'] else 'New or changed observations saved; existing completed runs and reviews are retained.'}
         db.sa.execute(batches.insert().values(id=body.batch_id,mapping_id=m['id'],payload_hash=payload_hash,data=encoded({**data,'result':result}),created=now(),captured_at=body.captured_at.astimezone(timezone.utc).isoformat()))
         event(db,'pending_observations.imported','pending_batch',body.batch_id,details={**result,'company_id':body.company_id,'capture_method':body.capture_method})
+    if body.capture_method=='PASSIVE_QBO_BROWSER' and result['complete'] and result['observed']:
+        if processing_setting(storage,body.company_id)['value']['automatic']:
+            try:
+                queued=match_pending(request,MatchBody(company_id=body.company_id,automatic=True,capture_method='PASSIVE_QBO_BROWSER'))
+                result['auto_processing']={'status':'skipped' if queued.get('skipped') else 'reused' if queued.get('reused') else 'queued',
+                    'run_id':queued.get('run_id')}
+            except HTTPException as exc:
+                result['auto_processing']={'status':'error','reason':str(exc.detail)}
     return result
 
 
@@ -487,7 +495,7 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
             items[-1]['_capture_rows']=visible
             items[-1]['_versions']=(co['version'],bank['version'])
         processing={}
-        recent_runs=[{'id':run['id'],'status':run['status'],'snapshot':json.loads(run['config']).get('_source_snapshot',{})} for run in db.sa.execute(select(runs.c.id,runs.c.status,runs.c.config).where(runs.c.status.in_(['queued','running','completed']),runs.c.source_system!='FILE_UPLOAD',runs.c.created>=cutoff).order_by(runs.c.created.desc())).mappings()] if items else []
+        recent_runs=[{'id':run['id'],'status':run['status'],'error':run['error'],'snapshot':json.loads(run['config']).get('_source_snapshot',{})} for run in db.sa.execute(select(runs.c.id,runs.c.status,runs.c.error,runs.c.config).where(runs.c.status.in_(['queued','running','completed','failed']),runs.c.source_system!='FILE_UPLOAD',runs.c.created>=cutoff).order_by(runs.c.created.desc())).mappings()] if items else []
         for item in items:
             if item['company_id'] in processing:continue
             state={'status':'not_processed','run_id':None}
@@ -495,7 +503,14 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
                 snapshot=run['snapshot']
                 if snapshot.get('source_kind')!='pending_observations' or snapshot.get('focus_company')!=item['company']:continue
                 files=snapshot.get('files',[])
-                expected={i['bank_account_id']:i for i in items if i['customer_id']==item['customer_id'] and i['observed'] and not i['stale']}
+                methods={r.get('capture_method') for f in files for r in f.get('pending_rows',[])}
+                if len(methods)!=1:continue
+                method=next(iter(methods))
+                file_banks={f['bank_account_id'] for f in files}
+                expected={i['bank_account_id']:i for i in items
+                    if i['customer_id']==item['customer_id'] and i['capture_method']==method
+                    and i['observed'] and not i['stale']
+                    and (i['complete'] or i['bank_account_id'] in file_banks)}
                 if set(expected)!={f['bank_account_id'] for f in files}:continue
                 if all(same_capture(expected[f['bank_account_id']],f)
                        and expected[f['bank_account_id']]['_versions']==(f.get('company_version'),f.get('account_version')) for f in files):
@@ -503,7 +518,9 @@ def status(request:Request,company_id:str|None=None,accept_type:str=''):
                     if run['status']=='completed':
                         rule_count=db.sa.execute(select(func.json_extract(runs.c.result_data,'$.summary.rules_applied')).where(runs.c.id==run['id'])).scalar_one()
                         if rule_count is None:continue
-                    state={'status':run['status'],'run_id':run['id']};break
+                    state={'status':run['status'],'run_id':run['id']}
+                    if run['status']=='failed':state['error']=run['error']
+                    break
             processing[item['company_id']]=state
         for item in items:
             item.pop('_signature');item.pop('_versions');item.pop('_capture_rows')
@@ -546,6 +563,8 @@ def link_run(db,files,run_id):
 def match_pending(request:Request,body:MatchBody):
     """Materialize only pending observations to the existing raw-file contract."""
     storage=request.app.state.storage;user=request.state.user
+    if body.capture_method=='MOCK_BROWSER' and os.environ.get('QBO_PENDING_MOCK_ENABLED','').lower()!='true':
+        raise HTTPException(409,'Mock browser matching is disabled on this backend')
     if body.capture_method=='PASSIVE_QBO_BROWSER':
         policy=passive_policy(storage,user)
         if not any(scope['company_id']==body.company_id for scope in policy['scopes']):raise HTTPException(403,'Passive matching scope is unavailable.')
@@ -553,7 +572,7 @@ def match_pending(request:Request,body:MatchBody):
     if body.automatic and not processing_setting(storage,body.company_id)['value']['automatic']:
         return {'run_id':None,'skipped':True,'reason':'Automatic processing is disabled for this company.'}
     existing=status(request)['processing_states'].get(body.company_id,{})
-    if existing.get('run_id'):
+    if existing.get('run_id') and existing.get('status')!='failed':
         with storage.connection() as db:
             saved=db.sa.execute(select(runs.c.config).where(runs.c.id==existing['run_id'])).scalar_one()
             snapshot=json.loads(saved).get('_source_snapshot',{})

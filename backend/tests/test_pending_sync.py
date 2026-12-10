@@ -87,6 +87,8 @@ def test_automatic_mock_matching_does_not_mix_user_json_or_disabled_mock_data(ad
     from backend.app.services.jobs import claim
     from backend.app.services.reconciliation import process_run
     storage=admin.app.state.storage;process_run(storage,claim(storage))
+    state=admin.get(PREFIX+'/status').json()['processing_states'][a['id']]
+    assert state=={'status':'completed','run_id':response.json()['run_id']}
     row=admin.get('/api/runs/'+response.json()['run_id']+'/transactions').json()['items'][0]['source']
     assert row['otherAmount'] is None
     monkeypatch.setenv('QBO_PENDING_MOCK_ENABLED','false')
@@ -144,6 +146,33 @@ def test_auto_processing_setting_blocks_automatic_but_allows_manual_runs(admin):
     response=admin.post(PREFIX+'/match',json={'company_id':a['id'],'automatic':True})
     assert response.json()['skipped'] and response.json()['run_id'] is None
     assert admin.post(PREFIX+'/match',json={'company_id':a['id']}).json()['run_id']
+
+
+def test_complete_extension_capture_queues_matching_without_a_second_request(admin,monkeypatch):
+    monkeypatch.setenv('QBO_PENDING_PASSIVE_ENABLED','true')
+    a,b,_,_=setup(admin)
+    body=payload(a)
+    body.update(capture_method='PASSIVE_QBO_BROWSER',pending_view_confirmed=True)
+    saved=ingest(admin,body)
+    assert saved.status_code==200,saved.text
+    run_id=saved.json()['auto_processing']['run_id']
+    assert saved.json()['auto_processing']['status']=='queued'
+    assert admin.get(PREFIX+'/status').json()['processing_states'][a['id']]=={'status':'queued','run_id':run_id}
+    with admin.app.state.storage.connection() as db:
+        assert db.sa.execute(select(func.count()).select_from(runs)).scalar_one()==1
+    # A later complete sweep of the same rows keeps the original run.
+    body.update(batch_id=uuid.uuid4().hex,captured_at=datetime.now(timezone.utc).isoformat())
+    repeated=ingest(admin,body)
+    assert repeated.status_code==200,repeated.text
+    assert repeated.json()['auto_processing']['run_id']==run_id
+    with admin.app.state.storage.connection() as db:
+        assert db.sa.execute(select(func.count()).select_from(runs)).scalar_one()==1
+        db.sa.execute(runs.update().where(runs.c.id==run_id).values(status='failed',error='Matching input could not be read'))
+    failed=admin.get(PREFIX+'/status').json()['processing_states'][a['id']]
+    assert failed=={'status':'failed','run_id':run_id,'error':'Matching input could not be read'}
+    retried=admin.post(PREFIX+'/match',json={'company_id':a['id'],'automatic':True,'capture_method':'PASSIVE_QBO_BROWSER'})
+    assert retried.status_code==200,retried.text
+    assert retried.json()['run_id']!=run_id
 
 
 def test_duplicate_capture_reports_no_new_and_preserves_processing_readiness(admin):
