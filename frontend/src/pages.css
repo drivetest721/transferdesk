@@ -23,7 +23,9 @@
 .company-card-title{flex:1;min-width:0}.company-card-title h3{margin:0 0 6px;font-size:20px}.company-card-title p,.company-card-title small{margin:0;color:#627782;font-size:14px;overflow-wrap:anywhere}
 .company-bank-count{font-size:14px;color:#627782;white-space:nowrap}.company-chevron{flex-shrink:0;color:#667b6d;transition:transform .15s}.company-accordion-card[open]>summary .company-chevron{transform:rotate(180deg)}
 .company-card-body{padding:24px}.company-card-body>.collapsible-panel{margin-top:24px}.company-accordion-card>summary:focus-visible{outline-offset:-4px}
-@media(max-width:800px){.company-accordion-card>summary{padding:16px;gap:10px;flex-wrap:wrap}.company-card-title h3{font-size:18px}.company-card-title{flex-basis:calc(100% - 82px)}.company-bank-count{margin-left:40px;margin-right:auto}.company-card-body{padding:18px}.company-card-body>.admin-section-head{align-items:flex-start;gap:14px;flex-wrap:wrap}}
+.customer-accordion-card{background:#fbfcfe;border-color:#d7e0e6}.customer-accordion-card>summary{background:#eef3f6}.customer-accordion-card[open]>summary{background:#e7eef3;border-bottom-color:#cdd9e0}.customer-accordion-card>.company-card-body{background:#fff}
+.customer-contact-row.customer-contact-row{display:flex;align-items:flex-end;gap:16px;margin-bottom:22px}.customer-contact-row>span{flex:1;min-width:0}.customer-contact-row>.admin-actions{flex:0 0 auto;margin:0}
+@media(max-width:800px){.company-accordion-card>summary{padding:16px;gap:10px;flex-wrap:wrap}.company-card-title h3{font-size:18px}.company-card-title{flex-basis:calc(100% - 82px)}.company-bank-count{margin-left:40px;margin-right:auto}.company-card-body{padding:18px}.company-card-body>.admin-section-head{align-items:flex-start;gap:14px;flex-wrap:wrap}.customer-contact-row.customer-contact-row{flex-wrap:wrap}.customer-contact-row>.admin-actions{flex-basis:100%;justify-content:flex-end}}
 
 .transfer-qbo-status { display: block; margin-top: 0.35rem; color: #355269; }
 #qbo-posting-panel .accounting-entry-body { padding: 18px; overflow-wrap: anywhere; min-width: 0; }

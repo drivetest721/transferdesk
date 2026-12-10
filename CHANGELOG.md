@@ -4,6 +4,38 @@
 
 Approved transfers can now create, link or correct supported QBO ledger entries after a saved accounting preview. Durable request identities, source-reference aliases, verified receipts and independent intercompany recovery prevent duplicate posting. The React drawer, dashboard, register and exports distinguish local approvals, existing accounting, verified posting and recovery. Migration 0015 is additive; writes remain disabled by default. Live sandbox acceptance remains a deployment requirement.
 
+## Version 2.0.0 | 10 December 2026 - Thu
+
+This update improves personal profile management, transfer review, customer settings and overall usability.
+
+**1. Personal profile settings**
+
+Access personal profile settings directly from the profile icon. Manage personal details and password settings with appropriate access controls.
+
+**2. Team access improvements**
+
+Simplified team management with organized user actions and role management. Company responsibility options now display companies associated with the selected customer.
+
+**3. Transfer confidence categories**
+
+Transfer suggestions are organized into three confidence categories: Ready for Approval, Needs Review and Manual Action Needed, with clear matching percentage descriptions.
+
+**4. Transfer dashboard improvements**
+
+Reorganized KPI cards for approvals, pending postings, posted transactions, review requirements, held transactions and manual actions.
+
+**5. Customer, company and bank management**
+
+Improved customer-wise organization of companies and bank accounts, with better handling of inactive customers.
+
+**6. Field validation and password controls**
+
+Added mandatory field indicators, clearer validation messages and persistent password requirement guidance during user creation.
+
+**7. Everyday usability**
+
+Improved calendar dropdown visibility, settings navigation, field descriptions and overall interface consistency.
+
 ## Version 1.0.0 | 18 November 2026 - Wed
 
 Your first complete workspace for importing bank transactions, finding transfers and recording accountant reviews across companies.
