@@ -374,8 +374,15 @@ def save_mapping(request:Request,body:MappingBody):
         for m in existing:
             if m['realm_id']==body.realm_id and m['company_id']!=co['id'] or m['company_id']==co['id'] and m['realm_id']!=body.realm_id:raise HTTPException(409,'A realm must identify exactly one local company')
             if m['bank_account_id']==bank['id'] or (m['realm_id'],m['qbo_bank_account_id'])==(body.realm_id,body.qbo_bank_account_id):
-                if (m['company_id'],m['bank_account_id'],m['realm_id'],m['qbo_bank_account_id'])==(body.company_id,body.bank_account_id,body.realm_id,body.qbo_bank_account_id):return dict(m)
+                if (m['company_id'],m['bank_account_id'],m['realm_id'],m['qbo_bank_account_id'])==(body.company_id,body.bank_account_id,body.realm_id,body.qbo_bank_account_id):
+                    from .customer_config import ConfigError,save_browser_mapping
+                    try:save_browser_mapping(db,co,bank,body.realm_id,body.qbo_bank_account_id)
+                    except ConfigError as exc:raise HTTPException(409,str(exc)) from exc
+                    return dict(m)
                 raise HTTPException(409,'This bank identity is already mapped; existing provenance cannot be silently reassigned')
+        from .customer_config import ConfigError,save_browser_mapping
+        try:save_browser_mapping(db,co,bank,body.realm_id,body.qbo_bank_account_id)
+        except ConfigError as exc:raise HTTPException(409,str(exc)) from exc
         value={'id':uuid.uuid4().hex,**body.model_dump(exclude={'ownership_confirmed'}),'created':now()}
         db.sa.execute(mappings.insert().values(**value));event(db,'pending_bridge.bank_mapped','bank_account',bank['id'],after=value)
     return value

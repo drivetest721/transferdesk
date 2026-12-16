@@ -16,6 +16,7 @@ import json
 import os
 import re
 import uuid
+import tempfile
 from pathlib import Path
 from sqlalchemy import select
 from .database import customers,companies,accounts,pending_mappings,qbo_bank_links,qbo_connections
@@ -33,6 +34,39 @@ class ConfigError(ValueError):
 
 
 DEFAULT_PATH=Path(__file__).resolve().parents[1]/'customers.json'
+
+
+def save_browser_mapping(db,company,bank,realm,qbo_id):
+    """Persist a verified browser mapping in the configured customer file."""
+    path=config_path()
+    if path is None:return False
+    if not REALM.fullmatch(realm) or not QBO_ACCOUNT.fullmatch(qbo_id):
+        raise ConfigError('The customer file requires numeric realm and QBO account IDs.')
+    try:raw=json.loads(path.read_text(encoding='utf-8'))
+    except (OSError,ValueError) as exc:raise ConfigError('Customer configuration file could not be read or parsed.') from exc
+    if not isinstance(raw,dict) or not isinstance(raw.get('customers'),dict):raise ConfigError('Customer configuration must contain a customers object.')
+    customer=db.sa.execute(select(customers).where(customers.c.id==company['customer_id'])).mappings().one()
+    key=next((key for key in raw['customers'] if key==customer['id'] or key.strip().casefold()==customer['name'].strip().casefold()),customer['id'])
+    profile=raw['customers'].setdefault(key,{'pending_capture':True,'companies':{}})
+    entries=profile.setdefault('companies',{})
+    record=entries.setdefault(company['code'],{'realm_id':realm,'banks':[]})
+    if record.get('realm_id')!=realm:raise ConfigError('The customer file has a different realm for this company.')
+    banks=record.setdefault('banks',[])
+    for item in banks:
+        if item.get('last_four')==bank['last_four'] or item.get('qbo_account_id')==qbo_id:
+            if item=={'last_four':bank['last_four'],'qbo_account_id':qbo_id}:return True
+            raise ConfigError('The customer file already maps this bank or QBO account differently.')
+    banks.append({'last_four':bank['last_four'],'qbo_account_id':qbo_id})
+    normalize_customer(key,profile)
+    temporary=None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=path.parent,prefix=path.name+'.',suffix='.tmp',delete=False) as out:
+            temporary=Path(out.name);json.dump(raw,out,indent=2,ensure_ascii=False);out.write('\n');out.flush();os.fsync(out.fileno())
+        os.replace(temporary,path)
+    except OSError as exc:raise ConfigError('Customer configuration file could not be updated.') from exc
+    finally:
+        if temporary and temporary.exists():temporary.unlink()
+    return True
 
 
 def config_path():
@@ -229,6 +263,11 @@ def _apply(storage,items,report,actor,dry_run):
                     target=(co['id'],bank['id'],realm,bank_cfg['qbo_account_id'])
                     if pm and (pm['company_id'],pm['bank_account_id'],pm['realm_id'],pm['qbo_bank_account_id'])!=target or clash and clash['bank_account_id']!=bank['id']:
                         report['errors'].append(f'{blabel}: conflicts with an existing pending mapping; existing provenance is not reassigned.');continue
+                    # Validate both destinations before writing either mapping.
+                    link=db.sa.execute(select(qbo_bank_links).where(qbo_bank_links.c.company_id==co['id'],qbo_bank_links.c.bank_account_id==bank['id'])).mappings().first()
+                    taken=db.sa.execute(select(qbo_bank_links).where(qbo_bank_links.c.company_id==co['id'],qbo_bank_links.c.qbo_account_id==bank_cfg['qbo_account_id'])).mappings().first()
+                    if link and link['qbo_account_id']!=bank_cfg['qbo_account_id'] or taken and taken['bank_account_id']!=bank['id']:
+                        report['errors'].append(f'{blabel}: conflicts with an existing QBO bank link; change it on the QBO connection page first.');continue
                     if not pm:
                         value={'id':uuid.uuid4().hex,'company_id':co['id'],'bank_account_id':bank['id'],'realm_id':realm,'qbo_bank_account_id':bank_cfg['qbo_account_id'],'created':now()}
                         if not dry_run:
@@ -236,10 +275,6 @@ def _apply(storage,items,report,actor,dry_run):
                             event(db,'pending_bridge.bank_mapped','bank_account',bank['id'],after=value,details={'source':'customer_config','actor':actor})
                         changed=True
                     # Posting bank link.
-                    link=db.sa.execute(select(qbo_bank_links).where(qbo_bank_links.c.company_id==co['id'],qbo_bank_links.c.bank_account_id==bank['id'])).mappings().first()
-                    taken=db.sa.execute(select(qbo_bank_links).where(qbo_bank_links.c.company_id==co['id'],qbo_bank_links.c.qbo_account_id==bank_cfg['qbo_account_id'])).mappings().first()
-                    if link and link['qbo_account_id']!=bank_cfg['qbo_account_id'] or taken and taken['bank_account_id']!=bank['id']:
-                        report['errors'].append(f'{blabel}: conflicts with an existing QBO bank link; change it on the QBO connection page first.');continue
                     if not link:
                         if not dry_run:
                             db.sa.execute(qbo_bank_links.insert().values(company_id=co['id'],qbo_account_id=bank_cfg['qbo_account_id'],bank_account_id=bank['id'],updated=now()))

@@ -8,6 +8,7 @@ const read=async key=>(await chrome.storage.session.get(key))[key];
 const write=async(key,value)=>chrome.storage.session.set({[key]:value});
 const revisions=new Map();
 const passivePorts=new Map();
+const pendingCaptures=new Map();
 async function api(path,body){
  const config=await chrome.storage.session.get(['pendingToken','pendingBackend']);
  if(!config.pendingToken)throw Error('Pair the extension with the application first.');
@@ -95,7 +96,7 @@ async function configurePassive(tabId){
  const where=!realm?'Company not identified yet: open it through Switch company (URL shows companyId=...), then go to Banking.':!company?`Company ${realm} is not configured for capture.`:`Company ${company.company} (${realm}).`;
  await setState(tabId,{status:port?'WAITING FOR DATA':'WAITING FOR QBO PAGE',mode:'passive',company:company?.company,realm_id:realm||'',error:(port?'On For review, clear filters; rows already shown are saved, then page through with ›. ':'Refresh the QBO page once (F5) so the extension can read it. ')+where});
 }
-async function stopPassive(tabId){const previous=await read('tab:'+tabId)||{};await chrome.storage.session.remove(['passive:'+tabId,'passive-snapshot:'+tabId]);await setState(tabId,{...previous,status:previous.complete?'SYNCED':'CONNECTED',mode:'passive',error:'Passive response capture stopped.'});}
+async function stopPassive(tabId){for(const [key,value] of pendingCaptures){if(key.startsWith(tabId+'|')){clearTimeout(value.timer);pendingCaptures.delete(key);}}const previous=await read('tab:'+tabId)||{};await chrome.storage.session.remove(['passive:'+tabId,'passive-snapshot:'+tabId]);await setState(tabId,{...previous,status:previous.complete?'SYNCED':'CONNECTED',mode:'passive',error:'Passive response capture stopped.'});}
 async function syncPassive(tabId,event,manual=false){
  const armed=await read('passive:'+tabId);if(!armed||!scopeAllows(armed.scopes,event.realm_id,event.qbo_bank_account_id))throw Error('Observed response does not belong to a configured company and bank.');
  const status=await api('/status');
@@ -124,7 +125,20 @@ chrome.runtime.onConnect.addListener(port=>{
   if(message.type==='SEEN'){const s=message.summary||{};const line=[s.kind||'?',s.note||'',s.rows!=null?s.rows+' rows':'',s.params?.length?'url params: '+s.params.join(', '):'',s.top_keys?.length?'keys: '+s.top_keys.join(', '):'',s.data_keys?.length?'data keys: '+s.data_keys.join(', '):'',s.arrays?.length?'arrays: '+s.arrays.join(', '):'',s.row_keys?.length?'row keys: '+s.row_keys.join(', '):''].filter(Boolean).join(' | ').slice(0,1500);const list=(await read('seen:'+tabId)||[]).slice(-4);await write('seen:'+tabId,[...list,new Date().toLocaleTimeString()+'  '+line]);return;}
   if(message.type==='UNRECOGNIZED'){const list=await read('unrecognized:'+tabId)||[];const path=String(message.path||'').slice(0,200);if(path&&!list.includes(path)&&list.length<10)await write('unrecognized:'+tabId,[...list,path]);return;}
   if(message.type==='CAPTURE_ERROR'){await stopPassive(tabId);await setState(tabId,{status:'ERROR',mode:'passive',error:String(message.error||'Response validation failed').slice(0,500)});return;}
-  if(message.type==='CAPTURE')await syncPassive(tabId,message.event);
+  if(message.type==='CAPTURE'){
+   // Each event contains the whole sweep so far. Supersede unsent partial
+   // snapshots instead of uploading every page while the user pages quickly.
+   const key=tabId+'|'+message.event.realm_id+'|'+message.event.qbo_bank_account_id;
+   const prior=pendingCaptures.get(key);
+   if(prior)clearTimeout(prior.timer);
+   const timer=setTimeout(()=>{
+    pendingCaptures.delete(key);
+    syncPassive(tabId,message.event).catch(async error=>{
+     await setState(tabId,{status:'ERROR',mode:'passive',error:error.message}).catch(()=>{});
+    });
+   },message.event.complete?100:400);
+   pendingCaptures.set(key,{timer});
+  }
  })().catch(async error=>{await stopPassive(tabId).catch(()=>{});await setState(tabId,{status:'ERROR',mode:'passive',error:error.message}).catch(()=>{});});});
  // A reload or navigation disconnects the old page; the new page connects again.
  port.onDisconnect.addListener(()=>{if(passivePorts.get(tabId)===port)passivePorts.delete(tabId);});

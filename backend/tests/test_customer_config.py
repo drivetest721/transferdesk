@@ -49,6 +49,28 @@ def test_sync_writes_both_mapping_tables_idempotently_and_reports_problems(admin
     assert 'conflicts with an existing pending mapping' in problems and 'MISSING: company code not found' in problems
 
 
+def test_sync_does_not_create_pending_mapping_when_qbo_link_conflicts(admin,monkeypatch,tmp_path):
+    a,_,banks=two_companies(admin);storage=admin.app.state.storage
+    with storage.connection() as db:
+        db.sa.execute(qbo_bank_links.insert().values(company_id=a['id'],qbo_account_id='99',bank_account_id=banks['a1']['id'],updated='2026-01-01T00:00:00+00:00'))
+    config={a['customer_id']:{'pending_capture':True,'companies':{'NGASW':{'realm_id':'111111','banks':[{'last_four':'5354','qbo_account_id':'35'}]}}}}
+    write_config(monkeypatch,tmp_path,config)
+    report=sync(storage)
+    assert any('conflicts with an existing QBO bank link' in error for error in report['errors'])
+    with storage.connection() as db:
+        assert db.sa.execute(select(pending_mappings).where(pending_mappings.c.bank_account_id==banks['a1']['id'])).first() is None
+
+
+def test_browser_pending_mapping_updates_customer_file(admin,monkeypatch,tmp_path):
+    a,_,banks=two_companies(admin)
+    path=write_config(monkeypatch,tmp_path,{a['customer_id']:{'pending_capture':True,'companies':{'NGASW':{'realm_id':'111111','banks':[]}}}})
+    body={'company_id':a['id'],'bank_account_id':banks['a1']['id'],'realm_id':'111111','qbo_bank_account_id':'35','ownership_confirmed':True}
+    response=admin.post(PREFIX+'/mapping',json=body)
+    assert response.status_code==200,response.text
+    saved=json.loads(path.read_text(encoding='utf-8'))
+    assert saved['customers'][a['customer_id']]['companies']['NGASW']['banks']==[{'last_four':'5354','qbo_account_id':'35'}]
+
+
 def test_invalid_files_are_rejected_with_a_readable_reason(admin,monkeypatch,tmp_path):
     a,b,_=two_companies(admin)
     bad=config_for(a,b);bad[a['customer_id']]['companies']['NGASW']['realm_id']='not-a-realm'
