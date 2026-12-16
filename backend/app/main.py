@@ -24,6 +24,7 @@ import uuid
 import zipfile
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile,Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
@@ -60,6 +61,10 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
             raise RuntimeError('Configure QBO_DATABASE_URL in backend/.env, then run python -m backend.manage migrate')
         storage.initialize()
         logger=configure_logging(storage.root)
+        pending=storage.pending_migration()
+        if pending:
+            logger.error('database_migration_required '+pending)
+            print('WARNING: '+pending,file=sys.stderr)
         worker=None;log=None
         if start_worker:
             log=(storage.root/'worker.log').open('ab')
@@ -88,8 +93,10 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(transaction_router)
     app.add_middleware(UploadBodyLimitMiddleware)
     app.add_middleware(CORSMiddleware,allow_origins=os.environ.get('QBO_FRONTEND_ORIGINS','http://127.0.0.1:5185,http://localhost:5185').split(','),
-                       allow_methods=['GET','POST'],allow_headers=['Content-Type'],allow_credentials=True,expose_headers=['Content-Disposition','X-Request-ID'])
+                       allow_methods=['GET','POST'],allow_headers=['Content-Type'],allow_credentials=True,expose_headers=['Content-Disposition','X-Request-ID','Retry-After'])
     app.add_middleware(PendingBoundaryMiddleware)
+    # Result lists are large, repetitive JSON; compression cuts them about 10x.
+    app.add_middleware(GZipMiddleware,minimum_size=2048,compresslevel=5)
     app.include_router(admin_router)
     app.include_router(auth_router)
     app.include_router(preferences_router)
@@ -225,33 +232,37 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     @app.get('/api/runs')
     def list_runs(company:str='',customer_id:str='',status:Literal['queued','running','completed','failed']|None=None):
         from sqlalchemy import select
-        from .database import runs as run_table,imports as import_table
+        from .database import runs as run_table
         from .registry import list_registry
         from .current_data import reset_cutoff
         cutoff=reset_cutoff(storage)
         company_lookup={c['code']:c for c in list_registry(storage)['companies']}
         with storage.connection() as db:
-            records=db.sa.execute(select(run_table.c.id,run_table.c.status,run_table.c.created,run_table.c.config,import_table.c.data).join(import_table,import_table.c.id==run_table.c.import_id).where(run_table.c.created>=cutoff).order_by(run_table.c.created.desc())).mappings()
+            query=select(run_table.c.id,run_table.c.status,run_table.c.created).where(run_table.c.created>=cutoff)
+            if status:query=query.where(run_table.c.status==status)
+            records=list(db.sa.execute(query.order_by(run_table.c.created.desc())).mappings())
+            from .run_facts import run_facts
             items=[]
             for r in records:
-                if status and r['status']!=status:continue
-                batch=json.loads(r['data']);co=company_lookup.get(batch['focus_company'],{})
+                facts=run_facts(storage,db,[r['id']]).get(r['id'])
+                if not facts:continue
+                focus=facts['focus_company'];co=company_lookup.get(focus,{})
                 from .access import current
                 if not co and current() is not None:continue
-                if company and batch['focus_company']!=company:continue
+                if company and focus!=company:continue
                 if customer_id and co.get('customer_id')!=customer_id:continue
-                sources=json.loads(r['config']).get('_source_snapshot',batch)
+                sources=facts['sources']
                 from .pending_sync import enforce_pending_scope
                 from .access import batch as require_batch
                 try:require_batch(sources);enforce_pending_scope(sources)
                 except HTTPException:continue
-                items.append({'id':r['id'],'status':r['status'],'created':r['created'],'company':batch['focus_company'],'customer_id':co.get('customer_id'),'file_count':len(sources.get('files',[]))})
+                items.append({'id':r['id'],'status':r['status'],'created':r['created'],'company':focus,'customer_id':co.get('customer_id'),'file_count':len(sources.get('files',[]))})
                 if len(items)>=50:break
         return {'items':items}
 
     @app.get('/api/runs/{identifier}/transactions')
     def transactions(identifier:str,kind:Literal['Interbank','Intercompany','Unclassified']|None=None,status:Literal['all','matched','suggested','low_review','held','missing','manual']|None=None,
-                     query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=500),
+                     query:str='',account:str|None=None,month:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=5000),
                      review_status:Literal['all','ready','approved','posted','existing','partial','held','excluded','missing','suggested','low_review']|None=None,include_rules:bool=False):
         result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
         groups=decorate_groups(storage,transaction_groups(result,kind,None if status in ('held','manual') else status,query,account,month,include_rules=include_rules))

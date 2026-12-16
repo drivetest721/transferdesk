@@ -89,3 +89,15 @@ test('balanced groups are ready without inventing a counterpart receipt identity
  assert.equal(transferLegs(row).out.account,'Group (2 entries)');
  assert.equal(row.counterpartId,null);
 });
+
+test('bank filters separate companies whose accounts share the same digits',async()=>{
+ const {accountOptions,matchesAccount,transferMatchesQuery}=await import('./transferPresentation.js');
+ const groups=[['A','1001'],['B','1001']].map(([company,account])=>({source:{company,account},options:[{company,account,amount:-1500}]}));
+ const registry={companies:[],accounts:[{company_code:'A',last_four:'1001',name:'Checking'}]};
+ const options=accountOptions(groups,registry);
+ assert.deepEqual(options,[{value:'A|1001',label:'A / Checking / 1001'},{value:'B|1001',label:'B / 1001'}]);
+ assert.deepEqual(groups.map(g=>matchesAccount(g.source,'A|1001')),[true,false]);
+ assert.equal(accountOptions(groups.slice(0,1),registry)[0].value,'1001');assert(matchesAccount(groups[1].source,'1001'));
+ for(const query of ['1500','1500.00','1,500.00','-1,500',' b '])assert(transferMatchesQuery(groups[1],query),query);
+ assert(!transferMatchesQuery(groups[1],'1,501'));
+});

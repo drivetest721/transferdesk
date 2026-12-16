@@ -51,7 +51,7 @@ def test_larger_result_pages_preserve_every_source_entry(client):
     assert first['total']==second['total']==501
     assert len(first['items'])==500 and len(second['items'])==1
     assert len({g['id'] for g in first['items']+second['items']})==501
-    assert client.get(path,params={'page_size':501}).status_code==422
+    assert client.get(path,params={'page_size':5001}).status_code==422
 
 
 def test_upload_run_detail_excel_review_persists_and_versions(client):

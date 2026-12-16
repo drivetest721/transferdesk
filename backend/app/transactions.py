@@ -7,6 +7,7 @@ from sqlalchemy import select,func,text
 from .database import statement_transactions as raw,imports,observations,audit_events,reviews,candidates,qbo_fetches,runs
 from .registry import list_registry
 from .audit import event
+from .services.results import amount_text
 router=APIRouter(prefix='/api')
 
 def flags(storage):
@@ -66,7 +67,9 @@ def register(storage,customer_id,company='',capture_state=None):
                            'flag':'AV_ done transfer' if approved.get(t['id']) else ''}
         # Previously saved completed runs remain visible without reparsing source files.
         legacy=db.sa.execute(select(observations).join(runs, runs.c.id==observations.c.run_id).where(observations.c.company_code.in_(allowed),observations.c.origin=='Raw',runs.c.created>=cutoff).order_by(observations.c.run_id)).mappings()
-        permitted_runs={}
+        legacy=list(legacy);permitted_runs={}
+        from .run_facts import run_facts
+        legacy_facts=run_facts(storage,db,{r['run_id'] for r in legacy})
         for r in legacy:
             # The indexed statement register owns this bank's current coverage.
             # Falling back per ID resurrects rows superseded by newer exports.
@@ -76,8 +79,8 @@ def register(storage,customer_id,company='',capture_state=None):
             if r['run_id'] not in permitted_runs:
                 from .pending_sync import enforce_pending_scope
                 try:
-                    run=storage.get_run(r['run_id'])
-                    enforce_pending_scope(json.loads(run['config']).get('_source_snapshot',{}));permitted_runs[r['run_id']]=True
+                    from .access import batch as require_batch
+                    sources=legacy_facts[r['run_id']]['sources'];require_batch(sources);enforce_pending_scope(sources);permitted_runs[r['run_id']]=True
                 except HTTPException:permitted_runs[r['run_id']]=False
             if not permitted_runs[r['run_id']]:continue
             if r['id'] in items:continue
@@ -114,8 +117,15 @@ def all_transactions(request:Request,customer_id:str,company:str='',page:int=Que
         if key=='flag':return (row['flag']+' '+('New' if row['isNew'] else '')).strip()
         value=row.get(key)
         return '' if value is None else value
-    if query:items=[r for r in items if query.casefold() in ' '.join(str(display(r,k)) for k in fields).casefold()]
-    if column and value:items=[r for r in items if value.casefold() in str(display(r,column)).casefold()]
+    def searchable(row,key):
+        # Search what the screen shows as well as what is stored.
+        shown=display(row,key)
+        if key=='amount':return amount_text(shown)
+        if key in ('date','uploaded') and len(str(shown))>=10 and str(shown)[4]=='-':
+            year,month,day=str(shown)[:10].split('-');return f'{shown} {month}/{day}/{year} {day}/{month}/{year}'
+        return str(shown)
+    if query:items=[r for r in items if query.strip().casefold() in ' '.join(searchable(r,k) for k in sorted(fields)).casefold()]
+    if column and value:items=[r for r in items if value.casefold() in searchable(r,column).casefold()]
     items.sort(key=lambda r:(display(r,sort) if sort=='amount' else str(display(r,sort)).casefold(),r['id']),reverse=descending)
     return {'items':items[(page-1)*page_size:page*page_size],'total':len(items),'unfiltered_total':unfiltered}
 

@@ -88,6 +88,9 @@ def test_passive_scope_covers_every_configured_company_and_bank(admin,monkeypatc
     write_config(monkeypatch,tmp_path,config_for(a,b,capture=True))
     policy=admin.get(PREFIX+'/status').json()['passive_capture']
     assert policy['ready']
+    context=admin.get(PREFIX+'/capture-context').json()
+    assert len(context['items'])==3 and all('rows' not in item for item in context['items'])
+    assert context['passive_capture']['ready']
     assert {s['realm_id']:sorted(x['qbo_bank_account_id'] for x in s['banks']) for s in policy['scopes']}=={'111111':['35','36'],'222222':['35']}
     for co,realm,bank,suffix,amount in ((a,'111111','36','0143','-500.00'),(b,'222222','35','5384','500.00')):
         body=payload(co,realm,bank,amount=amount,suffix=suffix,identifier='id-'+realm)

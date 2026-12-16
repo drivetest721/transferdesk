@@ -13,7 +13,7 @@ export default function PendingSyncPanel({company,registry,isAdmin,onRun}){
  const [state,setState]=useState({items:[]}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[modal,setModal]=useState(''),[pair,setPair]=useState(''),[runId,setRunId]=useState('');
  const [bankId,setBankId]=useState(''),[realm,setRealm]=useState(''),[qboBank,setQboBank]=useState(''),[confirmed,setConfirmed]=useState(false);
  const co=registry.companies.find(c=>c.code===company),items=state.items.filter(i=>i.company_id===co?.id),banks=registry.accounts.filter(a=>a.company_code===company&&a.effective_active&&a.account_type==='Bank');
- async function load(){try{setState(await request(BASE+'/status'));setError('');}catch(e){setError(e.message);}}
+ async function load(){try{setState(await request(BASE+'/status?'+new URLSearchParams({customer_id:co?.customer_id||'',include_rows:'false'})));setError('');}catch(e){setError(e.message);}}
  useEffect(()=>{let active=true,timer;setRunId('');async function poll(){if(!document.hidden)await load();if(active)timer=setTimeout(poll,5000);}poll();return()=>{active=false;clearTimeout(timer);};},[company]);
  async function action(fn){setBusy(true);setError('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}}
  const captured=items.filter(i=>i.as_of),waiting=items.filter(i=>!i.as_of);

@@ -4,10 +4,10 @@ from typing import Literal
 import json
 from fastapi import APIRouter,Request,Query,HTTPException
 from sqlalchemy import select
-from .database import runs,imports,review_history
+from .database import runs,review_history
 from .registry import list_registry
 from .bank_exceptions import flagged_result
-from .services.results import transaction_groups,count_breakdown
+from .services.results import transaction_groups,count_breakdown,matches_account,search_text
 from .engine.downloads import result_workbook
 from fastapi.responses import Response
 
@@ -16,8 +16,8 @@ router=APIRouter(prefix='/api/transfers')
 
 def current_captures(request,customer_id,company=''):
     if not getattr(request.state,'user',None):return {}
-    from .pending_sync import status
-    capture=status(request)
+    from .pending_sync import capture_status
+    capture=capture_status(request.app.state.storage,request.state.user,customer_id)
     current={}
     for item in capture['items']:
         if item['customer_id']!=customer_id or company and item['company']!=company or item['observed'] is None:continue
@@ -39,7 +39,7 @@ def view_state(group,reviews):
     posting=row.get('qboPosting',{})
     if posting.get('status')=='posted' and posting.get('receipts'):return 'posted'
     if posting.get('status')=='linked' and posting.get('receipts'):return 'existing'
-    if posting.get('status') in ('partial','uncertain','executing'):return 'partial'
+    if posting.get('status') in ('ready','partial','uncertain','executing','failed','stale'):return 'partial'
     overrides={'Not a transfer':'excluded','Candidate rejected':'missing','Manual Processing':'held','Held for review':'held','Check again later':'held'}
     if choice in overrides:return overrides[choice]
     if choice=='Reviewed':return 'approved'
@@ -59,18 +59,19 @@ def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pair
     cutoff=reset_cutoff(storage)
     latest={}
     with storage.connection() as db:
-        query=select(runs.c.id,runs.c.created,runs.c.config,imports.c.data.label('batch_data')).join(imports,imports.c.id==runs.c.import_id)
-        query=query.where(runs.c.status=='completed',runs.c.created>=cutoff)
-        # Capture status already identifies the exact current snapshot. Avoid
-        # downloading every historical config/import merely to discard it below.
+        query=select(runs.c.id,runs.c.created).where(runs.c.status=='completed',runs.c.created>=cutoff)
+        # Capture status already identifies the exact current snapshot.
         scoped={company} if company else allowed
         if capture_state and scoped.issubset(capture_state):
             identifiers=[capture_state[code]['run_id'] for code in scoped if capture_state[code].get('status')=='completed']
             query=query.where(runs.c.id.in_(identifiers))
         records=list(db.sa.execute(query.order_by(runs.c.created.desc(),runs.c.id.desc())).mappings())
+        from .run_facts import run_facts
+        known=run_facts(storage,db,[r['id'] for r in records])
     from .pending_sync import enforce_pending_scope
     for record in records:
-        batch=json.loads(record['batch_data']);code=batch['focus_company']
+        if record['id'] not in known:continue
+        facts=known[record['id']];code=facts['focus_company']
         if code not in allowed or company and code!=company or code in latest:continue
         if capture_state and code in capture_state:
             active=capture_state[code]
@@ -79,7 +80,7 @@ def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pair
             created=datetime.fromisoformat(record['created'].replace('Z','+00:00'))
             if created.tzinfo is None:created=created.replace(tzinfo=timezone.utc)
             if created>before:continue
-        sources=json.loads(record['config']).get('_source_snapshot',batch)
+        sources=facts['sources']
         from .access import batch as require_batch
         try:require_batch(sources);enforce_pending_scope(sources)
         except HTTPException:continue
@@ -115,7 +116,7 @@ def saved_transfers(storage,customer_id,company='',before=None,entry_basis='pair
 
 
 @router.get('')
-def transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=500),before:datetime|None=None,entry_basis:Literal['pairs','sources']='pairs',include_rules:bool=False):
+def transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',page:int=Query(1,ge=1),page_size:int=Query(250,ge=1,le=5000),before:datetime|None=None,entry_basis:Literal['pairs','sources']='pairs',include_rules:bool=False):
     if before and before.tzinfo is None:before=before.replace(tzinfo=timezone.utc)
     before=before or datetime.now(timezone.utc)
     captures=current_captures(request,customer_id,company)
@@ -137,9 +138,9 @@ def export_transfers(request:Request,customer_id:str=Query(min_length=1),company
         if review_status=='manual' and state!='held':continue
         if review_status=='low_review' and state not in ('low_review','missing'):continue
         if review_status not in ('all','ready','approved','manual','low_review') and state!=review_status:continue
-        if kind and source['kind']!=kind or account and source['account']!=account:continue
+        if kind and source['kind']!=kind or account and not matches_account(source,account):continue
         if date_from and source['date']<date_from.isoformat() or date_to and source['date']>date_to.isoformat():continue
-        if query and not any(query.casefold() in ' '.join(str(r.get(k,'')) for k in ('company','description','otherDescription','account','otherAccount','otherCompany','amount')).casefold() for r in group['options']):continue
+        if query and not any(query.strip().casefold() in search_text(r) for r in group['options']):continue
         for row in group['options']:rows.append({**row,'sourceId':group['id']})
         if group['id'] in data['reviews']:reviews[group['id']]=data['reviews'][group['id']]
     from .audit import event

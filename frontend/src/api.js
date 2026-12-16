@@ -1,10 +1,11 @@
 import {loadAllPages} from './pageLoader.js';
 import {apiErrorMessage} from './validation.js';
 import {resolveApiBase} from './apiOrigin.js';
+import {resilientFetch} from './resilientFetch.js';
 export const API_BASE=resolveApiBase(import.meta.env.VITE_API_BASE_URL,import.meta.env.DEV,window.location);
 const BASE=API_BASE;
 export async function request(path,options={}){
- let response;try{response=await fetch(BASE+path,{credentials:'include',...options});}catch{const failure=new Error('Cannot connect to Transfer Desk. Check the application connection and try again.');failure.code='service_unavailable';throw failure;}
+ let response;try{response=await resilientFetch(BASE+path,{credentials:'include',...options});}catch(error){if(error.code==='timeout')throw error;const failure=new Error('Cannot connect to Transfer Desk. Check the application connection and try again.');failure.code='service_unavailable';throw failure;}
  if(!response.ok){if(response.status===401&&!path.endsWith('/auth/login'))window.dispatchEvent(new Event('transferdesk-session-expired'));let message=`Request failed (${response.status})`;try{const error=await response.json();message=apiErrorMessage(error,message);}catch{}const failure=new Error(message);failure.status=response.status;throw failure;}
  return response.json();
 }

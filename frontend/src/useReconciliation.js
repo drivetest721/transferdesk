@@ -13,7 +13,7 @@ export function useReconciliation(){
  }
  async function loadReviews(runId,items=groups,ticket=generation.current){const reviews=await request(`/api/runs/${runId}/reviews`);if(mounted.current&&ticket===generation.current)applyReviews(reviews.items,items);}
  async function loadResult(id,ticket){
-  const metadata=await allPages(`/api/runs/${id}/transactions?page_size=500`,{isCurrent:()=>mounted.current&&ticket===generation.current});
+  const metadata=await allPages(`/api/runs/${id}/transactions?page_size=5000`,{isCurrent:()=>mounted.current&&ticket===generation.current});
   if(!metadata)return;
   const items=metadata.items,unresolved=await request(`/api/runs/${id}/unclassified`);
   if(!mounted.current||ticket!==generation.current)return;
@@ -42,7 +42,7 @@ export function useReconciliation(){
   if(scopeSelection.current!==key){setRun(null);setGroups([]);setDecisions({});setUnclassified([]);}
   scopeSelection.current=key;setBusy(true);setError('');
   try{
-   const metadata=await allPages('/api/transfers?'+new URLSearchParams({...selection,page_size:500}),{isCurrent:()=>mounted.current&&ticket===generation.current});
+   const metadata=await allPages('/api/transfers?'+new URLSearchParams({...selection,page_size:5000}),{isCurrent:()=>mounted.current&&ticket===generation.current});
    if(!metadata)return;
    const items=metadata.items;
    if(!mounted.current||ticket!==generation.current)return;

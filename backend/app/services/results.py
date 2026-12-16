@@ -48,6 +48,23 @@ def status_category(row):
     return 'suggested' if score>=75 else 'low_review'
 
 
+def matches_account(row,account):
+    """Filter by bank suffix, or by COMPANY|suffix when companies share a suffix."""
+    company,separator,suffix=str(account).rpartition('|')
+    return str(row.get('account'))==suffix and (not separator or row.get('company')==company)
+
+
+def amount_text(amount):
+    """Amounts as stored and as displayed, so 1500, 1500.00 and 1,500.00 all match."""
+    if amount is None:return ''
+    value=float(amount)
+    return f'{value:.2f} {value:,.2f}'
+
+
+def search_text(row):
+    return ' '.join([*(str(row.get(k) or '') for k in ('company','account','otherCompany','otherAccount','description','otherDescription')),amount_text(row.get('amount'))]).casefold()
+
+
 def transaction_groups(result,kind=None,status=None,query='',account=None,month=None,include_rules=False):
     grouped={}
     for row in result['rows']:
@@ -63,9 +80,9 @@ def transaction_groups(result,kind=None,status=None,query='',account=None,month=
         if status=='low_review' and status_group not in ('low_review','missing'):continue
         if status=='manual':continue  # Human holds are resolved from saved reviews, not engine scores.
         if status and status not in ('all','low_review','manual') and status_group!=status:continue
-        if account and r['account']!=account:continue
+        if account and not matches_account(r,account):continue
         if month and not r['date'].startswith(month):continue
-        if query and not any(query.casefold() in ' '.join(str(x.get(k) or '') for k in ('description','otherDescription','account','otherAccount','otherCompany','amount')).casefold() for x in group['options']):continue
+        if query and not any(query.strip().casefold() in search_text(x) for x in group['options']):continue
         items.append(group)
     return items
 def count_breakdown(result):

@@ -22,7 +22,7 @@ export class SyncController{
   if(!event.ready){notify({status:'WAITING FOR DATA',mode});return;}
   let record=await this.read(key)||{};
   try{
-   const status=await this.api('/status');
+   const status=await this.api(passive?'/capture-context':'/status');
    const resetAt=status.data_reset_at||'';
    if((record.reset_at||'')!==resetAt)record={};
    if(passive&&(!status.passive_capture?.ready||!scopeAllows(status.passive_capture.scopes,event.realm_id,event.qbo_bank_account_id)))throw Error(`Company ${event.realm_id} / QBO account ${event.qbo_bank_account_id} is not configured for capture.`);
@@ -44,7 +44,7 @@ export class SyncController{
    const summary={...result,status:result.complete?'SYNCED':'PARTIAL',mode,company:mapping.company,bank:mapping.bank,realm_id:mapping.realm_id,qbo_bank_account_id:mapping.qbo_bank_account_id,last_sync:new Date(record.synced_at).toISOString()};
    notify(summary);
    // Automatic processing waits for complete captures and respects saved company settings.
-   if(autoMatch&&result.observed>0&&result.complete){
+   if(autoMatch&&!passive&&result.observed>0&&result.complete){
     try{
      const refreshed=await this.api('/status');
      const companyIds=[...new Set([mapping.company_id,...refreshed.items.filter(m=>m.customer_id===mapping.customer_id&&m.capture_method===captureMethod&&m.complete&&!m.stale&&m.observed>0).map(m=>m.company_id)])];

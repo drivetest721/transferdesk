@@ -46,7 +46,9 @@ class Storage:
 
     def initialize(self):
         self.root.mkdir(parents=True,exist_ok=True)
-        self.engine=create_engine(self.database_url,pool_pre_ping=True,**({'pool_recycle':1800} if self.mysql else {'connect_args':{'timeout':30,'check_same_thread':False}}))
+        self.engine=create_engine(self.database_url,pool_pre_ping=True,
+            # Request threads (40) plus nested reads must never wait on each other.
+            pool_size=20,max_overflow=40,pool_timeout=15,**({'pool_recycle':1800} if self.mysql else {'connect_args':{'timeout':30,'check_same_thread':False}}))
         if not self.mysql:
             @sa_event.listens_for(self.engine,'connect')
             def sqlite_settings(dbapi_connection,record):
@@ -61,6 +63,16 @@ class Storage:
         with self.engine.begin() as db:
             if not db.execute(select(application_state.c.id).where(application_state.c.id==1)).first():
                 db.execute(application_state.insert().values(id=1,version=1))
+
+    def pending_migration(self):
+        """Explain an out-of-date MySQL schema; '' when the schema is current."""
+        if not self.mysql:return ''
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+        config=Config();config.set_main_option('script_location',str(Path(__file__).resolve().parents[1]/'migrations'))
+        latest=ScriptDirectory.from_config(config).get_current_head()
+        with self.engine.connect() as db:current=db.execute(text('SELECT version_num FROM alembic_version')).scalar_one_or_none()
+        return '' if current==latest else f'Database is at {current}, but this version needs {latest}. Run: python -m backend.manage migrate'
 
     @contextmanager
     def connection(self,immediate=False):

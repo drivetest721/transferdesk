@@ -8,6 +8,12 @@ from .database import request_logs
 from .storage import now
 from .permissions import permitted
 from fastapi import HTTPException
+from sqlalchemy.exc import DBAPIError,TimeoutError as PoolTimeout
+
+
+def outdated_schema(error):
+    # MySQL 1054 unknown column, 1146 missing table: code deployed before migration.
+    return isinstance(error,DBAPIError) and bool(getattr(error.orig,'args',None)) and error.orig.args[0] in (1054,1146)
 
 
 def install_http_logging(app,storage,auth_required,allowed_origins,logger):
@@ -63,8 +69,10 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
             from pathlib import Path
             logger.error('request.failed',extra={'request_id':identifier,'error_type':type(error).__name__,
                          'error_frames':[{'file':Path(frame.filename).name,'function':frame.name,'line':frame.lineno} for frame in traceback.extract_tb(error.__traceback__)]})
-            response=JSONResponse({'detail':'The request could not be completed. Give the administrator the request reference.','request_id':identifier},status_code=500)
-        try:
+            if isinstance(error,PoolTimeout):response=JSONResponse({'detail':'The server is busy. Please try again in a moment.','request_id':identifier},status_code=503,headers={'Retry-After':'2'})
+            elif outdated_schema(error):response=JSONResponse({'detail':'The database needs an update. Ask the administrator to run: python -m backend.manage migrate','request_id':identifier},status_code=503)
+            else:response=JSONResponse({'detail':'The request could not be completed. Give the administrator the request reference.','request_id':identifier},status_code=500)
+        def record():
             with storage.connection() as db:
                 route=getattr(request.scope.get('route'),'path',request.url.path)[:200]
                 db.sa.execute(request_logs.insert().values(id=identifier,time=now(),method=request.method,route=route,
@@ -73,6 +81,9 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
                 if response.status_code>=400:
                     event(db,'request.failed' if response.status_code>=500 else 'request.denied','request',identifier,
                           outcome='failure',details={'route':route,'status':response.status_code,'resource':request.path_params})
+        # Never wait for a database connection on the event loop: that would
+        # freeze every other request, including the ones holding connections.
+        try:await run_in_threadpool(record)
         except Exception:logger.error('request_log.unavailable',extra={'request_id':identifier})
         response.headers['X-Request-ID']=identifier
         response.headers['Cache-Control']='no-store'

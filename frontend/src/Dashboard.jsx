@@ -24,6 +24,8 @@ const seconds=value=>value==null?'Not recorded':value<1?value.toFixed(3)+'s':val
 const elapsed=value=>value==null?'Not available':Math.abs(value)>=3600?(value/3600).toFixed(1)+'h':Math.abs(value)>=60?(value/60).toFixed(1)+'min':seconds(value);
 
 
+// Only this customer's captures, without the captured rows the charts never use.
+const captureUrl=customerId=>'/api/qbo/pending-observations/status?'+new URLSearchParams({customer_id:customerId||'',include_rows:'false'});
 export default function Dashboard({company,allCompanies=false,customerId,registry,profile}){
  const [captures,setCaptures]=useState([]),[captureError,setCaptureError]=useState(''),[captureProcessing,setCaptureProcessing]=useState({});
  const [bench,setBench]=useState({}),[benchVersion,setBenchVersion]=useState(0),[benchError,setBenchError]=useState(''),[benchSaving,setBenchSaving]=useState(false);
@@ -36,7 +38,7 @@ export default function Dashboard({company,allCompanies=false,customerId,registr
  useEffect(()=>{let cancelled=false;setError('');setState({loading:true,groups:[],reviews:{},run:null,unclassified:[],latest:null,runs:[]});
   async function load(){try{
    if(allCompanies&&customerId){
-    const data=await allPages('/api/transfers?'+new URLSearchParams({customer_id:customerId,entry_basis:'sources',include_rules:'true',page_size:500}),{isCurrent:()=>!cancelled});
+    const data=await allPages('/api/transfers?'+new URLSearchParams({customer_id:customerId,entry_basis:'sources',include_rules:'true',page_size:5000}),{isCurrent:()=>!cancelled});
     if(!data)return;
     const items=data.items;
     const normalized=scopeDashboardData({...data,items});
@@ -45,12 +47,13 @@ export default function Dashboard({company,allCompanies=false,customerId,registr
    }
    if(!company?.code){if(!cancelled)setState(s=>({...s,loading:false}));return;}
    const base='/api/runs?'+new URLSearchParams({company:company.code,customer_id:customerId||''});
-   const [recent,list,capture]=await Promise.all([request(base),request(base+'&status=completed'),request('/api/qbo/pending-observations/status')]);
+   const [recent,list,capture]=await Promise.all([request(base),request(base+'&status=completed'),request(captureUrl(customerId))]);
+   if(!cancelled){setCaptures(capture.items);setCaptureProcessing(capture.processing_states||{});setCaptureError('');}
    const latest=recent.items[0],active=capture.items.some(i=>i.company_id===company.id&&i.observed!=null)?capture.processing_states?.[company.id]:null;
    const completed=selectedRun?list.items.find(run=>run.id===selectedRun):active?(active.status==='completed'?(list.items.find(run=>run.id===active.run_id)||{id:active.run_id}):null):list.items[0];
    if(!completed){if(!cancelled)setState(s=>({...s,loading:false,latest,runs:list.items}));return;}
    const [run,reviewResult,unclassified]=await Promise.all([request('/api/runs/'+completed.id),request('/api/runs/'+completed.id+'/reviews'),request('/api/runs/'+completed.id+'/unclassified')]);
-   const result=await allPages(`/api/runs/${completed.id}/transactions?page_size=500&include_rules=true`,{isCurrent:()=>!cancelled});
+   const result=await allPages(`/api/runs/${completed.id}/transactions?page_size=5000&include_rules=true`,{isCurrent:()=>!cancelled});
    if(!result)return;
    if(result.focus_company!==company.code)throw new Error('The result belongs to a different company. Refresh the dashboard.');
    const groups=result.items;
@@ -59,8 +62,8 @@ export default function Dashboard({company,allCompanies=false,customerId,registr
   load();return()=>{cancelled=true;};
  },[company?.id,customerId,revision,selectedRun,allCompanies]);
  useEffect(()=>{let active=true,inFlight=false;setCaptures([]);setCaptureError('');
-  async function loadCaptures(){if(inFlight||document.hidden)return;inFlight=true;try{const result=await request('/api/qbo/pending-observations/status');if(active){setCaptures(result.items);setCaptureProcessing(result.processing_states||{});setCaptureError('');}}catch(e){if(active){setCaptures([]);setCaptureError(e.message);}}finally{inFlight=false;}}
-  loadCaptures();const timer=setInterval(loadCaptures,10000);return()=>{active=false;clearInterval(timer);};
+  async function loadCaptures(){if(inFlight||document.hidden)return;inFlight=true;try{const result=await request(captureUrl(customerId));if(active){setCaptures(result.items);setCaptureProcessing(result.processing_states||{});setCaptureError('');}}catch(e){if(active)setCaptureError(e.message);/* Keep the last good counts on screen. */}finally{inFlight=false;}}
+  if(allCompanies)loadCaptures();const timer=setInterval(loadCaptures,30000);return()=>{active=false;clearInterval(timer);};
  },[company?.id,customerId,revision,allCompanies]);
  const currentCaptures=captures.filter(i=>(allCompanies?i.customer_id===customerId:i.company_id===company?.id)&&i.observed!=null);
  const liveCounts=!selectedRun&&currentCaptures.length>0;
@@ -104,7 +107,7 @@ export default function Dashboard({company,allCompanies=false,customerId,registr
  return <div className="dashboard-page owner-dashboard processing-dashboard">
   <div className="dashboard-toolbar"><div><b>{allCompanies?'All Companies':company?.pseudoname||company?.name||'Selected company'}</b><span>{dates.length?`${date(dates[0],profile?.date_format)} - ${date(dates.at(-1),profile?.date_format)}`:'No entries in this selection'}</span></div><div className="dashboard-tools">{!allCompanies&&<label><FieldLabel text="Matching result"/><CustomSelect disabled={!state.runs?.length} value={selectedRun||state.run?.id||''} onChange={e=>{setSelectedRun(e.target.value);}}>{!state.run&&<option value="">{'\u2014'}</option>}{(state.runs||[]).map((run,index)=><option key={run.id} value={run.id}>{dateTime(run.created,profile?.timezone)}{run.file_count!=null?' | '+run.file_count+' files':''}{index===0?' | Latest':''}</option>)}</CustomSelect></label>}{allCompanies&&<span className="dashboard-scope-note">Latest completed result per company</span>}<TransferDateRange from={range.from} to={range.to} onChange={(from,to)=>setRange({from,to})}/><button className="button" onClick={()=>setRevision(r=>r+1)} aria-label="Refresh" data-tooltip="Refresh"><AppIcon name="refresh" size={18}/></button></div></div>
   {state.run&&state.latest&&!selectedRun&&state.latest.id!==state.run.id&&<div className="page-note page-note-warning">A newer run is {state.latest?.status}. The completed snapshot remains selected.</div>}
-  {captureError&&<p className="page-note" role="alert">Capture counts could not be refreshed: {captureError}. Showing completed-result counts.</p>}
+  {captureError&&<p className="page-note" role="alert">Capture counts could not be refreshed: {captureError}. Showing the last available counts; this retries automatically.</p>}
   <p className="page-note">{count(received.total)} total received = {count(received.rulesApplied)} rules applied + {count(received.withoutRules)} without rules. {liveCounts?(staleCapture?'Latest captured transactions await processing. Earlier matching results are hidden. Process transactions on Fetch from QBO to update the matching KPIs.':'Matching results include only transactions without rules from the current processed capture.'):'Counts follow the selected completed result and dates.'}</p>
   <div className={'dashboard-kpis'+(metrics.counts.approvalUnknown?' has-unknown':'')}>{cards.map(([label,value,help,caption,tone])=><Kpi key={label} label={label} value={count(value)} percent={percentage(value,liveCounts?received.total:metrics.total)} help={help} caption={caption} tone={tone}/>)}</div>
   {/* <div className="dashboard-reconciliation"><b>{count(metrics.total)} total = {count(metrics.counts.existing)} entries already recorded in QuickBooks + {count(metrics.processed)} processed for new matching.</b>
