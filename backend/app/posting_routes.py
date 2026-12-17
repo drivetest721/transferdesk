@@ -14,6 +14,9 @@ class PlanRequest(BaseModel):
     candidate_id:str=Field(min_length=1,max_length=32)
     expected_version:int=Field(ge=1)
 
+class AutoRequest(PlanRequest):
+    distinct_transactions_confirmed:bool=False
+
 class LineChange(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     line_id:str=Field(min_length=1,max_length=80)
@@ -121,8 +124,13 @@ def create_plan(body:PlanRequest,request:Request):
     plan=build_plan(request.app.state.storage,body,user)
     return read_plan(request.app.state.storage,plan['id'])
 
+def confirm_nearby(operations,body):
+    from .services.posting_plans import nearby_message
+    nearby=[c for o in operations for c in o['evidence'].get('nearby',[])]
+    if nearby and not body.distinct_transactions_confirmed:raise HTTPException(409,nearby_message(nearby))
+
 @router.post('/auto')
-def post_approved_transfer(body:PlanRequest,request:Request):
+def post_approved_transfer(body:AutoRequest,request:Request):
     """Direct create for an unambiguous captured same-company transfer only."""
     actor=manager(request)
     storage=request.app.state.storage
@@ -152,6 +160,7 @@ def post_approved_transfer(body:PlanRequest,request:Request):
             or not all(str(s.get('bank_reference') or '').startswith('pending:') for s in statements)
             or any(not o['evidence']['complete'] or o['evidence']['candidates'] for o in operations)):
             raise HTTPException(409,'Direct intercompany posting requires two captured rows with the same date and complete ledger checks without possible existing entries in both companies.')
+        confirm_nearby(operations,body)
         choices=[]
         for operation in operations:
             label=pair['account_a'] if pair['company_a']==operation['company_id'] else pair['account_b']
@@ -164,20 +173,21 @@ def post_approved_transfer(body:PlanRequest,request:Request):
         configured=configure(storage,plan['id'],ConfigureRequest(expected_revision=plan['revision'],operations=choices,
             effective_dates={o['company_id']:statements[0]['date'] for o in operations},
             reason='Manager approved intercompany settlement using the saved Due from / Due to account mappings and complete ledger checks.',
-            identities_confirmed=True,absence_confirmed=True),actor)
+            identities_confirmed=True,absence_confirmed=True,distinct_transactions_confirmed=body.distinct_transactions_confirmed),actor)
         return execute(storage,configured['id'],ExecuteRequest(expected_revision=configured['revision'],confirmation_hash=configured['confirmation_hash']),actor)
     if (len(operations)!=1 or operations[0]['action']!='create-missing' or operations[0]['entity_type']!='Transfer'
         or not operations[0]['evidence']['complete'] or operations[0]['evidence']['candidates']
         or len(statements)!=2 or len({s['date'] for s in statements})!=1
         or not all(str(s.get('bank_reference') or '').startswith('pending:') for s in statements)):
         raise HTTPException(409,'Direct QBO posting requires two captured bank rows in one company, a single date, and a complete ledger check with no possible existing entry. Review this transfer separately.')
+    confirm_nearby(operations,body)
     operation=operations[0]
     configured=configure(storage,plan['id'],ConfigureRequest(expected_revision=plan['revision'],
         operations=[OperationChoice(company_id=operation['company_id'],mode='create')],
         effective_dates={operation['company_id']:statements[0]['date']},
         memo=(operation.get('payload') or {}).get('PrivateNote'),
         reason='Manager approved direct QBO Transfer after the complete ledger duplicate check.',
-        identities_confirmed=True,absence_confirmed=True),actor)
+        identities_confirmed=True,absence_confirmed=True,distinct_transactions_confirmed=body.distinct_transactions_confirmed),actor)
     return execute(storage,configured['id'],ExecuteRequest(expected_revision=configured['revision'],confirmation_hash=configured['confirmation_hash']),actor)
 
 @router.get('/{identifier}')

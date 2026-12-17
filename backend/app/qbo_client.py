@@ -138,8 +138,9 @@ def query_all(storage,company_id,entity,where):
 
 
 class WriteError(Exception):
-    def __init__(self,message,uncertain=False,correlation_id=None):
-        super().__init__(message);self.uncertain=uncertain;self.correlation_id=correlation_id
+    """rejected means QBO answered this request with a definite validation refusal."""
+    def __init__(self,message,uncertain=False,correlation_id=None,rejected=False):
+        super().__init__(message);self.uncertain=uncertain;self.correlation_id=correlation_id;self.rejected=rejected
 
 
 def write_enabled(environment):
@@ -185,7 +186,8 @@ def write(storage,company_id,entity,payload,request_id,expected_binding):
             codes=[]
             try:codes=[str(e.get('code',''))[:12] for e in response.json().get('Fault',{}).get('Error',[]) if isinstance(e,dict)]
             except (ValueError,TypeError,AttributeError):pass
-            raise WriteError('QBO rejected the operation'+(' (codes '+', '.join(codes)+')' if codes else '')+'. Refresh the preview for validation or SyncToken conflicts.',bool(set(codes)&{'600','630'}) or response.status_code<400,correlation)
+            uncertain=bool(set(codes)&{'600','630'}) or response.status_code<400
+            raise WriteError('QBO rejected the operation'+(' (codes '+', '.join(codes)+')' if codes else '')+'. Refresh the preview for validation or SyncToken conflicts.',uncertain,correlation,rejected=not uncertain)
         try:
             data=response.json();record=data[entity]
             if not isinstance(record,dict) or not record.get('Id') or record.get('SyncToken') is None or data.get('Fault'):raise ValueError()

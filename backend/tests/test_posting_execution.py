@@ -645,3 +645,98 @@ def test_direct_post_blocks_existing_qbo_entry(execution):
     records['Transfer']=[transfer()]
     response=client.post('/api/qbo/posting-plans/auto',json=body)
     assert response.status_code==409 and not writes
+
+
+def mark_captured(posting):
+    client,body=posting[:2]
+    with client.app.state.storage.connection() as db:
+        for index,row in enumerate(list(db.sa.execute(select(observations).where(observations.c.run_id==body['run_id'])).mappings())):
+            value=json.loads(row['data']);value['pending_observation']={'source_pending_id':f'captured-{index}','accept_type':'ADD'}
+            db.sa.execute(observations.update().where(observations.c.id==row['id']).values(data=json.dumps(value)))
+
+
+def opposing_journal(operation,identifier='70',day='2026-06-10'):
+    return {'Id':identifier,'SyncToken':'1','TxnDate':day,'CurrencyRef':{'value':'USD'},'Line':[
+        {'Id':str(i),'Amount':abs(amount)/100,'DetailType':'JournalEntryLineDetail','JournalEntryLineDetail':{'PostingType':'Debit' if amount>0 else 'Credit','AccountRef':{'value':key}}}
+        for i,(key,amount) in enumerate(operation['expected_effects'].items())]}
+
+
+def test_similar_transfer_days_away_needs_explicit_confirmation(execution):
+    posting,_,_,writes,_=execution;client,body,records,calls,*_=posting;mark_captured(posting)
+    records['Transfer']=[transfer(TxnDate='2026-06-07')]
+    response=client.post('/api/qbo/posting-plans/auto',json=body)
+    assert response.status_code==409 and 'Transfer #7 dated 2026-06-07' in response.text and not writes
+    assert any("TxnDate >= '2026-05-31' AND TxnDate <= '2026-06-20'" in where for _,entity,where in calls if entity=='Transfer')
+    response=client.post('/api/qbo/posting-plans/auto',json={**body,'distinct_transactions_confirmed':True})
+    assert response.status_code==200,response.text
+    assert response.json()['status']=='posted' and len(writes)==1
+
+
+def test_distinct_confirmation_never_overrides_an_entry_in_the_matching_window(execution):
+    posting,_,_,writes,_=execution;client,body,records,*_=posting;mark_captured(posting)
+    records['Transfer']=[transfer(TxnDate='2026-06-11')]
+    response=client.post('/api/qbo/posting-plans/auto',json={**body,'distinct_transactions_confirmed':True})
+    assert response.status_code==409 and not writes
+
+
+def test_ordinary_equal_payment_days_away_does_not_block(execution):
+    posting,_,_,writes,_=execution;client,body,records,*_=posting;mark_captured(posting)
+    records['Purchase']=[{'Id':'9','SyncToken':'1','TxnDate':'2026-06-05','TotalAmt':900,'AccountRef':{'value':'31'}}]
+    response=client.post('/api/qbo/posting-plans/auto',json=body)
+    assert response.status_code==200 and response.json()['status']=='posted' and len(writes)==1
+
+
+def test_reviewed_preview_also_requires_confirmation_of_similar_transfers(execution):
+    posting,_,_,writes,_=execution;posting[2]['Transfer']=[transfer(TxnDate='2026-06-05')]
+    plan=prepare(posting);assert plan['operations'][0]['evidence']['nearby'][0]['qbo_id']=='7'
+    options={'expected_revision':plan['revision'],'operations':[{'company_id':posting[4]['id'],'mode':'create'}],
+        'source_references':{s['source_id']:'BANK-'+str(i) for i,s in enumerate(plan['statement_dates'])},
+        'reason':'Verified bank references.','identities_confirmed':True,'absence_confirmed':True}
+    assert posting[0].post('/api/qbo/posting-plans/'+plan['id']+'/configure',json=options).status_code==409
+    saved,_=configure(execution,plan,distinct_transactions_confirmed=True)
+    assert execute(execution,saved).json()['status']=='posted' and len(writes)==1
+
+
+def test_intercompany_similar_settlement_days_away_is_detected(execution):
+    posting,_,books,writes,_=execution;choices,_=intercompany(execution)
+    plan,_=configure(execution,operations=choices);operation=plan['operations'][0]
+    books[(operation['realm_id'],'JournalEntry','70')]=opposing_journal(operation,day='2026-06-04')
+    response=execute(execution,plan)
+    assert response.status_code==409 and 'ledger changed' in response.text and not writes
+
+
+@pytest.mark.parametrize('blocked',[0,1])
+def test_intercompany_writes_nothing_when_either_company_fails_its_check(execution,blocked):
+    posting,_,books,writes,_=execution;choices,_=intercompany(execution)
+    plan,_=configure(execution,operations=choices);operation=plan['operations'][blocked]
+    books[(operation['realm_id'],'JournalEntry','70')]=opposing_journal(operation)
+    response=execute(execution,plan)
+    assert response.status_code==409 and not writes
+    saved=posting[0].get('/api/qbo/posting-plans/'+plan['id']).json()
+    assert saved['status']=='ready' and [o['status'] for o in saved['operations']]==['planned','planned']
+
+
+def test_unknown_outcome_stays_recoverable_when_a_retry_is_rate_limited(execution,monkeypatch):
+    posting,state,books,writes,_=execution;client=posting[0];plan,_=configure(execution);state['lose_response']=True
+    assert execute(execution,plan).json()['status']=='uncertain'
+    with monkeypatch.context() as limited:
+        limited.setattr('httpx.post',lambda *a,**k:httpx.Response(429,headers={'Retry-After':'60'}))
+        result=execute(execution,plan,retry=True).json()
+    assert result['status']=='uncertain' and 'may already exist' in result['operations'][0]['last_error']
+    assert client.post('/api/qbo/posting-plans/'+plan['id']+'/discard',json={'expected_revision':plan['revision'],'reason':'Try to discard this posting.'}).status_code==409
+    assert execute(execution,plan,retry=True).json()['status']=='posted' and len(writes)==1
+
+
+@pytest.mark.parametrize('reached_qbo',[True,False])
+def test_rejected_retry_is_failed_only_when_the_earlier_entry_is_absent(execution,monkeypatch,reached_qbo):
+    posting,state,books,writes,_=execution;plan,_=configure(execution)
+    if reached_qbo:
+        state['lose_response']=True;assert execute(execution,plan).json()['status']=='uncertain'
+    else:
+        def unreachable(*args,**kwargs):raise httpx.ConnectError('No connection')
+        with monkeypatch.context() as offline:
+            offline.setattr('httpx.post',unreachable)
+            assert execute(execution,plan).json()['status']=='uncertain'
+    state['reject_realm']='123456'
+    result=execute(execution,plan,retry=True).json()
+    assert result['status']==('uncertain' if reached_qbo else 'failed') and len(writes)==int(reached_qbo)

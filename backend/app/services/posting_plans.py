@@ -14,7 +14,7 @@ import uuid
 from fastapi import HTTPException
 from sqlalchemy import select
 from .. import qbo_client as api
-from ..database import (posting_intents,posting_operations,posting_source_links,
+from ..database import (posting_intents,posting_operations,posting_source_links,posting_receipts,
                         companies,accounts,customers,qbo_bank_links,qbo_connections,reviews,workspace_preferences)
 from ..storage import now
 from ..audit import event
@@ -112,15 +112,37 @@ def approval_context(storage,body,user):
     return row,review,legs,bindings,approval
 
 
+NEAR_DAYS=2      # Same window as bank matching: any equal bank effect is a candidate.
+NEARBY_DAYS=10   # Wider search: only entries that look like this same transfer.
+DUE_TYPES=('Other Current Asset','Other Current Liability','OtherCurrentAsset','OtherCurrentLiability')
+
+
+def looks_like_this_transfer(entity,record,own,matching_accounts,account_types,intercompany):
+    """Keep ordinary equal payments outside the matching window out of the way."""
+    banks={t['qbo_account_id'] for t in own}
+    if not intercompany:return matching_accounts==banks
+    from .posting_execution import effects
+    try:others=set(effects(entity,record))-banks
+    except (HTTPException,KeyError,InvalidOperation):return False
+    return any(account_types.get(account) in DUE_TYPES for account in others)
+
+
+def nearby_message(nearby):
+    found=', '.join(f"{c['entity_type']} #{c['qbo_id']} dated {c['date']}" for c in nearby[:5])
+    return ('QuickBooks already has a similar transfer for this amount a few days away: '+found+
+            '. If it is the same transfer, match the bank items to it in QuickBooks. Post only after confirming that these are different transfers.')
+
+
 def preflight(storage,binding,legs,review,home_currency=None,accounting_date=None):
     """Every entity/page must complete. Possible duplicates are never absence."""
     own=[t for t in legs if t['company_id']==binding['company_id']]
     ids={t['qbo_account_id'] for t in own}
     dates=[date.fromisoformat(t['date']) for t in legs]
     if accounting_date:dates.append(date.fromisoformat(accounting_date))
-    first=min(dates)-timedelta(days=2)
-    last=max(dates)+timedelta(days=2)
-    evidence={'checked_at':now(),'date_from':str(first),'date_to':str(last),'entities':{},'complete':False,'candidates':[]}
+    near_first=min(dates)-timedelta(days=NEAR_DAYS);near_last=max(dates)+timedelta(days=NEAR_DAYS)
+    first=min(dates)-timedelta(days=NEARBY_DAYS);last=max(dates)+timedelta(days=NEARBY_DAYS)
+    intercompany=len({t['company_id'] for t in legs})>1
+    evidence={'checked_at':now(),'date_from':str(first),'date_to':str(last),'entities':{},'complete':False,'candidates':[],'nearby':[]}
     op={**binding,'action':'blocked','status':'planned','entity_type':'Transfer' if len({t['company_id'] for t in legs})==1 else 'JournalEntry',
         'payload':None,'blockers':[],'evidence':evidence}
     try:
@@ -134,7 +156,11 @@ def preflight(storage,binding,legs,review,home_currency=None,accounting_date=Non
                 raise HTTPException(409,'A mapped QBO bank is missing, inactive or no longer a bank account.')
             if (bank.get('CurrencyRef') or {}).get('value',home_currency)!=leg['currency']:
                 raise HTTPException(409,'Confirm the live QBO bank currency; unknown or changed currencies block posting.')
-        matches=[]
+        account_types={key:value.get('AccountType') for key,value in banks.items()}
+        with storage.connection() as db:
+            attributed={(r['entity_type'],r['qbo_id']) for r in db.sa.execute(select(posting_receipts.c.entity_type,posting_receipts.c.qbo_id).where(
+                posting_receipts.c.environment==binding['environment'],posting_receipts.c.realm_id==binding['realm_id'])).mappings()}
+        matches=[];nearby=[]
         for entity in api.ENTITIES:
             records=api.query_all(storage,binding['company_id'],entity,f"TxnDate >= '{first}' AND TxnDate <= '{last}'")
             evidence['entities'][entity]=len(records)
@@ -157,8 +183,11 @@ def preflight(storage,binding,legs,review,home_currency=None,accounting_date=Non
                 candidate={'entity_type':entity,'qbo_id':str(record['Id']),'sync_token':str(record['SyncToken']),
                            'date':record.get('TxnDate'),'currency':currency,'accounting_effect_matches':exact,
                            'legs':[{k:n[k] for k in ('qbo_account_id','amount','qbo_line_id')} for n in relevant]}
-                matches.append(candidate)
-        evidence.update(complete=True,candidates=matches)
+                if near_first<=record_date<=near_last:matches.append(candidate)
+                # A verified receipt already ties that entry to other bank items.
+                elif ((entity,candidate['qbo_id']) not in attributed
+                      and looks_like_this_transfer(entity,record,own,matching_accounts,account_types,intercompany)):nearby.append(candidate)
+        evidence.update(complete=True,candidates=matches,nearby=nearby)
         if len(own)==2 and len({t['company_id'] for t in legs})==1 and sum(t['cents'] for t in own)==0:
             if len({t['date'] for t in own})>1:
                 op['blockers'].append('The bank dates differ. An accountant must choose an effective date and confirm the transfer-in-transit treatment.')
@@ -282,7 +311,6 @@ def read_plan(storage,identifier):
     if not plan['approval_current'] and plan['status'] in ('ready','preview','blocked'):plan['status']='stale'
     for operation in plan.get('operations',[]):operation.pop('baseline',None)
     if plan.get('confirmation_hash'):
-        from ..database import posting_receipts
         with storage.connection() as db:
             current={r['id']:dict(r) for r in db.sa.execute(select(posting_operations).where(posting_operations.c.id.in_([o['id'] for o in plan['operations']]))).mappings()}
             receipts={r['operation_id']:{**json.loads(r['data']),'kind':r['kind'],'verified_at':r['verified_at']} for r in db.sa.execute(select(posting_receipts).where(posting_receipts.c.intent_id==identifier)).mappings()}

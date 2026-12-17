@@ -17,7 +17,7 @@ from ..database import (posting_intents,posting_operations,posting_attempts,post
 from ..storage import now
 from ..audit import event
 from ..preferences import workspace,DEFAULT_POLICY
-from .posting_plans import approval_context,preflight,encoded,digest,cents,read_plan
+from .posting_plans import approval_context,preflight,encoded,digest,cents,read_plan,nearby_message,DUE_TYPES
 
 
 def require(condition,message,status=409):
@@ -133,7 +133,7 @@ def desired_operation(storage,binding,legs,review,choice,options,is_group,intent
         require(bool(due),'Choose the verified QBO Due to / Due from account ID for each company.')
         live=api.query_all(storage,binding['company_id'],'Account','Active = true')
         account=next((a for a in live if str(a.get('Id'))==due),None)
-        require(account is not None and account.get('Active') is True and account.get('AccountType') in ('Other Current Asset','Other Current Liability','OtherCurrentAsset','OtherCurrentLiability'),'Choose an active Due to / Due from asset or liability account in this company.')
+        require(account is not None and account.get('Active') is True and account.get('AccountType') in DUE_TYPES,'Choose an active Due to / Due from asset or liability account in this company.')
         require((account.get('CurrencyRef') or {}).get('value',home)==own[0]['currency'],'Due-account currency is unknown or conflicts with the banks.')
         require(due not in {t['qbo_account_id'] for t in own},'A Due account cannot be a source bank.')
         check['evidence']['account_labels'][due]=account.get('Name',due)
@@ -159,6 +159,8 @@ def desired_operation(storage,binding,legs,review,choice,options,is_group,intent
             require(options.distinct_transactions_confirmed and all(reserved.get((c['entity_type'],c['qbo_id'])) not in (None,intent_id) for c in candidates),
                     'Possible existing ledger entries must be resolved before a create. Equal-looking distinct entries require verified attribution of the prior entries and explicit identity confirmation.')
             for candidate in candidates:candidate['reserved_other_entry']=True
+        nearby=check['evidence']['nearby']
+        require(not nearby or options.distinct_transactions_confirmed,nearby_message(nearby))
         require(options.absence_confirmed,'Confirm the completed ledger search and absence of a corresponding entry.')
     else:
         require(bool(choice.qbo_id) and bool(choice.entity_type),'Select the existing QBO entry to link or correct.')
@@ -384,13 +386,49 @@ def execution_policy(storage,plan,user):
     return legs,bindings
 
 
+def check_before_write(storage,binding,legs,saved,operation):
+    """Read-only checks an unstarted operation must pass immediately before writing."""
+    close,home=preferences(storage,saved['company_id'])
+    require(operation['action']=='link' or not close or operation['accounting_date']>close,'QuickBooks books closed after the preview.')
+    check=preflight(storage,binding,legs,{},home_currency=home,accounting_date=operation['accounting_date'])
+    require(check['evidence']['complete'],'Ledger preflight is incomplete; execution is blocked.')
+    require(entries(check['evidence'])==entries(operation['evidence']),'QBO ledger changed after the preview. Refresh before posting.')
+    require(operation['action']!='create' or entries(check['evidence'],'nearby')<=entries(operation['evidence'],'nearby'),'QBO ledger changed after the preview. Refresh before posting.')
+    if operation['baseline']:
+        live=entity_read(storage,saved['company_id'],operation['entity_type'],str(operation['baseline']['Id']))
+        require(digest(live)==operation['baseline_hash'],'The existing entry or SyncToken changed. Refresh the correction preview.')
+
+
+def entries(evidence,kind='candidates'):
+    return {(c['entity_type'],c['qbo_id'],c['sync_token']) for c in evidence.get(kind,[])}
+
+
+def earlier_attempt_absent(storage,binding,legs,saved,operation):
+    """Prove an earlier unknown attempt left no trace before calling it failed."""
+    try:
+        if operation['baseline']:
+            live=entity_read(storage,saved['company_id'],operation['entity_type'],str(operation['baseline']['Id']))
+            return digest(live)==operation['baseline_hash']
+        _,home=preferences(storage,saved['company_id'])
+        evidence=preflight(storage,binding,legs,{},home_currency=home,accounting_date=operation['accounting_date'])['evidence']
+        return evidence['complete'] and entries(evidence)<=entries(operation['evidence'])
+    except Exception:return False
+
+
 def execute(storage,identifier,body,user):
     plan=read_plan(storage,identifier)
     require(plan.get('candidate_id') and plan.get('confirmation_hash'),'Configure the accounting operations first.')
     require(body.expected_revision==plan['revision'] and body.confirmation_hash==plan['confirmation_hash'],'The accounting preview changed. Refresh before confirming.')
     legs,bindings=execution_policy(storage,plan,user)
     require(all(o.get('status')=='confirmed' or o['action']=='link' or o.get('verification_only') or api.write_enabled(o['environment']) for o in plan['operations']),'QBO writes are disabled for an affected environment. Configure the server write guards first.',403)
-    for original in plan['operations']:
+    with storage.connection() as db:
+        unstarted=[dict(r) for r in db.sa.execute(select(posting_operations).where(posting_operations.c.id.in_([o['id'] for o in plan['operations']]))).mappings()]
+    # Two QBO companies cannot commit together, so every company must pass its
+    # checks before the first one is written. Recovery of a started plan skips this.
+    checked_together=len(unstarted)>1 and all(r['status'] in ('planned','failed') for r in unstarted)
+    if checked_together:
+        for saved in unstarted:check_before_write(storage,bindings[saved['company_id']],legs,saved,json.loads(saved['data']))
+    for position,original in enumerate(plan['operations']):
         execution_policy(storage,plan,user)
         # Confirmed operations are never repeated, even after another realm failed.
         with storage.connection() as db:
@@ -406,16 +444,11 @@ def execute(storage,identifier,body,user):
         # Fresh preflight before each unstarted operation. A retry replays the
         # original write and verifies it instead of proposing another create.
         if saved['status'] in ('planned','failed'):
-            close,home=preferences(storage,saved['company_id'])
-            require(operation['action']=='link' or not close or operation['accounting_date']>close,'QuickBooks books closed after the preview.')
-            check=preflight(storage,bindings[saved['company_id']],legs,{},home_currency=home,accounting_date=operation['accounting_date'])
-            require(check['evidence']['complete'],'Ledger preflight is incomplete; execution is blocked.')
-            before={(c['entity_type'],c['qbo_id'],c['sync_token']) for c in operation['evidence']['candidates']}
-            after={(c['entity_type'],c['qbo_id'],c['sync_token']) for c in check['evidence']['candidates']}
-            require(before==after,'QBO ledger changed after the preview. Refresh before posting.')
-            if operation['baseline']:
-                live=entity_read(storage,saved['company_id'],operation['entity_type'],str(operation['baseline']['Id']))
-                require(digest(live)==operation['baseline_hash'],'The existing entry or SyncToken changed. Refresh the correction preview.')
+            if not (checked_together and position==0):
+                try:check_before_write(storage,bindings[saved['company_id']],legs,saved,operation)
+                except HTTPException:
+                    if position:refresh_status(storage,identifier)  # Show the first company's saved result.
+                    raise
         claim=uuid.uuid4().hex;realm_key=digest([saved['environment'],saved['realm_id']]);started=now()
         with storage.connection(immediate=True) as db:
             storage.lock_admin(db);storage.lock_run(db,plan['run_id'])
@@ -450,6 +483,11 @@ def execute(storage,identifier,body,user):
             verify_record(operation,record,operation['action']=='link')
         except api.WriteError as exc:
             outcome='uncertain' if exc.uncertain else 'failed';error=str(exc);correlation=exc.correlation_id
+            # This refusal describes only the retry. The earlier attempt may have
+            # reached QBO, so it keeps its recovery state unless proven absent.
+            if outcome=='failed' and saved['status'] in ('uncertain','executing') and not (
+                    exc.rejected and earlier_attempt_absent(storage,bindings[saved['company_id']],legs,saved,operation)):
+                outcome='uncertain';error+=' The earlier attempt may already exist in QuickBooks, so it still needs recovery.'
         except HTTPException as exc:
             outcome='failed' if operation['action']=='link' else 'uncertain';error=str(exc.detail)
         except Exception:
