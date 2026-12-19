@@ -107,3 +107,13 @@ test('selected-period savings reconcile credited approvals and the selected runt
  assert.equal(slow.saved,-370);
  for(const timing of [null,{processing_seconds:-1},{processing_seconds:Infinity}])assert.equal(timeEstimate(selected,all,timing,120,20).saved,null);
 });
+
+test('monthly chart hides approved and posted entries and recounts its totals',async()=>{
+ const {visibleChartActivity}=await import('./processingMetrics.js');
+ const entry=(bucket,account,date)=>({bucket,source:{account,date}});
+ const chart=visibleChartActivity({entries:[entry('posted','1','2026-06-01'),entry('approvedUnchanged','2','2026-05-01'),entry('suggestions','1','2026-06-02')],
+  banks:[{account:'1',total:2},{account:'2',total:1}],months:[{month:'2026-05',total:1},{month:'2026-06',total:2}]});
+ assert.deepEqual(chart.entries.map(e=>e.bucket),['suggestions']);
+ assert.deepEqual(chart.banks,[{account:'1',total:1}]);
+ assert.deepEqual(chart.months,[{month:'2026-06',total:1}]);
+});

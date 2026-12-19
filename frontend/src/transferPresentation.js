@@ -26,8 +26,22 @@ export function transferState(group,decisions){
  if(group.source.existingMapped===true)return 'existing';
  return category(group.source);
 }
-export const TRANSFER_TILE_ORDER=['ready','approved','posted','suggested','held','low_review'];
+// Temporarily hidden: approved, posted and held. Restore the full list when requested:
+// export const TRANSFER_TILE_ORDER=['ready','approved','posted','suggested','held','low_review'];
+export const TRANSFER_TILE_ORDER=['ready','suggested','low_review'];
 export const transferLabels={partial:'QBO posting needs attention',ready:'Ready for approval',matched:'Ready for approval',suggested:'Needs review',low_review:'Manual action needed',held:'Held for review (held for > 3 working days)',manual:'Held for review (held for > 3 working days)',missing:'No matching bank entry',approved:'Approved but not posted',posted:'Posted to QBO',existing:'Existing QBO entry verified',excluded:'Not a transfer'};
+// The status shown on a Transfers row or drawer title; '' means it is hidden for now.
+// An unfinished QBO posting stays visible so that it can still be recovered.
+// To restore every status, return transferLabels[state].
+export function visibleStateLabel(state){
+ if(state==='missing')return transferLabels.low_review; // Counted in the same tile.
+ return ['matched','suggested','low_review','partial'].includes(state)?transferLabels[state]:'';
+}
+// Saved landing views and older links may name a view that is no longer offered.
+export function offeredView(status){
+ const view={matched:'ready',missing:'low_review'}[status]||status;
+ return TRANSFER_TILE_ORDER.includes(view)?view:'all';
+}
 export const transferTileDescriptions={ready:'High Confidence 95% +',suggested:'Low Confidence 75% to 95%',low_review:'No Confidence Less than 75%'};
 export function qboPostingLabel(posting){
  if(!posting)return 'Not posted to QBO';
@@ -60,6 +74,14 @@ export function transferLegs(row){
  if(row.groupReconciliation){const group=row.groupReconciliation,opposite=row.amount<0?group.incoming:group.outgoing;const summary={company:opposite[0].company,account:`Group (${opposite.length} entries)`,date:opposite[0].date,amount:row.amount<0?group.total:-group.total,description:'Balanced group; no individual row assignment'};return row.amount<0?{out:source,in:summary}:{out:summary,in:source};}
  const counterpart=row.otherAmount==null?null:{company:row.otherCompany,account:row.otherAccount,date:row.otherDate,amount:row.otherAmount,description:row.otherDescription};
  return {out:source.amount<0?source:counterpart,in:source.amount>0?source:counterpart};
+}
+// The row the Transfers table shows: the reviewed candidate, otherwise the engine's first choice.
+export function shownRow(group,decisions){return group.options.find(r=>r.id===decisions[group.id]?.candidate_id)||group.source;}
+// From is the company money leaves, To the company receiving it. The server export applies the same rule.
+export function matchesCompanies(row,from,to){const legs=transferLegs(row);return (!from||legs.out?.company===from)&&(!to||legs.in?.company===to);}
+export function companyOptions(groups,decisions,registry,side){
+ const codes=new Set(groups.map(g=>transferLegs(shownRow(g,decisions))[side]?.company).filter(Boolean));
+ return [...codes].map(code=>({value:code,label:registry.companies.find(c=>c.code===code)?.pseudoname||code})).sort((a,b)=>a.label.localeCompare(b.label));
 }
 export function absoluteMoney(amount){return Math.abs(amount||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 export function currencyTotals(groups,registry){

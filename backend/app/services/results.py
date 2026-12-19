@@ -54,6 +54,22 @@ def matches_account(row,account):
     return str(row.get('account'))==suffix and (not separator or row.get('company')==company)
 
 
+def matches_companies(row,from_company='',to_company=''):
+    """From is the company money leaves, To the one receiving it, as the Transfers table shows."""
+    if not from_company and not to_company:return True
+    own=row.get('company');group=row.get('groupReconciliation');outgoing=(row.get('amount') or 0)<0
+    if group:other=group['incoming' if outgoing else 'outgoing'][0]['company']
+    else:other=row.get('otherCompany') if row.get('otherAmount') is not None else None
+    sender,receiver=(own,other) if outgoing else (other,own)
+    return (not from_company or sender==from_company) and (not to_company or receiver==to_company)
+
+
+def shown_row(group,reviews):
+    """The reviewed candidate, otherwise the engine's first choice."""
+    chosen=(reviews.get(group['id']) or {}).get('candidate_id')
+    return next((r for r in group['options'] if r['id']==chosen),group['source'])
+
+
 def amount_text(amount):
     """Amounts as stored and as displayed, so 1500, 1500.00 and 1,500.00 all match."""
     if amount is None:return ''

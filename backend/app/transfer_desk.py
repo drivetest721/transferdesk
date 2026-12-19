@@ -7,7 +7,7 @@ from sqlalchemy import select
 from .database import runs,review_history
 from .registry import list_registry
 from .bank_exceptions import flagged_result
-from .services.results import transaction_groups,count_breakdown,matches_account,search_text
+from .services.results import transaction_groups,count_breakdown,matches_account,matches_companies,shown_row,search_text
 from .engine.downloads import result_workbook
 from fastapi.responses import Response
 
@@ -126,7 +126,7 @@ def transfers(request:Request,customer_id:str=Query(min_length=1),company:str=''
 
 
 @router.get('/export.xlsx')
-def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany','Unclassified']|None=None,review_status:Literal['all','ready','matched','approved','posted','existing','partial','suggested','low_review','held','missing','manual','excluded']='all',query:str='',account:str='',date_from:date|None=None,date_to:date|None=None):
+def export_transfers(request:Request,customer_id:str=Query(min_length=1),company:str='',kind:Literal['Interbank','Intercompany','Unclassified']|None=None,review_status:Literal['all','ready','matched','approved','posted','existing','partial','suggested','low_review','held','missing','manual','excluded']='all',query:str='',account:str='',from_company:str='',to_company:str='',date_from:date|None=None,date_to:date|None=None):
     if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
     data=saved_transfers(request.app.state.storage,customer_id,company,capture_state=current_captures(request,customer_id,company))
     rows=[];reviews={}
@@ -139,6 +139,7 @@ def export_transfers(request:Request,customer_id:str=Query(min_length=1),company
         if review_status=='low_review' and state not in ('low_review','missing'):continue
         if review_status not in ('all','ready','approved','manual','low_review') and state!=review_status:continue
         if kind and source['kind']!=kind or account and not matches_account(source,account):continue
+        if not matches_companies(shown_row(group,data['reviews']),from_company,to_company):continue
         if date_from and source['date']<date_from.isoformat() or date_to and source['date']>date_to.isoformat():continue
         if query and not any(query.strip().casefold() in search_text(r) for r in group['options']):continue
         for row in group['options']:rows.append({**row,'sourceId':group['id']})

@@ -57,11 +57,12 @@ const assert=require('assert'),fs=require('fs'),path=require('path');
  const reviewed=await evaluate("(async()=>Object.values((await(await fetch('http://127.0.0.1:8012/api/runs/'+window.cycle.run+'/reviews',{credentials:'include'})).json()).items).some(item=>item.decision==='Reviewed'))()");assert(reviewed);
  const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(output,'transfers-completed.png'),Buffer.from(shot.data,'base64'));
  await click('Download Excel');for(let i=0;i<100&&!fs.existsSync(path.join(output,'Transfer_Review.xlsx'));i++)await new Promise(resolve=>setTimeout(resolve,100));assert(fs.existsSync(path.join(output,'Transfer_Review.xlsx')));
- const previousOrigin=await evaluate('performance.timeOrigin');await send('Page.reload');await wait(`performance.timeOrigin!==${previousOrigin}&&document.readyState==='complete'&&!!document.querySelector('.transfer-desk-page')&&!document.querySelector('.guide[role=status]')&&document.querySelectorAll('.transfer-desk-page .panel tbody tr').length>1`);await select('Kind of transfer','Intercompany');await wait("document.querySelector('.transfer-desk-page .panel').textContent.includes('Approved')");
+ const previousOrigin=await evaluate('performance.timeOrigin');await send('Page.reload');await wait(`performance.timeOrigin!==${previousOrigin}&&document.readyState==='complete'&&!!document.querySelector('.transfer-desk-page')&&!document.querySelector('.guide[role=status]')&&document.querySelectorAll('.transfer-desk-page .panel tbody tr').length>1`);await select('Kind of transfer','Intercompany');await wait("[...document.querySelectorAll('.transfer-row-action')].some(button=>button.textContent==='View')");
  console.log('PASS one-click upload -> real scan -> worker -> Transfers; exact/suggested/ambiguous/missing pairs; review; Excel; reload persistence.');
  await evaluate("location.hash='dashboard'");await wait("!!document.querySelector('.dashboard-kpis')");
  assert.equal(await evaluate("document.body.textContent.includes('View demo data')||document.body.textContent.includes('Use real data')"),false);
- assert(await evaluate("document.querySelector('.dashboard-kpis').textContent.includes('Approved without changes')"));
+ // Restore when the approved cards return: includes('Approved without changes')
+ assert(await evaluate("document.querySelector('.dashboard-kpis').textContent.includes('Entries checked for matching')"));
  console.log('PASS dashboard reads saved approvals and results with no production demo mode.');
  await evaluate("location.hash='transfers'");await wait("!!document.querySelector('.transfer-desk-page')");
  await select('Kind of transfer','Interbank');await evaluate("window.cycle=JSON.parse(localStorage.getItem('qbo-cycle-fixture'));location.hash='import'");await wait("!!document.querySelector('.import-panel')");

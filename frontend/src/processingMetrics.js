@@ -42,6 +42,17 @@ export function captureActivity(items,range={},allCompanies=false){
  return {entries,banks,months};
 }
 
+// Temporarily hidden from the monthly chart; the dashboard counts still include them.
+// To restore them, empty this list: export const HIDDEN_CHART_BUCKETS=[];
+export const HIDDEN_CHART_BUCKETS=['posted','approvedUnchanged','approvedWithInput','approvalUnknown'];
+export function visibleChartActivity(chart){
+ const entries=chart.entries.filter(e=>!HIDDEN_CHART_BUCKETS.includes(e.bucket));
+ const count=matches=>entries.filter(matches).length;
+ return {entries,
+  banks:chart.banks.map(b=>({...b,total:count(e=>String(e.source.account||'Unknown')===b.account)})).filter(b=>b.total),
+  months:chart.months.map(m=>({...m,total:count(e=>e.source.date?.startsWith(m.month))})).filter(m=>m.total)};
+}
+
 export const isAlreadyMapped=row=>(row.qboPosting?.source_status||row.qboPosting?.status)==='linked'&&row.qboPosting.receipts?.length>0||row.existingMapped===true||/^Existing QBO match corroborated/i.test(row.originalStatus||row.status||'');
 
 export function processingMetrics(groups,reviews={},unclassified=[],month='',history=[]){

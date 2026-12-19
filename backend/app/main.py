@@ -44,7 +44,7 @@ from .engine.downloads import result_workbook
 from .services.imports import MAX_FILE_BYTES, MAX_BATCH_BYTES, validate_batch, public_batch, readable_errors
 from .services.jobs import enqueue, public_run
 from .services.reviews import save_review, ReviewConflict
-from .services.results import transaction_groups,count_breakdown
+from .services.results import transaction_groups,count_breakdown,matches_companies,shown_row
 
 PROJECT_ROOT=Path(__file__).resolve().parents[2]
 
@@ -313,7 +313,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     def export(identifier:str,kind:Literal['Interbank','Intercompany','Unclassified']|None=None,status:Literal['all','matched','suggested','low_review','held','missing','manual']|None=None,
                query:str='',account:str|None=None,month:str|None=None,decisions_only:bool=False,
                review_status:Literal['all','ready','matched','suggested','low_review','held','missing','manual','approved','posted','existing','partial','excluded']|None=None,
-               date_from:calendar_date|None=None,date_to:calendar_date|None=None):
+               from_company:str='',to_company:str='',date_from:calendar_date|None=None,date_to:calendar_date|None=None):
         result=flagged_result(storage,storage.result(run_or_404(identifier,True)))
         if date_from and date_to and date_from>date_to:raise HTTPException(422,'Start date must be before end date')
         decisions=storage.reviews(identifier)
@@ -331,7 +331,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
                 if review_status=='low_review':return state in ('low_review','missing')
                 return state!='excluded' if review_status=='all' else state=='matched' if review_status=='ready' else state==review_status
             groups=[g for g in groups if included(g)]
-        rows=[r for g in groups if (not date_from or g['source']['date']>=date_from.isoformat()) and (not date_to or g['source']['date']<=date_to.isoformat()) for r in g['options']]
+        rows=[r for g in groups if matches_companies(shown_row(g,decisions),from_company,to_company) and (not date_from or g['source']['date']>=date_from.isoformat()) and (not date_to or g['source']['date']<=date_to.isoformat()) for r in g['options']]
         body=result_workbook(rows,decisions,decisions_only)
         from .audit import event
         with storage.connection() as db:event(db,'excel.exported','run',identifier,details={'rows':len(rows),'decisions_only':decisions_only})

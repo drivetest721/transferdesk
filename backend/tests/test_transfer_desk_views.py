@@ -34,6 +34,10 @@ def test_excel_tracks_review_state_and_date_filters(client):
         return list(openpyxl.load_workbook(BytesIO(response.content))['Intercompany'].values)
     assert len(rows(review_status='approved'))==2
     assert len(rows(review_status='ready'))==1  # Approved is a separate queue.
+    row=group['source'];out,into=(row['company'],row['otherCompany']) if row['amount']<0 else (row['otherCompany'],row['company'])
+    assert len(rows(from_company=out,to_company=into))==2
+    assert len(rows(from_company=into))==1  # Direction matters, not just membership.
+    assert len(rows(to_company=out))==1
     assert len(rows(review_status='posted'))==1
     assert len(rows(review_status='missing'))==1
     assert len(rows(review_status='approved',date_from='2026-06-11'))==1

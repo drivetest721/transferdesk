@@ -2,7 +2,8 @@
 .transfer-page-actions,.transfer-date-range { display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap; }
 .transfer-page-actions { justify-content:space-between; }
 .transfer-date-range label { display:grid;gap:5px;font-size:14px; }
-.transfer-status-cards { display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px; }
+/* Restore repeat(6,minmax(0,1fr)) when the hidden approved, posted and held tiles return. */
+.transfer-status-cards { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px; }
 .transfer-status-card { display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;border:1px solid var(--line);border-bottom:4px solid var(--state-color);background:#fff;border-radius:4px;padding:16px;color:#30383f; }
 .transfer-status-card.selected { outline:1px solid var(--state-color);background:var(--state-bg); }
 .transfer-status-card>span { font-weight:650; }
@@ -135,7 +136,8 @@ dialog.transfer-side-drawer[open] { display:flex;flex-direction:column;overflow:
 #transfer-header-filters { display:contents; }
 .page-head-actions button { white-space:nowrap; }
 .transfer-desk-page .unified-table-toolbar { padding:12px 16px;border-bottom:1px solid var(--line); }
-.transfer-unified-filters { display:grid;grid-template-columns:minmax(220px,1.3fr) minmax(170px,1fr) minmax(190px,1fr) minmax(195px,1fr) auto;align-items:center;gap:10px; }
+.transfer-unified-filters { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:10px; }
+.transfer-unified-filters>.button { justify-self:start; }
 .transfer-unified-filters>input,.transfer-unified-filters>.custom-select { min-width:0;width:100%;max-width:none; }
 .transfer-desk-page .table-summary-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line); }
 .transfer-table-summary { display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px; }
@@ -180,7 +182,7 @@ dialog.transfer-side-drawer[open] { display:flex;flex-direction:column;overflow:
 .sidebar-collapsed .release-short { display:block;font-size:12px;text-align:center; }
 body:has(.sidebar-collapsed) .keyboard-help-button { width:40px;left:16px;padding:4px;font-size:0; }
 body:has(.sidebar-collapsed) .keyboard-help-button::before { content:'\2328';font-size:20px;line-height:1; }
-@media(max-width:1150px){.transfer-unified-filters{grid-template-columns:minmax(200px,1.3fr) repeat(3,minmax(145px,1fr)) auto;}.page-head:has(.page-head-actions:not([hidden])){align-items:flex-start;}}
+@media(max-width:1150px){.page-head:has(.page-head-actions:not([hidden])){align-items:flex-start;}}
 @media(max-width:1100px){.transfer-unified-filters{grid-template-columns:repeat(2,minmax(0,1fr));}.transfer-unified-filters>input{grid-column:1/-1;}.page-head-actions{width:100%;justify-content:flex-start;}.transfer-desk-page .table-summary-toolbar{align-items:flex-start;}}
 @media(max-width:600px){.transfer-unified-filters{grid-template-columns:1fr;}.transfer-unified-filters>input{grid-column:auto;}.page-head-actions,.page-head-actions .transfer-page-actions{gap:8px;}.sidebar-collapsed .sidebar nav button{border-left:3px solid transparent;}.sidebar-collapsed .sidebar nav button.active{border-left-color:#49bd35;}}
 .transfer-side-drawer.pinned{position:fixed;inset:0 0 0 auto;margin:0;width:min(580px,48vw);max-width:none;max-height:100dvh;height:100dvh;z-index:35}.transfer-side-drawer.pinned.expanded{width:min(780px,60vw)}.shell.transfer-panel-pinned .main-column{margin-right:min(580px,48vw)}.shell.transfer-panel-pinned:has(.transfer-side-drawer.expanded) .main-column{margin-right:min(780px,60vw)}.transfer-panel-pinned .transfer-status-cards{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.transfer-panel-pinned .transfer-unified-filters{flex-wrap:wrap}.transfer-panel-pinned .page-head{flex-wrap:wrap}@media(max-width:850px){.transfer-side-drawer.pinned,.transfer-side-drawer.pinned.expanded{width:55vw}.shell.transfer-panel-pinned .main-column,.shell.transfer-panel-pinned:has(.transfer-side-drawer.expanded) .main-column{margin-right:55vw}}

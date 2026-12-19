@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {transferLegs,transferState,qboPostingLabel,decisionFor,inTransferView,uniqueTransferGroups,TRANSFER_TILE_ORDER} from './transferPresentation.js';
+import {transferLegs,transferState,qboPostingLabel,decisionFor,inTransferView,uniqueTransferGroups,TRANSFER_TILE_ORDER,visibleStateLabel,offeredView,matchesCompanies,companyOptions} from './transferPresentation.js';
 
 test('QBO status separates approval, verified posting and unresolved writes',()=>{
  const group={id:'a',source:{sourceId:'a',matchStatus:'matched',score:.95}};
@@ -72,7 +72,12 @@ test('ready, approvals and corroborated existing-book evidence stay separate',()
 });
 
 test('tiles follow the requested review-to-post order without treating existing books as app posting',()=>{
- assert.deepEqual(TRANSFER_TILE_ORDER,['ready','approved','posted','suggested','held','low_review']);
+ assert.deepEqual(TRANSFER_TILE_ORDER,['ready','suggested','low_review']);
+ for(const state of ['approved','posted','held','existing','excluded'])assert.equal(visibleStateLabel(state),'');
+ assert.equal(visibleStateLabel('matched'),'Ready for approval');
+ assert.equal(visibleStateLabel('missing'),'Manual action needed');
+ assert.equal(visibleStateLabel('partial'),'QBO posting needs attention');
+ assert.deepEqual(['matched','missing','approved',undefined].map(offeredView),['ready','low_review','all','all']);
 });
 
 test('reciprocal exact pairs appear once, while ambiguous suggestions remain separate',()=>{
@@ -100,4 +105,13 @@ test('bank filters separate companies whose accounts share the same digits',asyn
  assert.equal(accountOptions(groups.slice(0,1),registry)[0].value,'1001');assert(matchesAccount(groups[1].source,'1001'));
  for(const query of ['1500','1500.00','1,500.00','-1,500',' b '])assert(transferMatchesQuery(groups[1],query),query);
  assert(!transferMatchesQuery(groups[1],'1,501'));
+});
+test('From and To company filters follow money direction and the selected candidate',()=>{
+ const out={id:'a',company:'A',amount:-5,otherCompany:'B',otherAmount:5},receipt={id:'b',company:'A',amount:5,otherCompany:'B',otherAmount:-5};
+ assert.equal(matchesCompanies(out,'A','B'),true);assert.equal(matchesCompanies(out,'B',''),false);
+ assert.equal(matchesCompanies(receipt,'B','A'),true);assert.equal(matchesCompanies(receipt,'','B'),false);
+ assert.equal(matchesCompanies({company:'A',amount:-5,otherCompany:'B',otherAmount:null},'','B'),false);
+ const group={id:'g',source:out,options:[out,{...out,id:'c',otherCompany:'C'}]},registry={companies:[{code:'B',pseudoname:'Beta'}]};
+ assert.deepEqual(companyOptions([group],{},registry,'in'),[{value:'B',label:'Beta'}]);
+ assert.deepEqual(companyOptions([group],{g:{candidate_id:'c'}},registry,'in'),[{value:'C',label:'C'}]);
 });
