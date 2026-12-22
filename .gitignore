@@ -15,3 +15,6 @@ __pycache__/
 /playground_automation/auth/
 /playground_automation/data/
 /playground_automation/.env
+
+# Large help videos are deployed with the server, not stored in git.
+/backend/app/Videos/

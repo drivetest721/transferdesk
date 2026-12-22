@@ -11,6 +11,7 @@ from .bank_activity import router as bank_activity_router
 from .bank_exceptions import router as exception_router,flagged_result
 from .upload_security import scan_uploaded_file,UploadBodyLimitMiddleware
 from .inbox import router as inbox_router
+from .help_videos import router as help_video_router
 from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import date as calendar_date
@@ -108,6 +109,7 @@ def create_app(data_dir=None,start_worker=True,database_url=None,auth_required=T
     app.include_router(transfer_desk_router)
     app.include_router(notification_router)
     app.include_router(inbox_router)
+    app.include_router(help_video_router)
     app.include_router(qbo_router)
     app.include_router(posting_router)
     app.include_router(pending_router)

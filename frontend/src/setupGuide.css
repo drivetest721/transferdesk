@@ -23,3 +23,19 @@
 @media(max-width:1000px){.setup-guide-layout{grid-template-columns:minmax(0,1fr)}.setup-index{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.setup-introduction{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.setup-step-body,.setup-introduction,.setup-navigation{padding:18px}.setup-step-heading{padding:18px;gap:10px}.setup-guide,.setup-guide-layout,.setup-guide-sections{gap:16px}.setup-index{grid-template-columns:minmax(0,1fr)}.setup-step-heading h2{font-size:19px}}
 @media(max-width:700px){.setup-step-heading{grid-template-columns:38px minmax(0,1fr) 18px}.setup-step-action{grid-column:2 / 4;grid-row:2;justify-self:start}.setup-step-chevron{grid-column:3;grid-row:1}}
+.setup-videos{padding:20px 24px;scroll-margin-top:20px}
+.setup-videos-heading h2{font-size:20px;margin:0 0 6px}.setup-videos-heading p{margin:0 0 16px;color:#607582;font-size:14px}
+.setup-videos-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,280px);gap:20px;align-items:start}
+.setup-videos-layout:has(>.setup-video-player:only-child){grid-template-columns:minmax(0,1fr)}
+.setup-video-player{min-width:0}
+.setup-video-player video{display:block;width:100%;max-height:70vh;aspect-ratio:16/9;background:#0f1b24;border-radius:6px}
+.setup-video-player video:focus-visible{outline:3px solid #4c8b77;outline-offset:2px}
+.setup-video-caption{margin:10px 0 0;color:#405766;font-size:14px;line-height:1.6}
+.setup-video-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.setup-video-list .button{display:flex;align-items:flex-start;gap:10px;width:100%;padding:12px;text-align:left;white-space:normal;line-height:1.5}
+.setup-video-list .button[aria-pressed=true]{background:#eef5f9;border-color:#4c8b77}
+.setup-video-list small{display:block;color:#647a88;font-size:12px}
+.setup-video-icon{color:#287025;font-size:12px;line-height:1.9}
+.setup-step-video{margin:0 0 18px;white-space:normal}
+@media(max-width:900px){.setup-videos-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.setup-videos{padding:18px}}

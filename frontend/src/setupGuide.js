@@ -5,27 +5,27 @@ export const setupSections=[
   'A Manager can add customers, companies, banks and team members. A Reviewer can capture, process and review assigned customer data. A Viewer can inspect data but cannot approve it.',
   'For QuickBooks authorization, a Manager opens the same HTTPS portal address used by the team. If your organization is still using the local test setup, connect from its host computer using the configured localhost address.'
  ],check:'You can sign in, see the intended customer and company, and open the pages allowed for your role.'},
- {id:'customer',title:'Add a customer',location:'Settings / Companies & banks',href:'#settings/companies',steps:[
+ {id:'customer',video:'initial-settings',title:'Add a customer',location:'Settings / Companies & banks',href:'#settings/companies',steps:[
   'Open Companies & banks and use Add customer. A customer groups the legal companies managed together.',
   'Enter the customer name and relevant contact/responsibility details. Check for an existing record before creating another.',
   'Save the customer, then select it in the workspace header. Create its companies under this customer.',
   'Keep unrelated customers separate. Intercompany matching is limited to companies belonging to the same customer.'
  ],check:'The customer appears in the selector, is active, and owns the intended company records.'},
- {id:'company',title:'Add each company',location:'Settings / Companies & banks',href:'#settings/companies',steps:[
+ {id:'company',video:'initial-settings',title:'Add each company',location:'Settings / Companies & banks',href:'#settings/companies',steps:[
   'Select the customer first, then choose Add company.',
   'Choose a unique permanent company code, such as ACME_US. Enter the display name and legal name. Add aliases used in bank descriptions so company evidence can be recognized.',
   'Save and select the company. Confirm its customer ownership before adding banks.',
   'Review the company period/date restrictions. The dates you intend to capture, process and review must be allowed. Resume paused companies before use.',
   'Repeat for each related legal entity. A bank account belonging to another company must be registered under that company.'
  ],check:'Every legal entity has its own active company record and the permitted dates cover the intended transactions.'},
- {id:'bank',title:'Register and verify bank accounts',location:'Settings / Companies & banks / selected company',href:'#settings/companies',steps:[
+ {id:'bank',video:'initial-settings',title:'Register and verify bank accounts',location:'Settings / Companies & banks / selected company',href:'#settings/companies',steps:[
   'Select the owning company. Expand its bank section and choose Add bank account.',
   'Enter the account label, bank name, account type, last four digits and currency. Use Bank for bank-transfer matching; cards are not bank-transfer counterparts.',
   'Preserve leading zeros in the last four digits. The current registry requires those suffixes to be unique within a company. If two real accounts share a suffix, ask a Manager to resolve the limitation rather than inventing a number.',
   'Verify ownership against the actual bank/QBO records and mark ownership verified. Confirm the account is active.',
   'Repeat for every bank in every participating company. Register both the sending and receiving banks to support counterpart matching.'
  ],check:'Each bank is under the correct company, has the right currency, is active, and has verified ownership.'},
- {id:'team',title:'Assign team access',location:'Settings / Team access',href:'#settings/team',steps:[
+ {id:'team',video:'initial-settings',title:'Assign team access',location:'Settings / Team access',href:'#settings/team',steps:[
   'As a Manager or Developer, create or edit the team member and choose the appropriate role.',
   'Assign customer access explicitly for Viewers and Reviewers. Company responsibilities alone do not grant access. Managers and Developers have access to all customers.',
   'Save. Access changes can end the affected user session; ask them to sign in again.',
@@ -37,14 +37,14 @@ export const setupSections=[
   'Choose the registered local bank, enter the exact QBO company ID and QBO bank account ID, then confirm the ownership statement and save.',
   'Repeat for each participating bank and company. If a mapping conflicts with an existing one, ask a Manager to verify the identities before changing it.'
  ],check:'Each bank appears under the correct local company and QBO company ID.'},
- {id:'extension',title:'Install and pair the Chrome extension',location:'Chrome extensions and Fetch from QBO',href:'#qbo',steps:[
+ {id:'extension',video:'fetching-transactions',title:'Install and pair the Chrome extension',location:'Chrome extensions and Fetch from QBO',href:'#qbo',steps:[
   'Ask your Manager for the approved extension package and the Transfer Desk address for your office network. Install the extension in Chrome on the computer used to open QuickBooks.',
   'In the extension, enter that Transfer Desk server address. If you are on another computer, do not enter localhost; that address points to your own computer.',
   'Sign in to Transfer Desk with an assigned Reviewer, Manager or Developer account. On Fetch from QBO, choose Pair Chrome extension.',
   'Copy the one-time code into the extension and choose Pair. The code expires after five minutes; pair again when the extension session expires.',
   'If Chrome requests access to the server address, allow it. Refresh any QuickBooks tab that was already open when the extension was installed or updated.'
  ],check:'The extension popup shows the intended Transfer Desk server and your paired session.'},
- {id:'capture',title:'Capture your first bank',location:'QBO Banking / Pending or For review',href:'#qbo',steps:[
+ {id:'capture',video:'fetching-transactions',title:'Capture your first bank',location:'QBO Banking / Pending or For review',href:'#qbo',steps:[
   'In QBO, switch to the mapped company. Open Bank transactions and the intended bank, then choose Pending / For review. Clear search and date filters.',
   'Open the extension, verify the company/realm, confirm the pending-view checkbox and select Start capture. DevTools is not required.',
   'Page through the list yourself. The extension observes eligible responses as QBO loads them. Repeat for the other banks and related companies.',
@@ -52,7 +52,7 @@ export const setupSections=[
   'Repeating a capture with identical IDs and evidence reports no new transactions. It retains existing transactions and reviews. New or changed rows are identified separately.',
   'Check Total received = Rules applied + Without rules. Rule-applied entries remain in the register but never enter transfer matching or Transfers.'
  ],check:'The intended banks have complete coverage, correct company ownership and no unresolved import errors.'},
- {id:'process',title:'Process captured transactions',location:'Fetch from QBO, then Transfers',href:'#qbo',steps:[
+ {id:'process',video:'fetching-transactions',title:'Process captured transactions',location:'Fetch from QBO, then Transfers',href:'#qbo',steps:[
   'After capture, inspect the observed count, coverage and import errors for each bank on Fetch from QBO. Continue paging in QuickBooks if coverage is incomplete.',
   'Choose Process transactions. This starts matching entries without bank rules; capture alone does not finish matching.',
   'Wait for processing to finish, then open the saved matching run in Transfers. Check the selected customer, company and date coverage before reviewing candidates.',

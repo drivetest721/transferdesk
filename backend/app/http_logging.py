@@ -86,7 +86,8 @@ def install_http_logging(app,storage,auth_required,allowed_origins,logger):
         try:await run_in_threadpool(record)
         except Exception:logger.error('request_log.unavailable',extra={'request_id':identifier})
         response.headers['X-Request-ID']=identifier
-        response.headers['Cache-Control']='no-store'
+        # Routes may opt into private caching (help videos); everything else is no-store.
+        response.headers.setdefault('Cache-Control','no-store')
         response.headers['X-Content-Type-Options']='nosniff'
         context.reset(token)
         return response
