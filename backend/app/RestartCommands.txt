@@ -1,0 +1,36 @@
+# 1. Open project directory
+cd /opt/transferdesk/transferdesk
+
+# 2. Download latest code
+git pull 
+
+# 3. Activate Python environment
+source .venv/bin/activate
+
+# 4. Update backend dependencies
+python -m pip install -r backend/requirements.txt
+
+# 5. Update database schema
+python -m alembic -c backend/alembic.ini upgrade head
+
+# 6. Rebuild frontend
+cd frontend
+npm ci --no-audit --no-fund
+VITE_API_BASE_URL="" npm run build
+cd ..
+
+# 7. Restart Transfer Desk
+sudo systemctl restart transferdesk
+
+# 8. Verify service status
+sudo systemctl status transferdesk --no-pager
+
+# 9. Verify production API
+curl --fail --retry 5 --retry-connrefused https://transferdesk.accuvelocity.in/api/health
+
+echo ""
+echo "DEPLOYMENT COMPLETED SUCCESSFULLY"
+)
+
+
+sudo journalctl -u transferdesk.service --since "5 minutes ago" --no-pager
